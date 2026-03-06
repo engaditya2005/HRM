@@ -1,0 +1,165 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DesignationController = void 0;
+const catchAsync_1 = require("../../utils/catchAsync");
+const designation_service_1 = require("./designation.service");
+const sendResponse_1 = __importDefault(require("../../utils/sendResponse"));
+const http_status_1 = __importDefault(require("http-status"));
+const AppError_1 = __importDefault(require("../../errors/AppError"));
+const axios_1 = require("axios");
+class DesignationController {
+}
+exports.DesignationController = DesignationController;
+_a = DesignationController;
+/* =============================
+        CREATE DESIGNATION
+   ============================= */
+DesignationController.createDesignation = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const payload = req.body;
+    const loggedInUser = res.locals.user;
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+        payload.company = loggedInUser.company;
+    }
+    const designation = await designation_service_1.DesignationService.createDesignation(payload, loggedInUser._id);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.CREATED,
+        success: true,
+        message: "Designation created successfully",
+        data: designation,
+    });
+});
+/* =============================
+        GET ALL DESIGNATIONS
+   ============================= */
+DesignationController.getAllDesignations = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const { page, limit, search, company, department } = req.query;
+    const loggedInUser = res.locals.user;
+    const filter = {};
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+        filter.company = loggedInUser.company;
+    }
+    else if (company) {
+        filter.company = company;
+    }
+    if (department)
+        filter.department = department;
+    if (search) {
+        filter["$or"] = [
+            { title: { $regex: search, $options: "i" } },
+            { code: { $regex: search, $options: "i" } },
+        ];
+    }
+    const result = await designation_service_1.DesignationService.getAllDesignations(filter, {
+        page: Number(page) || 1,
+        limit: Number(limit) || 10,
+    });
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Designations fetched successfully",
+        data: result,
+    });
+});
+/* =============================
+        GET DESIGNATION BY ID
+   ============================= */
+DesignationController.getDesignationById = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b, _c, _d;
+    const { id } = req.params;
+    const loggedInUser = res.locals.user;
+    const designation = await designation_service_1.DesignationService.getDesignationById(id);
+    if (loggedInUser.role !== "SUPER_ADMIN" &&
+        ((_c = (_b = designation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Designation fetched successfully",
+        data: designation,
+    });
+});
+/* =============================
+        UPDATE DESIGNATION
+   ============================= */
+DesignationController.updateDesignation = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b, _c, _d;
+    const { id } = req.params;
+    const payload = req.body;
+    const loggedInUser = res.locals.user;
+    const existingDesignation = await designation_service_1.DesignationService.getDesignationById(id);
+    if (loggedInUser.role !== "SUPER_ADMIN" &&
+        ((_c = (_b = existingDesignation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !==
+            ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    const designation = await designation_service_1.DesignationService.updateDesignation(id, payload);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Designation updated successfully",
+        data: designation,
+    });
+});
+/* =============================
+        DELETE DESIGNATION
+   ============================= */
+DesignationController.deleteDesignation = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b, _c, _d;
+    const { id } = req.params;
+    const loggedInUser = res.locals.user;
+    const existingDesignation = await designation_service_1.DesignationService.getDesignationById(id);
+    if (loggedInUser.role !== "SUPER_ADMIN" &&
+        ((_c = (_b = existingDesignation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !==
+            ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    await designation_service_1.DesignationService.deleteDesignation(id);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Designation deleted successfully",
+        data: null,
+    });
+});
+/* =============================
+        GET DESIGNATIONS DROPDOWN
+   ============================= */
+DesignationController.getDesignationsDropdown = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b;
+    const loggedInUser = res.locals.user;
+    const companyId = req.query.company || loggedInUser.company;
+    const departmentId = req.query.department;
+    if (loggedInUser.role !== "SUPER_ADMIN" &&
+        (companyId === null || companyId === void 0 ? void 0 : companyId.toString()) !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    const designations = await designation_service_1.DesignationService.getDesignationsDropdown(companyId, departmentId);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Designations fetched successfully",
+        data: designations,
+    });
+});
+/* =============================
+        COUNT DESIGNATIONS
+   ============================= */
+DesignationController.countDesignations = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const filter = {};
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+        filter.company = loggedInUser.company;
+    }
+    const total = await designation_service_1.DesignationService.countDesignations(filter);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Designations count fetched successfully",
+        data: { total },
+    });
+});

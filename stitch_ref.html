@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Companies List Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#13ecc8",
+                        "background-light": "#f6f8f8",
+                        "background-dark": "#10221f",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display">
+<div class="relative flex min-h-screen w-full flex-col overflow-x-hidden">
+<!-- Header -->
+<header class="flex items-center justify-between px-4 pt-6 pb-2 bg-background-light dark:bg-background-dark sticky top-0 z-10">
+<div class="flex items-center gap-3">
+<button class="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-200/50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<h1 class="text-xl font-bold tracking-tight">Dashboard</h1>
+</div>
+<div class="flex items-center">
+<div class="h-10 w-10 rounded-full overflow-hidden border-2 border-primary/20">
+<img alt="User Profile Avatar" class="h-full w-full object-cover" data-alt="Professional male portrait for profile avatar" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBXJQ-tOyA_XAwl-WJ8S9sG8MsS8MFS2PnNimTLP4w39rBhqdsPXAcHWJ8FA5bIrEc9bsxgHT6_qZ13gZA3eJ7X5EN0Lp9EySYZ2AJx-lXipklURnzKD-zk9kOxlTv40Z_SFPvsVN9BBSrO-lJYOlf74sYxZhydtHMgDSGwltbGvMTj5A1yOaufkmdrs1O89n3NGHMFvYos4-TWgfYvCXZbKO-BCayjNrbmMfH5JHKvhZgZ0ELJmfgGO45rgxDMWJlBF-PC5muTfiw"/>
+</div>
+</div>
+</header>
+<main class="flex-1 px-4 py-4">
+<!-- Title and Action -->
+<div class="flex items-center justify-between mb-6 pt-2">
+<h2 class="text-2xl font-bold">Companies</h2>
+<button class="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-background-dark text-sm font-bold shadow-lg shadow-primary/20">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>Add Company</span>
+</button>
+</div>
+<!-- Stats Row -->
+<div class="grid grid-cols-2 gap-4 mb-6">
+<div class="flex flex-col gap-1 rounded-xl p-4 bg-slate-200/40 dark:bg-slate-800/40 border border-slate-300/30 dark:border-slate-700/30">
+<span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total</span>
+<span class="text-2xl font-bold text-slate-900 dark:text-slate-100">128</span>
+<div class="mt-1 flex items-center text-primary text-[10px] font-bold">
+<span class="material-symbols-outlined text-[14px]">trending_up</span>
+<span class="ml-1">+12%</span>
+</div>
+</div>
+<div class="flex flex-col gap-1 rounded-xl p-4 bg-slate-200/40 dark:bg-slate-800/40 border border-slate-300/30 dark:border-slate-700/30">
+<span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Active</span>
+<span class="text-2xl font-bold text-primary">94</span>
+<div class="mt-1 flex items-center text-slate-400 text-[10px] font-bold">
+<span class="material-symbols-outlined text-[14px]">fiber_manual_record</span>
+<span class="ml-1">In progress</span>
+</div>
+</div>
+</div>
+<!-- Search Bar -->
+<div class="relative mb-6">
+<div class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400">
+<span class="material-symbols-outlined text-[20px]">search</span>
+</div>
+<input class="w-full rounded-xl bg-slate-200/50 dark:bg-slate-800/50 border-none py-3 pl-10 pr-4 text-sm focus:ring-2 focus:ring-primary/50 dark:placeholder-slate-500" placeholder="Search companies..." type="text"/>
+</div>
+<!-- Company List Items -->
+<div class="space-y-3 pb-24">
+<!-- Item 1 -->
+<div class="flex items-center gap-4 rounded-xl p-3 bg-slate-100 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800">
+<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+<span class="material-symbols-outlined">domain</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="truncate font-bold text-slate-900 dark:text-slate-100">NexaStream Media</p>
+<p class="truncate text-xs text-slate-500 dark:text-slate-400">San Francisco, CA</p>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary uppercase">Active</span>
+<span class="text-[10px] text-slate-500">Updated 2h ago</span>
+</div>
+</div>
+<!-- Item 2 -->
+<div class="flex items-center gap-4 rounded-xl p-3 bg-slate-100 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800">
+<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-400">
+<span class="material-symbols-outlined">factory</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="truncate font-bold text-slate-900 dark:text-slate-100">Ironclad Forge</p>
+<p class="truncate text-xs text-slate-500 dark:text-slate-400">Austin, TX</p>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center rounded-full bg-slate-200 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-300 uppercase">Inactive</span>
+<span class="text-[10px] text-slate-500">Updated 1d ago</span>
+</div>
+</div>
+<!-- Item 3 -->
+<div class="flex items-center gap-4 rounded-xl p-3 bg-slate-100 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800">
+<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+<span class="material-symbols-outlined">shopping_bag</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="truncate font-bold text-slate-900 dark:text-slate-100">Velvet Retail Co.</p>
+<p class="truncate text-xs text-slate-500 dark:text-slate-400">New York, NY</p>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary uppercase">Active</span>
+<span class="text-[10px] text-slate-500">Updated 5h ago</span>
+</div>
+</div>
+<!-- Empty State Illustration Placeholder (Subtle) -->
+<div class="pt-8 pb-4 flex flex-col items-center justify-center text-center opacity-40">
+<div class="w-24 h-24 mb-4 rounded-full bg-gradient-to-tr from-slate-200 to-slate-300 dark:from-slate-800 dark:to-slate-700 flex items-center justify-center">
+<span class="material-symbols-outlined text-4xl">search_off</span>
+</div>
+<p class="text-sm font-medium">End of companies list</p>
+</div>
+</div>
+</main>
+<!-- Bottom Navigation Bar -->
+<nav class="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200 dark:border-slate-800 bg-background-light dark:bg-background-dark/95 backdrop-blur-md px-4 pb-6 pt-2">
+<div class="flex items-center justify-between">
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-slate-400" href="#">
+<div class="h-8 flex items-center justify-center">
+<span class="material-symbols-outlined">home</span>
+</div>
+<p class="text-[10px] font-medium leading-none">Home</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-primary" href="#">
+<div class="h-8 flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">domain</span>
+</div>
+<p class="text-[10px] font-bold leading-none">Companies</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-slate-400" href="#">
+<div class="h-8 flex items-center justify-center">
+<span class="material-symbols-outlined">bar_chart</span>
+</div>
+<p class="text-[10px] font-medium leading-none">Reports</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-slate-400" href="#">
+<div class="h-8 flex items-center justify-center">
+<span class="material-symbols-outlined">settings</span>
+</div>
+<p class="text-[10px] font-medium leading-none">Settings</p>
+</a>
+</div>
+</nav>
+</div>
+</body></html>
