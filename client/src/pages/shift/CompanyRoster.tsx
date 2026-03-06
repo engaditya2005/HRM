@@ -7,17 +7,17 @@ import {
     Clock,
     RefreshCw,
     Send,
-    Filter,
     CheckSquare,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths, getDay } from 'date-fns';
-import { Card, Badge, Button, Modal, Select } from '../../components/ui';
+import { Card, Button, Modal } from '../../components/ui';
 import type { Employee, Shift, Roster, Branch, Department } from '../../types';
 import api from '../../lib/api';
-import { useAuthStore } from '../../store/authStore';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEK_OFF_SHIFT_VALUE = '__WEEK_OFF__';
+const WEEK_OFF_SHIFT_LABEL = 'Weekly Off (12:00 AM - 12:00 PM)';
 
 const STATUS_STYLES: Record<string, string> = {
     Scheduled: 'bg-emerald-500/15 border border-emerald-400/30 text-emerald-600 dark:text-emerald-400',
@@ -34,8 +34,6 @@ const STATUS_DOT: Record<string, string> = {
 };
 
 const CompanyRoster = () => {
-    const { user } = useAuthStore();
-
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [rosters, setRosters] = useState<Roster[]>([]);
     const [employees, setEmployees] = useState<Employee[]>([]);
@@ -135,8 +133,10 @@ const CompanyRoster = () => {
         if (selectedShift) {
             const hasShift = rosters.some((r) => {
                 const empId = typeof r.employee === 'string' ? r.employee : r.employee?._id;
+                if (empId !== emp._id) return false;
+                if (selectedShift === WEEK_OFF_SHIFT_VALUE) return r.status === 'Week-Off';
                 const shiftId = typeof r.shift === 'string' ? r.shift : (r.shift as Shift)?._id;
-                return empId === emp._id && shiftId === selectedShift;
+                return shiftId === selectedShift;
             });
             if (!hasShift) return false;
         }
@@ -153,11 +153,13 @@ const CompanyRoster = () => {
     const saveCell = async () => {
         if (!cellModal.employee || !cellModal.date) return;
         try {
+            const isWeeklyOffFromShift = cellShift === WEEK_OFF_SHIFT_VALUE;
+            const resolvedStatus = isWeeklyOffFromShift ? 'Week-Off' : cellStatus;
             const payload = {
                 employee: cellModal.employee._id,
                 rosterDate: format(cellModal.date, 'yyyy-MM-dd'),
-                shift: cellShift || undefined,
-                status: cellStatus,
+                shift: resolvedStatus === 'Scheduled' ? (cellShift || undefined) : undefined,
+                status: resolvedStatus,
             };
             if (cellModal.roster) {
                 await api.put(`/rosters/${cellModal.roster._id}`, payload);
@@ -177,12 +179,14 @@ const CompanyRoster = () => {
         if (!selectedEmployees.length) return toast.error('Select at least one employee');
         if (!bulkFromDate || !bulkToDate) return toast.error('Select date range');
         try {
+            const isWeeklyOffFromShift = bulkShift === WEEK_OFF_SHIFT_VALUE;
+            const resolvedStatus = isWeeklyOffFromShift ? 'Week-Off' : bulkStatus;
             await api.post('/rosters/bulk', {
                 employees: selectedEmployees,
-                shift: bulkShift || undefined,
+                shift: resolvedStatus === 'Scheduled' ? (bulkShift || undefined) : undefined,
                 fromDate: bulkFromDate,
                 toDate: bulkToDate,
-                status: bulkStatus,
+                status: resolvedStatus,
             });
             toast.success(`Roster assigned to ${selectedEmployees.length} employee(s)!`);
             setBulkModal(false);
@@ -298,6 +302,7 @@ const CompanyRoster = () => {
                             onChange={(e) => setSelectedShift(e.target.value)}
                         >
                             <option value="">All Shifts</option>
+                            <option value={WEEK_OFF_SHIFT_VALUE}>{WEEK_OFF_SHIFT_LABEL}</option>
                             {shifts.map((s) => (
                                 <option key={s._id} value={s._id}>{s.name}</option>
                             ))}
@@ -469,9 +474,14 @@ const CompanyRoster = () => {
                             <select
                                 className="w-full px-4 py-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
                                 value={cellShift}
-                                onChange={(e) => setCellShift(e.target.value)}
+                                onChange={(e) => {
+                                    const value = e.target.value;
+                                    setCellShift(value);
+                                    if (value === WEEK_OFF_SHIFT_VALUE) setCellStatus('Week-Off');
+                                }}
                             >
                                 <option value="">-- Select Shift --</option>
+                                <option value={WEEK_OFF_SHIFT_VALUE}>{WEEK_OFF_SHIFT_LABEL}</option>
                                 {shifts.map((s) => (
                                     <option key={s._id} value={s._id}>
                                         {s.name} ({s.startTime} - {s.endTime})
@@ -530,9 +540,14 @@ const CompanyRoster = () => {
                             <select
                                 className="w-full px-4 py-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
                                 value={bulkShift}
-                                onChange={(e) => setBulkShift(e.target.value)}
+                                onChange={(e) => {
+                                    const value = e.target.value;
+                                    setBulkShift(value);
+                                    if (value === WEEK_OFF_SHIFT_VALUE) setBulkStatus('Week-Off');
+                                }}
                             >
                                 <option value="">-- No specific shift --</option>
+                                <option value={WEEK_OFF_SHIFT_VALUE}>{WEEK_OFF_SHIFT_LABEL}</option>
                                 {shifts.map((s) => (
                                     <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>
                                 ))}

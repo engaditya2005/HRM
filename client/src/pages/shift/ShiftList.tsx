@@ -19,8 +19,6 @@ import type { Shift } from '../../types';
 import api from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 const shiftSchema = z.object({
     name: z.string().min(2, 'Name is required'),
     code: z.string().min(2, 'Code is required'),
@@ -31,7 +29,6 @@ const shiftSchema = z.object({
     breakDurationMinutes: z.number().min(0).max(480),
     isNightShift: z.boolean().optional(),
     isDefault: z.boolean().optional(),
-    weeklyOff: z.array(z.string()).optional(),
 });
 
 type ShiftForm = z.infer<typeof shiftSchema>;
@@ -46,14 +43,11 @@ const ShiftList = () => {
         open: false,
         shift: null,
     });
-    const [selectedDays, setSelectedDays] = useState<string[]>(['Sunday']);
-
     const {
         register,
         handleSubmit,
         formState: { errors },
         reset,
-        setValue,
     } = useForm<ShiftForm>({
         resolver: zodResolver(shiftSchema),
         defaultValues: {
@@ -61,7 +55,6 @@ const ShiftList = () => {
             breakDurationMinutes: 60,
             isNightShift: false,
             isDefault: false,
-            weeklyOff: ['Sunday'],
         },
     });
 
@@ -84,21 +77,17 @@ const ShiftList = () => {
 
     const openCreate = () => {
         setEditShift(null);
-        setSelectedDays(['Sunday']);
         reset({
             gracePeriodMinutes: 10,
             breakDurationMinutes: 60,
             isNightShift: false,
             isDefault: false,
-            weeklyOff: ['Sunday'],
         });
         setModalOpen(true);
     };
 
     const openEdit = (shift: Shift) => {
         setEditShift(shift);
-        const days = shift.weeklyOff || ['Sunday'];
-        setSelectedDays(days);
         reset({
             name: shift.name,
             code: shift.code,
@@ -109,22 +98,13 @@ const ShiftList = () => {
             breakDurationMinutes: shift.breakDurationMinutes,
             isNightShift: shift.isNightShift,
             isDefault: shift.isDefault,
-            weeklyOff: days,
         });
         setModalOpen(true);
     };
 
-    const toggleDay = (day: string) => {
-        const updated = selectedDays.includes(day)
-            ? selectedDays.filter((d) => d !== day)
-            : [...selectedDays, day];
-        setSelectedDays(updated);
-        setValue('weeklyOff', updated);
-    };
-
     const onSubmit = async (data: ShiftForm) => {
         try {
-            const payload = { ...data, weeklyOff: selectedDays };
+            const payload = { ...data };
             if (editShift) {
                 await api.put(`/shifts/${editShift._id}`, payload);
                 toast.success('Shift updated successfully!');
@@ -214,19 +194,6 @@ const ShiftList = () => {
             ),
         },
         {
-            key: 'weeklyOff',
-            header: 'Weekly Off',
-            render: (s: Shift) => (
-                <div className="flex flex-wrap gap-1">
-                    {(s.weeklyOff || []).map((d) => (
-                        <span key={d} className="text-xs bg-red-500/10 text-red-500 font-bold px-2 py-0.5 rounded-full">
-                            {d.slice(0, 3)}
-                        </span>
-                    ))}
-                </div>
-            ),
-        },
-        {
             key: 'type',
             header: 'Type',
             render: (s: Shift) => (
@@ -277,7 +244,7 @@ const ShiftList = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="animate-fadeIn">
                     <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Shift Management</h1>
-                    <p className="text-slate-500 mt-1 text-sm">Manage work schedules, timings, and weekly offs</p>
+                    <p className="text-slate-500 mt-1 text-sm">Manage work schedules and timings</p>
                 </div>
                 {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN') && (
                     <Button onClick={openCreate} leftIcon={<Plus className="w-4 h-4" />}>
@@ -327,26 +294,6 @@ const ShiftList = () => {
                     <div className="grid grid-cols-2 gap-4">
                         <Input label="Grace Period (minutes)" type="number" error={errors.gracePeriodMinutes?.message} {...register('gracePeriodMinutes', { valueAsNumber: true })} />
                         <Input label="Break Duration (minutes)" type="number" error={errors.breakDurationMinutes?.message} {...register('breakDurationMinutes', { valueAsNumber: true })} />
-                    </div>
-
-                    {/* Weekly Off Days */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-2">Weekly Off Days</label>
-                        <div className="flex flex-wrap gap-2">
-                            {DAYS.map((day) => (
-                                <button
-                                    key={day}
-                                    type="button"
-                                    onClick={() => toggleDay(day)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selectedDays.includes(day)
-                                        ? 'bg-red-500 text-white border-red-500'
-                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
-                                        }`}
-                                >
-                                    {day.slice(0, 3)}
-                                </button>
-                            ))}
-                        </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
