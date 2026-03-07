@@ -113,11 +113,12 @@ export const checkPermission = (requiredPermission: string) => {
       });
     }
 
-    // SUPER_ADMIN, ADMIN and BRANCH_ADMIN have all permissions
+    // SUPER_ADMIN, ADMIN, BRANCH_ADMIN, and HR have all permissions
     if (
       user.role === "SUPER_ADMIN" ||
       user.role === "ADMIN" ||
-      user.role === "BRANCH_ADMIN"
+      user.role === "BRANCH_ADMIN" ||
+      user.role === "HR"
     ) {
       return next();
     }

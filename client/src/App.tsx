@@ -95,7 +95,7 @@ function App() {
             <Route
               path="employees"
               element={
-                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN']}>
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR']}>
                   <EmployeeList />
                 </RoleRoute>
               }
@@ -103,7 +103,7 @@ function App() {
             <Route
               path="employees/new"
               element={
-                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN']}>
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR']}>
                   <EmployeeForm />
                 </RoleRoute>
               }
@@ -111,7 +111,7 @@ function App() {
             <Route
               path="employees/:id"
               element={
-                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN']}>
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR']}>
                   <EmployeeForm />
                 </RoleRoute>
               }
@@ -119,7 +119,7 @@ function App() {
             <Route
               path="employees/:id/edit"
               element={
-                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN']}>
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR']}>
                   <EmployeeForm />
                 </RoleRoute>
               }
@@ -140,7 +140,7 @@ function App() {
             <Route
               path="shifts"
               element={
-                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN']}>
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR']}>
                   <ShiftList />
                 </RoleRoute>
               }
@@ -148,7 +148,7 @@ function App() {
             <Route
               path="roster"
               element={
-                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN']}>
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR']}>
                   <CompanyRoster />
                 </RoleRoute>
               }

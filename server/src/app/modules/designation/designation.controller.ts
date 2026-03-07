@@ -71,7 +71,7 @@ export class DesignationController {
           GET DESIGNATION BY ID
      ============================= */
   static getDesignationById = catchAsync(async (req, res) => {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const loggedInUser = res.locals.user;
 
     const designation = await DesignationService.getDesignationById(id);
@@ -99,7 +99,7 @@ export class DesignationController {
           UPDATE DESIGNATION
      ============================= */
   static updateDesignation = catchAsync(async (req, res) => {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const payload = req.body;
     const loggedInUser = res.locals.user;
 
@@ -108,7 +108,7 @@ export class DesignationController {
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
       existingDesignation.company?._id?.toString() !==
-        loggedInUser.company?.toString()
+      loggedInUser.company?.toString()
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
@@ -131,7 +131,7 @@ export class DesignationController {
           DELETE DESIGNATION
      ============================= */
   static deleteDesignation = catchAsync(async (req, res) => {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const loggedInUser = res.locals.user;
 
     const existingDesignation = await DesignationService.getDesignationById(id);
@@ -139,7 +139,7 @@ export class DesignationController {
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
       existingDesignation.company?._id?.toString() !==
-        loggedInUser.company?.toString()
+      loggedInUser.company?.toString()
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,

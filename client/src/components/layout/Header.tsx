@@ -23,7 +23,7 @@ const AppHeader = () => {
   const navigate = useNavigate();
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const canSwitchAccounts = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
-  const roleLabel = user?.role === 'JUNIOR_ADMIN' ? 'BRANCH ADMIN' : user?.role?.replace('_', ' ');
+  const roleLabel = user?.role === 'JUNIOR_ADMIN' ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' ');
 
   const handleLogout = async () => {
     await logout();

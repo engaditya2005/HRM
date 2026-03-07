@@ -37,7 +37,9 @@ const Dashboard = () => {
             ? '/dashboard/admin'
             : hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN')
               ? '/dashboard/branch-admin'
-              : '/dashboard/employee';
+              : hasRole('HR')
+                ? '/dashboard/hr'
+                : '/dashboard/employee';
 
         const response = await api.get(endpoint);
         setData(response.data.data);
@@ -86,7 +88,9 @@ const Dashboard = () => {
               ? 'Company Admin Dashboard'
               : hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN')
                 ? 'Branch Admin Dashboard'
-                : 'Employee Dashboard'}
+                : hasRole('HR')
+                  ? 'HR Dashboard'
+                  : 'Employee Dashboard'}
         </h1>
         <p className="text-slate-500 text-sm">Welcome back, {user?.name}</p>
         {hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
@@ -124,6 +128,16 @@ const Dashboard = () => {
       )}
 
       {hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN') && (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          <StatCard title="Employees" value={stats.totalEmployees || 0} icon={<Users className="w-5 h-5" />} colorClass="bg-blue-500/20 text-blue-500 dark:text-blue-400" />
+          <StatCard title="Active Employees" value={stats.activeEmployees || 0} icon={<UserCheck className="w-5 h-5" />} colorClass="bg-green-500/20 text-green-500 dark:text-green-400" />
+          <StatCard title="Present Today" value={stats.todayAttendance?.present || 0} icon={<UserCheck className="w-5 h-5" />} colorClass="bg-teal-500/20 text-teal-500 dark:text-teal-400" />
+          <StatCard title="Absent Today" value={stats.todayAttendance?.absent || 0} icon={<CalendarOff className="w-5 h-5" />} colorClass="bg-rose-500/20 text-rose-500 dark:text-rose-400" />
+          <StatCard title="Pending Leaves" value={stats.pendingLeaves || 0} icon={<CalendarOff className="w-5 h-5" />} colorClass="bg-orange-500/20 text-orange-500 dark:text-orange-400" />
+        </div>
+      )}
+
+      {hasRole('HR') && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           <StatCard title="Employees" value={stats.totalEmployees || 0} icon={<Users className="w-5 h-5" />} colorClass="bg-blue-500/20 text-blue-500 dark:text-blue-400" />
           <StatCard title="Active Employees" value={stats.activeEmployees || 0} icon={<UserCheck className="w-5 h-5" />} colorClass="bg-green-500/20 text-green-500 dark:text-green-400" />

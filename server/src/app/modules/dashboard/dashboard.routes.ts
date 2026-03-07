@@ -25,6 +25,12 @@ router.get(
 );
 
 router.get(
+  "/hr",
+  authorizeRoles("HR"),
+  DashboardController.getHRDashboard
+);
+
+router.get(
   "/employee",
   authorizeRoles("EMPLOYEE"),
   DashboardController.getEmployeeDashboard

@@ -38,7 +38,7 @@ const AppSidebar = () => {
     {
       title: 'Workforce',
       items: [
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN')
+        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
           ? [{ icon: Users, label: 'Employees', path: '/employees' }]
           : []),
         ...(hasRole('EMPLOYEE')
@@ -52,7 +52,7 @@ const AppSidebar = () => {
     {
       title: 'Scheduling',
       items: [
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN')
+        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
           ? [
             { icon: Clock, label: 'Shifts', path: '/shifts' },
             { icon: CalendarDays, label: 'Company Roster', path: '/roster' },
@@ -64,10 +64,10 @@ const AppSidebar = () => {
       title: 'Organization',
       items: [
         ...(hasRole('SUPER_ADMIN') ? [{ icon: Building2, label: 'Companies', path: '/companies' }] : []),
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN')
+        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
           ? [{ icon: GitBranch, label: 'Branches', path: '/branches' }]
           : []),
-        ...(hasRole('SUPER_ADMIN', 'ADMIN')
+        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'HR', 'BRANCH_ADMIN', 'JUNIOR_ADMIN')
           ? [
             { icon: Briefcase, label: 'Departments', path: '/departments' },
             { icon: Award, label: 'Designations', path: '/designations' },

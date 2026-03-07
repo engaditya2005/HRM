@@ -175,7 +175,7 @@ const DesignationList = () => {
       key: 'actions',
       header: 'Actions',
       render: (designation: Designation) =>
-        hasRole('SUPER_ADMIN', 'ADMIN') ? (
+        hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN') ? (
           <div className="flex items-center gap-2">
             <button
               onClick={(e) => {
@@ -214,7 +214,7 @@ const DesignationList = () => {
             Manage job designations
           </p>
         </div>
-        {hasRole('SUPER_ADMIN', 'ADMIN') && (
+        {hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
           <Button
             onClick={() => setFormModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}
