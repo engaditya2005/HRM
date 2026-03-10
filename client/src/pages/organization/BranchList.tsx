@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Input, Badge, Table, Modal, Select } from '../../components/ui';
+import LocationPicker from '../../components/LocationPicker';
 import type { Branch } from '../../types';
 import api from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
@@ -25,11 +26,29 @@ const branchSchema = z.object({
   phone: z.string().optional(),
   address: z.string().optional(),
   isHeadOffice: z.boolean().optional(),
-  adminName: z.string().optional(),
-  adminPassword: z.string().optional(),
+  adminName: z
+    .string()
+    .optional()
+    .refine((value) => !value || value.trim().length >= 2, 'Admin name must be at least 2 characters'),
+  adminPassword: z
+    .string()
+    .optional()
+    .refine((value) => !value || value.trim().length >= 6, 'Password must be at least 6 characters'),
 });
 
 type BranchForm = z.infer<typeof branchSchema>;
+
+const parseLatLng = (value?: string | null) => {
+  if (!value) return null;
+  const matches = value.match(/-?\d+(?:\.\d+)?/g);
+  if (!matches || matches.length < 2) return null;
+  const lat = Number(matches[0]);
+  const lng = Number(matches[1]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+};
+
+const formatLatLng = (lat: number, lng: number) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 
 const BranchList = () => {
   const { user, hasRole } = useAuthStore();
@@ -39,6 +58,7 @@ const BranchList = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [formModal, setFormModal] = useState(false);
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; branch: Branch | null }>({
     open: false,
     branch: null,
@@ -127,6 +147,7 @@ const BranchList = () => {
     setValue('email', branch.email || '');
     setValue('phone', branch.phone || '');
     setValue('address', branch.address || '');
+    setLocation(parseLatLng(branch.address));
     setValue('isHeadOffice', branch.isHeadOffice || false);
     setValue('adminName', '');
     setValue('adminPassword', '');
@@ -136,20 +157,42 @@ const BranchList = () => {
   const closeFormModal = () => {
     setFormModal(false);
     setEditingBranch(null);
+    setLocation(null);
     reset({
       company: hasRole('SUPER_ADMIN') ? '' : currentCompanyId || '',
     });
   };
 
+  const handleLocationChange = (coords: { lat: number; lng: number }) => {
+    setLocation(coords);
+    setValue('address', formatLatLng(coords.lat, coords.lng), { shouldDirty: true });
+  };
+
+  const handleAddressChange = (address: string) => {
+    setValue('address', address, { shouldDirty: true });
+  };
+
   const onSubmit = async (data: BranchForm) => {
     try {
-      const payload: BranchForm = {
+      const payload = {
         ...data,
+        name: data.name.trim(),
+        code: data.code.trim(),
         company: hasRole('SUPER_ADMIN') ? data.company : currentCompanyId || data.company,
+        email: data.email?.trim() || undefined,
+        phone: data.phone?.trim() || undefined,
+        address: data.address?.trim() || undefined,
+        adminName: data.adminName?.trim() || undefined,
+        adminPassword: data.adminPassword?.trim() || undefined,
       };
 
       if (!payload.company) {
         toast.error('Company is required');
+        return;
+      }
+
+      if (!editingBranch && !payload.email) {
+        toast.error('Branch Admin Email is required');
         return;
       }
 
@@ -467,6 +510,13 @@ const BranchList = () => {
               {...register('address')}
             />
           </div>
+          <LocationPicker
+            value={location}
+            onChange={handleLocationChange}
+            onAddressChange={handleAddressChange}
+            label="Live Location"
+            helperText="Live location will auto-fill the address."
+          />
           <div className="flex items-center gap-2">
             <input
               type="checkbox"
