@@ -116,70 +116,55 @@ export class BranchAdminService {
       );
     }
 
-    const session = await mongoose.startSession();
+    // Step 1: Create the User first
+    const createdUser = await User.create({
+      name: payload.name,
+      email: normalizedEmail,
+      phone: payload.phone,
+      password: payload.password,
+      role: "EMPLOYEE",
+      permissions: [],
+      company: loggedInUser.company,
+      branch: loggedInUser.branch,
+    });
 
+    let createdEmployee;
     try {
-      session.startTransaction();
-
-      const createdUsers = await User.create(
-        [
-          {
-            name: payload.name,
-            email: normalizedEmail,
-            phone: payload.phone,
-            password: payload.password,
-            role: "EMPLOYEE",
-            permissions: [],
-            company: loggedInUser.company,
-            branch: loggedInUser.branch,
-          },
-        ],
-        { session }
-      );
-
-      const createdUser = createdUsers[0];
-
+      // Step 2: Generate unique employee ID
       const employeeId = await EmployeeService.generateEmployeeId(loggedInUser.company);
 
-      const createdEmployees = await Employee.create(
-        [
-          {
-            employeeId,
-            firstName: payload.employee.firstName,
-            lastName: payload.employee.lastName,
-            email: payload.employee.email.toLowerCase(),
-            phone: payload.employee.phone,
-            gender: "Other",
-            department: payload.employee.department,
-            designation: payload.employee.designation,
-            joiningDate: new Date(payload.employee.joiningDate),
-            basicSalary: payload.employee.basicSalary,
-            employmentType: payload.employee.employmentType,
-            company: loggedInUser.company,
-            branch: loggedInUser.branch,
-            user: createdUser._id,
-            createdBy: loggedInUser._id,
-          },
-        ],
-        { session }
-      );
+      // Step 3: Create the Employee record linked to the User
+      createdEmployee = await Employee.create({
+        employeeId,
+        firstName: payload.employee.firstName,
+        lastName: payload.employee.lastName,
+        email: payload.employee.email.toLowerCase(),
+        phone: payload.employee.phone,
+        gender: "Other",
+        department: payload.employee.department,
+        designation: payload.employee.designation,
+        joiningDate: new Date(payload.employee.joiningDate),
+        basicSalary: payload.employee.basicSalary,
+        employmentType: payload.employee.employmentType,
+        company: loggedInUser.company,
+        branch: loggedInUser.branch,
+        user: createdUser._id,
+        createdBy: loggedInUser._id,
+      });
 
-      const createdEmployee = createdEmployees[0];
-
+      // Step 4: Link the Employee back to the User
       createdUser.employee = createdEmployee._id as mongoose.Types.ObjectId;
-      await createdUser.save({ session });
+      await createdUser.save();
 
-      await session.commitTransaction();
-
-      return {
-        user: sanitizeUser(createdUser),
-        employee: createdEmployee.toObject(),
-      };
     } catch (error) {
-      await session.abortTransaction();
+      // Manual rollback: if employee creation or linking fails, delete the created user
+      await User.findByIdAndDelete(createdUser._id);
       throw error;
-    } finally {
-      session.endSession();
     }
+
+    return {
+      user: sanitizeUser(createdUser),
+      employee: createdEmployee.toObject(),
+    };
   }
 }

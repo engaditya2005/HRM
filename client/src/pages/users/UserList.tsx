@@ -114,7 +114,6 @@ const UserList = () => {
   const selectedRole = watch('role');
   const selectedCompany = watch('company');
   const selectedEmployeeId = watch('employee');
-  const selectedDepartment = watch('employeeDepartment');
   const selectedPermissions = watch('permissions') || [];
 
   const fetchUsers = async () => {
@@ -176,11 +175,10 @@ const UserList = () => {
     }
   };
 
-  const fetchDesignationsDropdown = async (departmentId?: string) => {
+  const fetchDesignationsDropdown = async () => {
     if (!isBranchAdmin) return;
     try {
-      const query = departmentId ? `?department=${encodeURIComponent(departmentId)}` : '';
-      const response = await api.get(`/designations/dropdown${query}`);
+      const response = await api.get('/designations/dropdown');
       const designations = (response.data.data || []) as Array<{ _id: string; title: string; code: string }>;
       setDesignationOptions(designations.map((item) => ({ value: item._id, label: `${item.title} (${item.code})` })));
     } catch {
@@ -214,11 +212,8 @@ const UserList = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCompany]);
 
-  useEffect(() => {
-    if (!isBranchAdmin) return;
-    fetchDesignationsDropdown(selectedDepartment);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedDepartment]);
+  // Designations are company-wide (department field is optional on designations).
+  // No need to re-fetch on department change.
 
   const selectedEmployee = employees.find((e) => e._id === selectedEmployeeId);
 
