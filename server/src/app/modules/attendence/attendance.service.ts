@@ -1,9 +1,27 @@
 import Attendance, { IAttendance } from "./attendance.model";
 import Employee from "../employee/employee.model";
 import Shift from "../shift/shift.model";
+import Branch from "../branch/branch.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
+
+/* =============================================
+   Haversine formula – returns distance in meters
+   ============================================= */
+function getDistanceMeters(
+  lat1: number, lon1: number,
+  lat2: number, lon2: number
+): number {
+  const R = 6371000; // Earth radius in metres
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 export class AttendanceService {
   /* =============================
@@ -35,6 +53,40 @@ export class AttendanceService {
     const employee = await Employee.findById(employeeId);
     if (!employee) {
       throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+    }
+
+    /* ── Geofence check ── */
+    if (employee.branch) {
+      const branch = await Branch.findById(employee.branch).lean();
+
+      // Only enforce geofence for real-time check-in methods
+      const enforceGeofence = payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile";
+
+      if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
+        console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkInMethod}, Payload Location:`, payload.checkInLocation);
+        const location = payload.checkInLocation;
+        const empLat = location?.latitude;
+        const empLon = location?.longitude;
+
+        if (typeof empLat !== 'number' || typeof empLon !== 'number') {
+          throw new AppError(
+            HttpStatusCode.BadRequest,
+            "Request Failed",
+            `Location access is required for ${payload.checkInMethod || 'this'} check-in. Please allow location in your browser and try again.`
+          );
+        }
+
+        const distance = getDistanceMeters(empLat, empLon, branch.latitude, branch.longitude);
+        const allowedRadius = branch.radius ?? 10;
+
+        if (distance > allowedRadius) {
+          throw new AppError(
+            HttpStatusCode.BadRequest,
+            "Request Failed",
+            `You are ${Math.round(distance)} m away from your branch. You must be within ${allowedRadius} m to check in.`
+          );
+        }
+      }
     }
 
     // Determine office start time from employee's assigned shift
@@ -123,6 +175,40 @@ export class AttendanceService {
         "Request Failed",
         "Already checked out for today!"
       );
+    }
+
+    /* ── Geofence check for checkout ── */
+    const empRecord = await Employee.findById(employeeId).lean();
+    if (empRecord?.branch) {
+      const branch = await Branch.findById(empRecord.branch).lean();
+
+      const enforceGeofence = payload.checkOutMethod === "Web" || payload.checkOutMethod === "Mobile";
+
+      if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
+        console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkOutMethod}, Payload Location:`, payload.checkOutLocation);
+        const location = payload.checkOutLocation;
+        const empLat = location?.latitude;
+        const empLon = location?.longitude;
+
+        if (typeof empLat !== 'number' || typeof empLon !== 'number') {
+          throw new AppError(
+            HttpStatusCode.BadRequest,
+            "Request Failed",
+            `Location access is required for ${payload.checkOutMethod || 'this'} check-out. Please allow location in your browser and try again.`
+          );
+        }
+
+        const distance = getDistanceMeters(empLat, empLon, branch.latitude, branch.longitude);
+        const allowedRadius = branch.radius ?? 10;
+
+        if (distance > allowedRadius) {
+          throw new AppError(
+            HttpStatusCode.BadRequest,
+            "Request Failed",
+            `You are ${Math.round(distance)} m away from your branch. You must be within ${allowedRadius} m to check out.`
+          );
+        }
+      }
     }
 
     const now = new Date();

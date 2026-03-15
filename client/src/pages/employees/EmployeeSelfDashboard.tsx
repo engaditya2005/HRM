@@ -171,10 +171,40 @@ const EmployeeSelfDashboard = () => {
     }
   };
 
+  /* ── helper: get current GPS position ── */
+  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> =>
+    new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error('Geolocation is not supported by this browser.'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+        (err) => {
+          if (err.code === 1) reject(new Error('Location permission denied. Please allow location access in your browser settings.'));
+          else reject(new Error('Unable to fetch your location. Please try again.'));
+        },
+        { timeout: 10000, enableHighAccuracy: true }
+      );
+    });
+
   const handleCheckIn = async () => {
     setIsCheckInLoading(true);
     try {
-      const response = await api.post('/attendance/check-in', { checkInMethod: 'Web' });
+      let location: { latitude: number; longitude: number } | undefined;
+      try {
+        location = await getCurrentPosition();
+      } catch (geoErr: unknown) {
+        const e = geoErr as Error;
+        toast.error(e.message || 'Location access required for attendance.');
+        setIsCheckInLoading(false);
+        return;
+      }
+
+      const response = await api.post('/attendance/check-in', {
+        checkInMethod: 'Web',
+        checkInLocation: location,
+      });
       setTodayAttendance(response.data.data);
       toast.success('Checked in successfully');
     } catch (error: unknown) {
@@ -188,7 +218,20 @@ const EmployeeSelfDashboard = () => {
   const handleCheckOut = async () => {
     setIsCheckOutLoading(true);
     try {
-      const response = await api.post('/attendance/check-out', { checkOutMethod: 'Web' });
+      let location: { latitude: number; longitude: number } | undefined;
+      try {
+        location = await getCurrentPosition();
+      } catch (geoErr: unknown) {
+        const e = geoErr as Error;
+        toast.error(e.message || 'Location access required for checkout.');
+        setIsCheckOutLoading(false);
+        return;
+      }
+
+      const response = await api.post('/attendance/check-out', {
+        checkOutMethod: 'Web',
+        checkOutLocation: location,
+      });
       setTodayAttendance(response.data.data);
       toast.success('Checked out successfully');
     } catch (error: unknown) {
