@@ -14,6 +14,7 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMont
 import { Card, Button, Modal } from '../../components/ui';
 import type { Employee, Shift, Roster, Branch, Department } from '../../types';
 import api from '../../lib/api';
+import { useAuthStore } from '../../store/authStore';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEK_OFF_SHIFT_VALUE = '__WEEK_OFF__';
@@ -34,6 +35,7 @@ const STATUS_DOT: Record<string, string> = {
 };
 
 const CompanyRoster = () => {
+    const { hasRole } = useAuthStore();
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [rosters, setRosters] = useState<Roster[]>([]);
     const [employees, setEmployees] = useState<Employee[]>([]);
@@ -267,18 +269,20 @@ const CompanyRoster = () => {
                     </div>
 
                     {/* Branch filter */}
-                    <div className="flex-1 min-w-[160px]">
-                        <select
-                            className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                            value={selectedBranch}
-                            onChange={(e) => setSelectedBranch(e.target.value)}
-                        >
-                            <option value="">All Branches</option>
-                            {branches.map((b) => (
-                                <option key={b._id} value={b._id}>{b.name}</option>
-                            ))}
-                        </select>
-                    </div>
+                    {hasRole('SUPER_ADMIN', 'ADMIN', 'HR') && (
+                        <div className="flex-1 min-w-[160px]">
+                            <select
+                                className="w-full px-3 py-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                                value={selectedBranch}
+                                onChange={(e) => setSelectedBranch(e.target.value)}
+                            >
+                                <option value="">All Branches</option>
+                                {branches.map((b) => (
+                                    <option key={b._id} value={b._id}>{b.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
                     {/* Department filter */}
                     <div className="flex-1 min-w-[160px]">

@@ -64,7 +64,7 @@ const AppSidebar = () => {
       title: 'Organization',
       items: [
         ...(hasRole('SUPER_ADMIN') ? [{ icon: Building2, label: 'Companies', path: '/companies' }] : []),
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
+        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'HR')
           ? [{ icon: GitBranch, label: 'Branches', path: '/branches' }]
           : []),
         ...(hasRole('SUPER_ADMIN', 'ADMIN', 'HR', 'BRANCH_ADMIN', 'JUNIOR_ADMIN')

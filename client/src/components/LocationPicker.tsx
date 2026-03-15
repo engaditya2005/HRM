@@ -36,7 +36,7 @@ const LocationPicker = ({
 }: LocationPickerProps) => {
   const { isLoaded, loadError } = useJsApiLoader({
     id: 'google-map-script',
-    googleMapsApiKey: 'AIzaSyCIRxu1VJz_6pmBxhELJxp9g13rBgK9z_E',
+    googleMapsApiKey: 'AIzaSyAZV5dQJ2RAzE_dBJBOtv_M9xEvW3gskpk',
     libraries: LIBRARIES
   });
 
