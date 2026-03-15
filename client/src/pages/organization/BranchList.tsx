@@ -25,6 +25,9 @@ const branchSchema = z.object({
   email: z.string().email('Invalid email').optional().or(z.literal('')),
   phone: z.string().optional(),
   address: z.string().optional(),
+  latitude: z.number({ message: 'Latitude is required' }),
+  longitude: z.number({ message: 'Longitude is required' }),
+  radius: z.number({ message: 'Radius is required' }).min(1, 'Minimum 1m'),
   isHeadOffice: z.boolean().optional(),
   adminName: z
     .string()
@@ -37,18 +40,6 @@ const branchSchema = z.object({
 });
 
 type BranchForm = z.infer<typeof branchSchema>;
-
-const parseLatLng = (value?: string | null) => {
-  if (!value) return null;
-  const matches = value.match(/-?\d+(?:\.\d+)?/g);
-  if (!matches || matches.length < 2) return null;
-  const lat = Number(matches[0]);
-  const lng = Number(matches[1]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat, lng };
-};
-
-const formatLatLng = (lat: number, lng: number) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 
 const BranchList = () => {
   const { user, hasRole } = useAuthStore();
@@ -70,9 +61,15 @@ const BranchList = () => {
     formState: { errors },
     reset,
     setValue,
+    watch,
   } = useForm<BranchForm>({
     resolver: zodResolver(branchSchema),
+    defaultValues: {
+      radius: 10,
+    }
   });
+
+  const currentRadius = watch('radius') || 10;
 
   const currentCompanyId =
     typeof user?.company === 'object' ? user.company?._id : user?.company;
@@ -139,15 +136,22 @@ const BranchList = () => {
     }
   }, [user?._id, user?.role]);
 
-  const openEditModal = (branch: Branch) => {
-    setEditingBranch(branch);
+  const openEditModal = (branch: any) => {
+    setEditingBranch(branch as Branch);
     setValue('name', branch.name);
     setValue('code', branch.code);
     setValue('company', typeof branch.company === 'object' ? branch.company._id : branch.company);
     setValue('email', branch.email || '');
     setValue('phone', branch.phone || '');
     setValue('address', branch.address || '');
-    setLocation(parseLatLng(branch.address));
+    setValue('latitude', branch.latitude || 0);
+    setValue('longitude', branch.longitude || 0);
+    setValue('radius', branch.radius || 10);
+    if (branch.latitude && branch.longitude) {
+      setLocation({ lat: branch.latitude, lng: branch.longitude });
+    } else {
+      setLocation(null);
+    }
     setValue('isHeadOffice', branch.isHeadOffice || false);
     setValue('adminName', '');
     setValue('adminPassword', '');
@@ -165,7 +169,8 @@ const BranchList = () => {
 
   const handleLocationChange = (coords: { lat: number; lng: number }) => {
     setLocation(coords);
-    setValue('address', formatLatLng(coords.lat, coords.lng), { shouldDirty: true });
+    setValue('latitude', coords.lat, { shouldDirty: true, shouldValidate: true });
+    setValue('longitude', coords.lng, { shouldDirty: true, shouldValidate: true });
   };
 
   const handleAddressChange = (address: string) => {
@@ -182,6 +187,9 @@ const BranchList = () => {
         email: data.email?.trim() || undefined,
         phone: data.phone?.trim() || undefined,
         address: data.address?.trim() || undefined,
+        latitude: Number(data.latitude),
+        longitude: Number(data.longitude),
+        radius: Number(data.radius),
         adminName: data.adminName?.trim() || undefined,
         adminPassword: data.adminPassword?.trim() || undefined,
       };
@@ -499,24 +507,50 @@ const BranchList = () => {
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1.5">
-              Address
-            </label>
-            <textarea
-              className="w-full px-4 py-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
-              rows={2}
-              placeholder="Enter branch address"
-              {...register('address')}
-            />
-          </div>
           <LocationPicker
+            addressValue={watch('address') || ''}
             value={location}
+            radius={currentRadius}
             onChange={handleLocationChange}
             onAddressChange={handleAddressChange}
             label="Live Location"
             helperText="Live location will auto-fill the address."
           />
+          <div className="grid grid-cols-3 gap-4 pb-2 mt-2">
+            <Input
+              label="Latitude"
+              type="number"
+              step="any"
+              placeholder="Latitude"
+              error={errors.latitude?.message}
+              {...register('latitude', {
+                valueAsNumber: true,
+                onChange: (e) => {
+                  setLocation((prev) => ({ lat: parseFloat(e.target.value) || 0, lng: prev?.lng || 0 }));
+                }
+              })}
+            />
+            <Input
+              label="Longitude"
+              type="number"
+              step="any"
+              placeholder="Longitude"
+              error={errors.longitude?.message}
+              {...register('longitude', {
+                valueAsNumber: true,
+                onChange: (e) => {
+                  setLocation((prev) => ({ lat: prev?.lat || 0, lng: parseFloat(e.target.value) || 0 }));
+                }
+              })}
+            />
+            <Input
+              label="Radius (meters)"
+              type="number"
+              placeholder="Radius"
+              error={errors.radius?.message}
+              {...register('radius', { valueAsNumber: true })}
+            />
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="checkbox"

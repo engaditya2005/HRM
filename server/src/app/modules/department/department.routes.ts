@@ -30,7 +30,7 @@ router.post(
 // Get all departments
 router.get(
   "/",
-  checkPermission("DEPARTMENT_VIEW"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   DepartmentController.getAllDepartments
 );
 

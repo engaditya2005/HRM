@@ -72,7 +72,7 @@ export class DepartmentController {
     const id = req.params.id as string;
     const loggedInUser = res.locals.user;
 
-    const department = await DepartmentService.getDepartmentById(id);
+    const department = await DepartmentService.getDepartmentById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -101,7 +101,7 @@ export class DepartmentController {
     const payload = req.body;
     const loggedInUser = res.locals.user;
 
-    const existingDept = await DepartmentService.getDepartmentById(id);
+    const existingDept = await DepartmentService.getDepartmentById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -114,7 +114,7 @@ export class DepartmentController {
       );
     }
 
-    const department = await DepartmentService.updateDepartment(id, payload);
+    const department = await DepartmentService.updateDepartment(id as string, payload);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -131,7 +131,7 @@ export class DepartmentController {
     const id = req.params.id as string;
     const loggedInUser = res.locals.user;
 
-    const existingDept = await DepartmentService.getDepartmentById(id);
+    const existingDept = await DepartmentService.getDepartmentById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -144,7 +144,7 @@ export class DepartmentController {
       );
     }
 
-    await DepartmentService.deleteDepartment(id);
+    await DepartmentService.deleteDepartment(id as string);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,

@@ -120,7 +120,7 @@ export class EmployeeController {
     const payload = req.body;
     const loggedInUser = res.locals.user;
 
-    const existingEmployee = await EmployeeService.getEmployeeById(id);
+    const existingEmployee = await EmployeeService.getEmployeeById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -141,7 +141,7 @@ export class EmployeeController {
       payload.company = loggedInUser.company;
     }
 
-    const employee = await EmployeeService.updateEmployee(id, payload);
+    const employee = await EmployeeService.updateEmployee(id as string, payload);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -155,7 +155,7 @@ export class EmployeeController {
     const { id } = req.params;
     const loggedInUser = res.locals.user;
 
-    const existingEmployee = await EmployeeService.getEmployeeById(id);
+    const existingEmployee = await EmployeeService.getEmployeeById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -171,7 +171,7 @@ export class EmployeeController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only delete employees from your branch");
     }
 
-    await EmployeeService.deleteEmployee(id);
+    await EmployeeService.deleteEmployee(id as string);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -186,7 +186,7 @@ export class EmployeeController {
     const { isActive } = req.body;
     const loggedInUser = res.locals.user;
 
-    const existingEmployee = await EmployeeService.getEmployeeById(id);
+    const existingEmployee = await EmployeeService.getEmployeeById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -202,7 +202,7 @@ export class EmployeeController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
     }
 
-    const employee = await EmployeeService.toggleEmployeeStatus(id, isActive);
+    const employee = await EmployeeService.toggleEmployeeStatus(id as string, isActive);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,

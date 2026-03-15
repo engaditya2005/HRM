@@ -296,22 +296,7 @@ const ShiftList = () => {
                         <Input label="Break Duration (minutes)" type="number" error={errors.breakDurationMinutes?.message} {...register('breakDurationMinutes', { valueAsNumber: true })} />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <label className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
-                            <input type="checkbox" className="w-4 h-4 text-primary rounded" {...register('isNightShift')} />
-                            <div>
-                                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Night Shift</p>
-                                <p className="text-xs text-slate-500">Crosses midnight</p>
-                            </div>
-                        </label>
-                        <label className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
-                            <input type="checkbox" className="w-4 h-4 text-primary rounded" {...register('isDefault')} />
-                            <div>
-                                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Default Shift</p>
-                                <p className="text-xs text-slate-500">Used when no shift assigned</p>
-                            </div>
-                        </label>
-                    </div>
+
 
                     <div className="flex items-center justify-end gap-3 pt-2">
                         <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>

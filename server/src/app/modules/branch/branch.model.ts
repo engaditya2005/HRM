@@ -15,6 +15,9 @@ export interface IBranch extends Document {
   state?: string;
   country?: string;
   pincode?: string;
+  latitude: number;
+  longitude: number;
+  radius: number;
   isHeadOffice: boolean;
   isActive: boolean;
   isDeleted: boolean;
@@ -58,6 +61,22 @@ const branchSchema = new Schema<IBranch>(
       type: String,
       trim: true,
       maxlength: 500,
+    },
+
+    latitude: {
+      type: Number,
+      required: [true, "Latitude is required"],
+    },
+
+    longitude: {
+      type: Number,
+      required: [true, "Longitude is required"],
+    },
+
+    radius: {
+      type: Number,
+      required: [true, "Radius is required"],
+      default: 10
     },
     city: {
       type: String,

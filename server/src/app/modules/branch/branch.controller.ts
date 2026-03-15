@@ -68,7 +68,7 @@ export class BranchController {
     const { id } = req.params;
     const loggedInUser = res.locals.user;
 
-    const branch = await BranchService.getBranchById(id);
+    const branch = await BranchService.getBranchById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -97,7 +97,7 @@ export class BranchController {
     const payload = req.body;
     const loggedInUser = res.locals.user;
 
-    const existingBranch = await BranchService.getBranchById(id);
+    const existingBranch = await BranchService.getBranchById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -106,7 +106,7 @@ export class BranchController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You cannot update this branch");
     }
 
-    const branch = await BranchService.updateBranch(id, payload);
+    const branch = await BranchService.updateBranch(id as string, payload);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -120,7 +120,7 @@ export class BranchController {
     const { id } = req.params;
     const loggedInUser = res.locals.user;
 
-    const existingBranch = await BranchService.getBranchById(id);
+    const existingBranch = await BranchService.getBranchById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -129,7 +129,7 @@ export class BranchController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You cannot delete this branch");
     }
 
-    await BranchService.deleteBranch(id);
+    await BranchService.deleteBranch(id as string);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -144,7 +144,7 @@ export class BranchController {
     const { isActive } = req.body;
     const loggedInUser = res.locals.user;
 
-    const existingBranch = await BranchService.getBranchById(id);
+    const existingBranch = await BranchService.getBranchById(id as string);
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -153,7 +153,7 @@ export class BranchController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You cannot update this branch");
     }
 
-    const branch = await BranchService.toggleBranchStatus(id, isActive);
+    const branch = await BranchService.toggleBranchStatus(id as string, isActive);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
