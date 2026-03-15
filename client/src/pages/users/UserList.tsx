@@ -286,35 +286,35 @@ const UserList = () => {
 
         if (data.role === 'EMPLOYEE') {
           if (
-            !data.employeeFirstName ||
-            !data.employeeLastName ||
-            !data.employeeEmail ||
-            !data.employeePhone ||
             !data.employeeDepartment ||
             !data.employeeDesignation ||
             !data.employeeJoiningDate ||
-            !data.employeeBasicSalary ||
+            // !data.employeeBasicSalary ||
             !data.employeeEmploymentType
           ) {
             toast.error('Please fill all employee profile fields');
             return;
           }
 
-          const basicSalary = Number(data.employeeBasicSalary);
-          if (Number.isNaN(basicSalary) || basicSalary < 0) {
-            toast.error('Basic salary must be a valid number');
-            return;
-          }
+          // const basicSalary = Number(data.employeeBasicSalary);
+          // if (Number.isNaN(basicSalary) || basicSalary < 0) {
+          //   toast.error('Basic salary must be a valid number');
+          //   return;
+          // }
+
+          const nameParts = data.name.trim().split(' ');
+          const firstName = nameParts[0];
+          const lastName = nameParts.slice(1).join(' ') || '-';
 
           payload.employee = {
-            firstName: data.employeeFirstName,
-            lastName: data.employeeLastName,
-            email: data.employeeEmail,
-            phone: data.employeePhone,
+            firstName,
+            lastName,
+            email: data.email,
+            phone: data.phone,
             department: data.employeeDepartment,
             designation: data.employeeDesignation,
             joiningDate: data.employeeJoiningDate,
-            basicSalary,
+            basicSalary: 0, // Assigned default since it's hidden from form
             employmentType: data.employeeEmploymentType,
           };
         }
@@ -663,10 +663,7 @@ const UserList = () => {
               <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">Employee Profile</p>
                 <div className="space-y-4">
-                  <Input label="First Name" error={errors.employeeFirstName?.message} {...register('employeeFirstName')} />
-                  <Input label="Last Name" error={errors.employeeLastName?.message} {...register('employeeLastName')} />
-                  <Input label="Employee Email" type="email" error={errors.employeeEmail?.message} {...register('employeeEmail')} />
-                  <Input label="Employee Phone" error={errors.employeePhone?.message} {...register('employeePhone')} />
+
                   <Select
                     label="Department"
                     options={departmentOptions}
@@ -687,14 +684,14 @@ const UserList = () => {
                     error={errors.employeeJoiningDate?.message}
                     {...register('employeeJoiningDate')}
                   />
-                  <Input
+                  {/* <Input
                     label="Basic Salary"
                     type="number"
                     min="0"
                     step="0.01"
                     error={errors.employeeBasicSalary?.message}
                     {...register('employeeBasicSalary')}
-                  />
+                  /> */}
                   <Select
                     label="Employment Type"
                     options={EMPLOYMENT_TYPES.map((value) => ({ value, label: value }))}

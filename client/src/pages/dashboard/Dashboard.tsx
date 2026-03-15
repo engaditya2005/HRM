@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, GitBranch, ShieldCheck, Users, UserCheck, CalendarOff, DollarSign, Briefcase } from 'lucide-react';
+import { Building2, GitBranch, ShieldCheck, Users, UserCheck, CalendarOff, IndianRupee, Briefcase } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Badge, Button } from '../../components/ui';
 import { useAuthStore } from '../../store/authStore';
@@ -191,8 +191,8 @@ const Dashboard = () => {
         <Card>
           <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-3">Monthly Payroll</h3>
           <p className="text-slate-500 flex items-center gap-2">
-            <DollarSign className="w-4 h-4" />
-            Total: <span className="font-bold text-slate-900 dark:text-slate-100">${stats.monthlyPayroll.totalAmount || 0}</span> | Employees: <span className="font-bold text-slate-900 dark:text-slate-100">{stats.monthlyPayroll.employeesCount || 0}</span>
+            <IndianRupee className="w-4 h-4" />
+            Total: <span className="font-bold text-slate-900 dark:text-slate-100">₹{stats.monthlyPayroll.totalAmount || 0}</span> | Employees: <span className="font-bold text-slate-900 dark:text-slate-100">{stats.monthlyPayroll.employeesCount || 0}</span>
           </p>
         </Card>
       )}
