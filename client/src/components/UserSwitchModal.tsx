@@ -39,13 +39,13 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     return [];
   };
 
-  const getCompanyId = (value?: string | Company) =>
+  const getCompanyId = (value?: any) =>
     typeof value === 'object' ? value?._id : value;
 
-  const getCompanyName = (value?: string | Company) =>
+  const getCompanyName = (value?: any) =>
     typeof value === 'object' ? value?.name : undefined;
 
-  const getBranchId = (value?: string | Branch) =>
+  const getBranchId = (value?: any) =>
     typeof value === 'object' ? value?._id : value;
 
   const fetchSwitchingData = async () => {
