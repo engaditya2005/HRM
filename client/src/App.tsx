@@ -74,7 +74,7 @@ function App() {
 
   React.useEffect(() => {
     silentRefresh();
-  }, []);
+  }, [silentRefresh]);
 
   if (isInitializing) {
     return (
