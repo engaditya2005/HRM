@@ -16,6 +16,7 @@ import { Button, Card, Input, Badge, Table, Modal } from '../../components/ui';
 import LocationPicker from '../../components/LocationPicker';
 import type { Company } from '../../types';
 import api from '../../lib/api';
+import { Eye, EyeOff } from 'lucide-react';
 
 const companySchema = z.object({
   name: z.string().min(2, 'Company name must be at least 2 characters'),
@@ -47,6 +48,7 @@ const CompanyList = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [formModal, setFormModal] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; company: Company | null }>({
@@ -416,13 +418,30 @@ const CompanyList = () => {
             error={errors.adminEmail?.message}
             {...register('adminEmail')}
           />
-          <Input
+          {/* <Input
             label={editingCompany ? 'Admin Password (Optional)' : 'Admin Password'}
             type="password"
             placeholder={editingCompany ? 'Leave blank to keep same password' : 'Enter password'}
             error={errors.adminPassword?.message}
             {...register('adminPassword')}
-          />
+          /> */}
+          <div className="relative">
+            <Input
+              label={editingCompany ? 'Admin Password (Optional)' : 'Admin Password'}
+              type={showPassword ? 'text' : 'password'}
+              placeholder={editingCompany ? 'Leave blank to keep same password' : 'Enter password'}
+              error={errors.adminPassword?.message}
+              {...register('adminPassword')}
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-[38px] text-slate-500 hover:text-slate-700"
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
           <div>
             <label className="block text-sm font-medium text-[var(--color-text)] mb-1.5">
               Address

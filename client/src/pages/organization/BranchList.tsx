@@ -34,10 +34,11 @@ const branchSchema = z.object({
     .optional()
     .refine((value) => !value || value.trim().length >= 2, 'Admin name must be at least 2 characters'),
   adminPassword: z
-    .string()
-    .optional()
-    .refine((value) => !value || value.trim().length >= 6, 'Password must be at least 6 characters'),
+    .string().min(6, 'Password must be at least 6 characters'),
+
+  // .optional()
 });
+//  .refine((value) => !value || value.trim().length >= 6, 'Password must be at least 6 characters'),
 
 type BranchForm = z.infer<typeof branchSchema>;
 
@@ -201,6 +202,10 @@ const BranchList = () => {
 
       if (!editingBranch && !payload.email) {
         toast.error('Branch Admin Email is required');
+        return;
+      }
+      if (!editingBranch && !payload.adminPassword) {
+        toast.error('Admin password is required');
         return;
       }
 
@@ -492,13 +497,13 @@ const BranchList = () => {
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <Input
-                label="Admin Name (Optional)"
+                label="Admin Name"
                 placeholder="Manager Name"
                 error={errors.adminName?.message}
                 {...register('adminName')}
               />
               <Input
-                label="Admin Password (Optional)"
+                label="Admin Password"
                 type="password"
                 placeholder="Default: Password@123"
                 error={errors.adminPassword?.message}
