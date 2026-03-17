@@ -13,7 +13,7 @@ export const api = axios.create({
 // Request interceptor — attach in-memory access token to every request
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('accessToken');
+    const token = sessionStorage.getItem('accessToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -70,7 +70,7 @@ api.interceptors.response.use(
         );
 
         const { accessToken } = response.data.data.tokens;
-        localStorage.setItem('accessToken', accessToken);
+        sessionStorage.setItem('accessToken', accessToken);
         api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
 
         processQueue(null, accessToken);
@@ -85,7 +85,7 @@ api.interceptors.response.use(
           const { useAuthStore } = await import('../store/authStore');
           useAuthStore.getState().clearAuth();
         } catch {
-          localStorage.removeItem('accessToken');
+          sessionStorage.removeItem('accessToken');
           localStorage.removeItem('auth-storage'); // Fail-safe
         }
 
