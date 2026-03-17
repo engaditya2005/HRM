@@ -31,8 +31,21 @@ const queryClient = new QueryClient({
   },
 });
 
+// const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+//   const { isAuthenticated } = useAuthStore();
+
+//   if (!isAuthenticated) {
+//     return <Navigate to="/login" replace />;
+//   }
+
+//   return <>{children}</>;
+// };
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, isInitializing } = useAuthStore();
+
+  if (isInitializing) {
+    return null; // wait until auth check completes
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -40,7 +53,6 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
   return <>{children}</>;
 };
-
 const RoleRoute = ({
   children,
   roles,
@@ -62,7 +74,7 @@ function App() {
 
   React.useEffect(() => {
     silentRefresh();
-  }, [silentRefresh]);
+  }, []);
 
   if (isInitializing) {
     return (
