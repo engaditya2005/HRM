@@ -4,10 +4,22 @@ import { verifyToken, authorizeRoles, checkPermission } from "../../middleware/j
 import { validateRequest } from "../../middleware/auth.middleware";
 import { z } from "zod";
 import mongoose from "mongoose";
+import { Request, Response, NextFunction } from "express";
 
 const router = Router();
 
 router.use(verifyToken);
+
+// Allow branch/junior admin to access attendance without explicit permission flags
+const allowBranchAdminOr = (permission: string) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const user = res.locals.user;
+    if (user?.role === "BRANCH_ADMIN" || user?.role === "JUNIOR_ADMIN") {
+      return next();
+    }
+    return checkPermission(permission)(req, res, next);
+  };
+};
 
 /* ============================= */
 /*     EMPLOYEE SELF SERVICE     */
@@ -80,8 +92,8 @@ router.get(
 // Get attendance by date range
 router.get(
   "/",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
-  checkPermission("ATTENDANCE_VIEW"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_VIEW"),
   AttendanceController.getAttendanceByDateRange
 );
 
@@ -95,8 +107,8 @@ router.get(
 // Mark attendance manually
 router.post(
   "/mark",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
-  checkPermission("ATTENDANCE_MARK"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_MARK"),
   validateRequest(
     z.object({
       body: z.object({
@@ -117,8 +129,8 @@ router.post(
 // Get employee attendance
 router.get(
   "/employee/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
-  checkPermission("ATTENDANCE_VIEW"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_VIEW"),
   validateRequest(
     z.object({
       params: z.object({

@@ -34,7 +34,7 @@ const AttendanceList = () => {
   const fetchAttendances = useCallback(async () => {
     setIsLoading(true);
     try {
-      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN')) {
+      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN')) {
         const params = new URLSearchParams({
           startDate: filters.startDate,
           endDate: filters.endDate,
@@ -377,7 +377,7 @@ const AttendanceList = () => {
       </div>
 
       {/* Filters & Table (Admin Only) */}
-      {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN') && (
+      {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN') && (
         <>
           <Card className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
             <div className="flex flex-col md:flex-row gap-4">

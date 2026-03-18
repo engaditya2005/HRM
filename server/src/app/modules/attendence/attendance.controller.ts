@@ -75,8 +75,25 @@ export class AttendanceController {
 
     if (employee) filter.employee = employee;
 
-    if (loggedInUser.role === "JUNIOR_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
       filter.branch = loggedInUser.branch;
+
+      // Fallback: if legacy attendance records don't store branch,
+      // filter via employees belonging to this branch.
+      const branchEmployees = await Employee.find({
+        company: loggedInUser.company,
+        branch: loggedInUser.branch,
+        isDeleted: false,
+      })
+        .select("_id")
+        .lean();
+
+      const employeeIds = branchEmployees.map((e) => e._id);
+      if (employeeIds.length) {
+        filter.employee = { $in: employeeIds };
+      } else {
+        filter.employee = { $in: [] };
+      }
     } else if (branch) {
       filter.branch = branch;
     }
@@ -143,7 +160,7 @@ export class AttendanceController {
     }
 
     if (
-      loggedInUser.role === "JUNIOR_ADMIN" &&
+      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
       employee.branch?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only view your branch attendance");
@@ -180,7 +197,7 @@ export class AttendanceController {
     }
 
     if (
-      loggedInUser.role === "JUNIOR_ADMIN" &&
+      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
       employee.branch?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");

@@ -121,12 +121,13 @@ const CompanyList = () => {
   };
 
   const openEditModal = async (company: Company) => {
+    const safeAddress = typeof company.address === 'string' ? company.address : '';
     setEditingCompany(company);
     setValue('name', company.name);
     setValue('code', company.code);
     setValue('phone', company.phone || '');
-    setValue('address', company.address || '');
-    setLocation(parseLatLng(company.address));
+    setValue('address', safeAddress);
+    setLocation(parseLatLng(safeAddress));
     setFormModal(true);
     await fetchCompanyAdmin(company._id);
   };
@@ -212,11 +213,12 @@ const CompanyList = () => {
     }
   };
 
-  const filteredCompanies = companies.filter(
-    (company) =>
-      company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      company.code.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredCompanies = companies.filter((company) => {
+    const name = company.name?.toLowerCase() || '';
+    const code = company.code?.toLowerCase() || '';
+    const query = searchQuery.toLowerCase();
+    return name.includes(query) || code.includes(query);
+  });
 
   const columns = [
     {

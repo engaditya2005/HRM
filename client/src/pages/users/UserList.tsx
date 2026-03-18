@@ -302,9 +302,10 @@ const UserList = () => {
           //   return;
           // }
 
-          const nameParts = data.name.trim().split(' ');
+          const nameParts = data.name.trim().split(/\s+/);
           const firstName = nameParts[0];
-          const lastName = nameParts.slice(1).join(' ') || '-';
+          const rawLastName = nameParts.slice(1).join(' ');
+          const lastName = rawLastName.length >= 2 ? rawLastName : 'NA';
 
           payload.employee = {
             firstName,

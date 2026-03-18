@@ -36,7 +36,7 @@ const AppHeader = () => {
       <div className="flex items-center gap-2 flex-1">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 h-4" />
-
+ 
         {/* Switched indicator */}
         {isSwitched && (
           <div className="flex items-center gap-2 px-2.5 py-1 bg-amber-500/10 border border-amber-500/20 rounded-md">

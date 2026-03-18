@@ -124,11 +124,20 @@ export const checkPermission = (requiredPermission: string) => {
     }
 
     // Backward compatibility:
-    // Treat JUNIOR_ADMIN as branch-level admin for employee list view.
-    // This prevents UI breakage for old accounts where EMPLOYEE_VIEW was not assigned.
+    // Treat JUNIOR_ADMIN as branch-level admin for common views.
+    // This prevents UI breakage for old accounts where permissions were not assigned.
     if (
       user.role === "JUNIOR_ADMIN" &&
-      requiredPermission === "EMPLOYEE_VIEW"
+      (requiredPermission === "EMPLOYEE_VIEW" ||
+        requiredPermission === "ATTENDANCE_VIEW")
+    ) {
+      return next();
+    }
+
+    // Branch-level attendance should not be blocked by missing permission flags
+    if (
+      (user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
+      (requiredPermission === "ATTENDANCE_VIEW" || requiredPermission === "ATTENDANCE_MARK")
     ) {
       return next();
     }

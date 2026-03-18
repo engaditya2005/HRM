@@ -100,6 +100,7 @@ const LocationPicker = ({
     setIsResolving(true);
     setError(null);
 
+    if (!window.google?.maps?.Geocoder) return;
     const geocoder = new window.google.maps.Geocoder();
     geocoder.geocode({ location: value }, (results, status) => {
       if (status === 'OK' && results && results[0]) {

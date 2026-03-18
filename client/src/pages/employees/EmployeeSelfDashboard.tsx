@@ -311,13 +311,14 @@ const EmployeeSelfDashboard = () => {
           <UserCircle2 className="w-5 h-5" />
           My Profile
         </h2>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
+          <p className="text-xs text-slate-500">Profile is view-only. Contact admin to update.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input label="First Name" error={errors.firstName?.message} {...register('firstName')} />
-            <Input label="Last Name" error={errors.lastName?.message} {...register('lastName')} />
-            <Input label="Phone" error={errors.phone?.message} {...register('phone')} />
-            <Input label="Alternate Phone" error={errors.alternatePhone?.message} {...register('alternatePhone')} />
-            <Input label="Date of Birth" type="date" error={errors.dateOfBirth?.message} {...register('dateOfBirth')} />
+            <Input label="First Name" disabled error={errors.firstName?.message} {...register('firstName')} />
+            <Input label="Last Name" disabled error={errors.lastName?.message} {...register('lastName')} />
+            <Input label="Phone" disabled error={errors.phone?.message} {...register('phone')} />
+            <Input label="Alternate Phone" disabled error={errors.alternatePhone?.message} {...register('alternatePhone')} />
+            <Input label="Date of Birth" type="date" disabled error={errors.dateOfBirth?.message} {...register('dateOfBirth')} />
             <Select
               label="Gender"
               options={[
@@ -325,6 +326,7 @@ const EmployeeSelfDashboard = () => {
                 { value: 'Female', label: 'Female' },
                 { value: 'Other', label: 'Other' },
               ]}
+              disabled
               error={errors.gender?.message}
               {...register('gender')}
             />
@@ -337,22 +339,18 @@ const EmployeeSelfDashboard = () => {
                 { value: 'Divorced', label: 'Divorced' },
                 { value: 'Widowed', label: 'Widowed' },
               ]}
+              disabled
               error={errors.maritalStatus?.message}
               {...register('maritalStatus')}
             />
-            <Input label="Blood Group" error={errors.bloodGroup?.message} {...register('bloodGroup')} />
-            <Input label="Address Street" error={errors.currentAddressStreet?.message} {...register('currentAddressStreet')} />
-            <Input label="Address City" error={errors.currentAddressCity?.message} {...register('currentAddressCity')} />
-            <Input label="Address State" error={errors.currentAddressState?.message} {...register('currentAddressState')} />
-            <Input label="Address Pincode" error={errors.currentAddressPincode?.message} {...register('currentAddressPincode')} />
-            <Input label="Emergency Contact Name" {...register('emergencyContactName')} />
-            <Input label="Emergency Relationship" {...register('emergencyContactRelationship')} />
-            <Input label="Emergency Contact Phone" {...register('emergencyContactPhone')} />
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit" isLoading={isSaving} leftIcon={<Save className="w-4 h-4" />}>
-              Save Profile
-            </Button>
+            <Input label="Blood Group" disabled error={errors.bloodGroup?.message} {...register('bloodGroup')} />
+            <Input label="Address Street" disabled error={errors.currentAddressStreet?.message} {...register('currentAddressStreet')} />
+            <Input label="Address City" disabled error={errors.currentAddressCity?.message} {...register('currentAddressCity')} />
+            <Input label="Address State" disabled error={errors.currentAddressState?.message} {...register('currentAddressState')} />
+            <Input label="Address Pincode" disabled error={errors.currentAddressPincode?.message} {...register('currentAddressPincode')} />
+            <Input label="Emergency Contact Name" disabled {...register('emergencyContactName')} />
+            <Input label="Emergency Relationship" disabled {...register('emergencyContactRelationship')} />
+            <Input label="Emergency Contact Phone" disabled {...register('emergencyContactPhone')} />
           </div>
         </form>
       </Card>

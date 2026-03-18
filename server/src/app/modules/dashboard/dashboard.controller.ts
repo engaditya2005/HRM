@@ -282,7 +282,7 @@ export class DashboardController {
       ]),
     ]);
 
-    const [recentEmployees, pendingLeaveRequests] = await Promise.all([
+    const [recentEmployees, pendingLeaveRequests, todayAttendanceDetails] = await Promise.all([
       Employee.find({ company: companyId, branch: branchId, isDeleted: false })
         .select("employeeId firstName lastName email joiningDate department")
         .populate("department", "name")
@@ -294,6 +294,16 @@ export class DashboardController {
         .populate("employee", "firstName lastName employeeId")
         .sort({ createdAt: -1 })
         .limit(5)
+        .lean(),
+      Attendance.find({
+        company: companyId,
+        branch: branchId,
+        date: today,
+      })
+        .select("employee checkIn checkOut status totalHours isLate lateMinutes isEarlyLeave earlyLeaveMinutes")
+        .populate("employee", "firstName lastName employeeId")
+        .sort({ checkIn: -1, createdAt: -1 })
+        .limit(10)
         .lean(),
     ]);
 
@@ -318,6 +328,7 @@ export class DashboardController {
         },
         recentEmployees,
         pendingLeaveRequests,
+        todayAttendanceDetails,
       },
     });
   });

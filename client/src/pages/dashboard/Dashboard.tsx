@@ -5,6 +5,7 @@ import { Card, Badge, Button } from '../../components/ui';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../lib/api';
 import EmployeeSelfDashboard from '../employees/EmployeeSelfDashboard';
+import { format } from 'date-fns';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DashboardPayload = Record<string, any>;
@@ -20,6 +21,21 @@ const StatCard = ({ title, value, icon, colorClass = "bg-primary/20 text-primary
     </div>
   </Card>
 );
+
+const getStatusBadge = (status: string) => {
+  const variants: Record<string, 'success' | 'danger' | 'warning' | 'info' | 'primary'> = {
+    Present: 'success',
+    Absent: 'danger',
+    'Half-Day': 'warning',
+    Late: 'warning',
+    'On-Leave': 'info',
+    Holiday: 'primary',
+    'Week-Off': 'primary',
+  };
+  return <Badge variant={variants[status] || 'default'} size="sm">{status}</Badge>;
+};
+
+const formatTime = (value?: string | Date | null) => (value ? format(new Date(value), 'hh:mm a') : '-');
 
 const Dashboard = () => {
   const { user, hasRole } = useAuthStore();
@@ -135,6 +151,47 @@ const Dashboard = () => {
           <StatCard title="Absent Today" value={stats.todayAttendance?.absent || 0} icon={<CalendarOff className="w-5 h-5" />} colorClass="bg-rose-500/20 text-rose-500 dark:text-rose-400" />
           <StatCard title="Pending Leaves" value={stats.pendingLeaves || 0} icon={<CalendarOff className="w-5 h-5" />} colorClass="bg-orange-500/20 text-orange-500 dark:text-orange-400" />
         </div>
+      )}
+
+      {hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN') && Array.isArray(data.todayAttendanceDetails) && (
+        <Card>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Today’s Attendance</h3>
+              <p className="text-xs text-slate-500">Check-in and check-out details for branch employees</p>
+            </div>
+          </div>
+          {data.todayAttendanceDetails.length === 0 ? (
+            <p className="text-sm text-slate-500">No attendance records for today.</p>
+          ) : (
+            <div className="space-y-3">
+              {data.todayAttendanceDetails.map((att: any) => (
+                <Card key={att._id} variant="list-item" padding="sm" className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {att.employee?.firstName} {att.employee?.lastName}
+                    </p>
+                    <p className="text-xs text-slate-500">{att.employee?.employeeId || '—'}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-sm">
+                    <div>
+                      <p className="text-xs text-slate-500 uppercase tracking-wider">Check In</p>
+                      <p className="font-semibold text-emerald-600">{formatTime(att.checkIn)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 uppercase tracking-wider">Check Out</p>
+                      <p className="font-semibold text-rose-500">{formatTime(att.checkOut)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 uppercase tracking-wider">Status</p>
+                      {getStatusBadge(att.status)}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </Card>
       )}
 
       {hasRole('HR') && (
