@@ -100,10 +100,17 @@ export const useAuthStore = create<AuthState>()(
 
         const refreshPromise = (async () => {
           try {
-            const response = await api.post('/auth/refresh-token', {});
-            const { accessToken } = response.data.data.tokens;
-            sessionStorage.setItem('accessToken', accessToken);
+            // Check if we have an access token in sessionStorage
+            const accessToken = sessionStorage.getItem('accessToken');
+            
+            // If no access token exists, try to refresh from server using refresh token cookie
+            if (!accessToken) {
+              const response = await api.post('/auth/refresh-token', {});
+              const { accessToken: newAccessToken } = response.data.data.tokens;
+              sessionStorage.setItem('accessToken', newAccessToken);
+            }
 
+            // Fetch current user info to validate session
             const meResponse = await api.get('/auth/me');
             set({ user: meResponse.data.data.user, isAuthenticated: true, isInitializing: false });
             return true;
