@@ -91,19 +91,19 @@ const checkPermission = (requiredPermission) => {
                 message: "Unauthorized: Please login first",
             });
         }
-        // SUPER_ADMIN, ADMIN, BRANCH_ADMIN, and HR have all permissions
+        // SUPER_ADMIN, ADMIN, and HR have all permissions
         if (user.role === "SUPER_ADMIN" ||
             user.role === "ADMIN" ||
-            user.role === "BRANCH_ADMIN" ||
             user.role === "HR") {
             return next();
         }
         // Backward compatibility:
-        // Treat JUNIOR_ADMIN as branch-level admin for common views.
+        // Treat JUNIOR_ADMIN and BRANCH_ADMIN as branch-level admin for common views.
         // This prevents UI breakage for old accounts where permissions were not assigned.
-        if (user.role === "JUNIOR_ADMIN" &&
+        if ((user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
             (requiredPermission === "EMPLOYEE_VIEW" ||
-                requiredPermission === "ATTENDANCE_VIEW")) {
+                requiredPermission === "ATTENDANCE_VIEW" ||
+                requiredPermission === "EMPLOYEE_UPDATE")) {
             return next();
         }
         // Branch-level attendance should not be blocked by missing permission flags

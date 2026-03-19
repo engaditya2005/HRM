@@ -93,7 +93,7 @@ router.get("/:id", (0, jwtAuth_middleware_1.checkPermission)("EMPLOYEE_VIEW"), (
     }),
 })), employee_controller_1.EmployeeController.getEmployeeById);
 // Update employee
-router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("EMPLOYEE_UPDATE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("EMPLOYEE_UPDATE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid employee ID",
@@ -101,7 +101,7 @@ router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMI
     }),
 })), employee_controller_1.EmployeeController.updateEmployee);
 // Delete employee
-router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid employee ID",

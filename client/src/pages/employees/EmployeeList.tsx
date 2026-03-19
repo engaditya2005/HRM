@@ -193,7 +193,7 @@ const EmployeeList = () => {
           >
             <Eye className="w-4 h-4" />
           </button>
-          {hasPermission('EMPLOYEE_UPDATE') && (
+          {(hasPermission('EMPLOYEE_UPDATE') || hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN')) && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -205,7 +205,7 @@ const EmployeeList = () => {
               <Edit className="w-4 h-4" />
             </button>
           )}
-          {hasRole('SUPER_ADMIN', 'ADMIN') && (
+          {hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
             <button
               onClick={(e) => {
                 e.stopPropagation();

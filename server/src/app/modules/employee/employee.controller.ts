@@ -53,7 +53,7 @@ export class EmployeeController {
       filter.company = company;
     }
 
-    if (loggedInUser.role === "JUNIOR_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
       filter.branch = loggedInUser.branch;
     } else if (branch) {
       filter.branch = branch;
@@ -101,7 +101,7 @@ export class EmployeeController {
     }
 
     if (
-      loggedInUser.role === "JUNIOR_ADMIN" &&
+      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
       employee.branch?._id?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only access employees from your branch");
@@ -130,13 +130,13 @@ export class EmployeeController {
     }
 
     if (
-      loggedInUser.role === "JUNIOR_ADMIN" &&
+      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
       existingEmployee.branch?._id?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
     }
 
-    if (loggedInUser.role === "JUNIOR_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
       payload.branch = loggedInUser.branch;
       payload.company = loggedInUser.company;
     }
@@ -165,7 +165,7 @@ export class EmployeeController {
     }
 
     if (
-      loggedInUser.role === "JUNIOR_ADMIN" &&
+      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
       existingEmployee.branch?._id?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only delete employees from your branch");
@@ -196,7 +196,7 @@ export class EmployeeController {
     }
 
     if (
-      loggedInUser.role === "JUNIOR_ADMIN" &&
+      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
       existingEmployee.branch?._id?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
@@ -224,7 +224,10 @@ export class EmployeeController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
 
-    const branchId = loggedInUser.role === "JUNIOR_ADMIN" ? loggedInUser.branch : undefined;
+    const branchId =
+      loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN"
+        ? loggedInUser.branch
+        : undefined;
 
     const employees = await EmployeeService.getEmployeesDropdown(companyId, departmentId, branchId);
 
@@ -259,7 +262,7 @@ export class EmployeeController {
       filter.company = loggedInUser.company;
     }
 
-    if (loggedInUser.role === "JUNIOR_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
       filter.branch = loggedInUser.branch;
     }
 

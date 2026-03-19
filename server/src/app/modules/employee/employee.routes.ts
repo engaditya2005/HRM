@@ -148,7 +148,7 @@ router.get(
 // Update employee
 router.put(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
   checkPermission("EMPLOYEE_UPDATE"),
   validateRequest(
     z.object({
@@ -165,7 +165,7 @@ router.put(
 // Delete employee
 router.delete(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"),
   validateRequest(
     z.object({
       params: z.object({

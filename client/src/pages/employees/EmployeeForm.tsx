@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -27,7 +27,10 @@ type EmployeeForm = z.infer<typeof employeeSchema>;
 const EmployeeFormPage = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const location = useLocation();
   const isEditing = Boolean(id);
+  const isEditRoute = location.pathname.endsWith('/edit');
+  const isViewMode = isEditing && !isEditRoute;
   const [isLoading, setIsLoading] = useState(false);
   const [departments, setDepartments] = useState<{ value: string; label: string }[]>([]);
   const [designations, setDesignations] = useState<{ value: string; label: string }[]>([]);
@@ -108,6 +111,9 @@ const EmployeeFormPage = () => {
   }, [id, isEditing, reset, navigate]);
 
   const onSubmit = async (data: EmployeeForm) => {
+    if (isViewMode) {
+      return;
+    }
     setIsLoading(true);
     try {
       const payload = {
@@ -143,12 +149,14 @@ const EmployeeFormPage = () => {
         </button>
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-            {isEditing ? 'Edit Employee' : 'Add New Employee'}
+            {isViewMode ? 'View Employee' : isEditing ? 'Edit Employee' : 'Add New Employee'}
           </h1>
           <p className="text-slate-500 text-sm mt-1">
-            {isEditing
-              ? 'Update employee information'
-              : 'Fill in the details to create a new employee'}
+            {isViewMode
+              ? 'View employee information'
+              : isEditing
+                ? 'Update employee information'
+                : 'Fill in the details to create a new employee'}
           </p>
         </div>
       </div>
@@ -175,12 +183,14 @@ const EmployeeFormPage = () => {
               label="First Name"
               placeholder="Enter first name"
               error={errors.firstName?.message}
+              disabled={isViewMode}
               {...register('firstName')}
             />
             <Input
               label="Last Name"
               placeholder="Enter last name"
               error={errors.lastName?.message}
+              disabled={isViewMode}
               {...register('lastName')}
             />
             <Input
@@ -188,12 +198,14 @@ const EmployeeFormPage = () => {
               type="email"
               placeholder="Enter email address"
               error={errors.email?.message}
+              disabled={isViewMode}
               {...register('email')}
             />
             <Input
               label="Phone"
               placeholder="Enter phone number"
               error={errors.phone?.message}
+              disabled={isViewMode}
               {...register('phone')}
             />
             <Select
@@ -204,6 +216,7 @@ const EmployeeFormPage = () => {
                 { value: 'Other', label: 'Other' },
               ]}
               error={errors.gender?.message}
+              disabled={isViewMode}
               {...register('gender')}
             />
           </div>
@@ -231,6 +244,7 @@ const EmployeeFormPage = () => {
               options={departments}
               placeholder="Select department"
               error={errors.department?.message}
+              disabled={isViewMode}
               {...register('department')}
             />
             <Select
@@ -238,6 +252,7 @@ const EmployeeFormPage = () => {
               options={designations}
               placeholder="Select designation"
               error={errors.designation?.message}
+              disabled={isViewMode}
               {...register('designation')}
             />
             <Select
@@ -245,6 +260,7 @@ const EmployeeFormPage = () => {
               options={branches}
               placeholder="Select branch"
               error={errors.branch?.message}
+              disabled={isViewMode}
               {...register('branch')}
             />
             <Select
@@ -257,12 +273,14 @@ const EmployeeFormPage = () => {
                 { value: 'Probation', label: 'Probation' },
               ]}
               error={errors.employmentType?.message}
+              disabled={isViewMode}
               {...register('employmentType')}
             />
             <Input
               label="Joining Date"
               type="date"
               error={errors.joiningDate?.message}
+              disabled={isViewMode}
               {...register('joiningDate')}
             />
             <Input
@@ -270,6 +288,7 @@ const EmployeeFormPage = () => {
               type="number"
               placeholder="Enter basic salary"
               error={errors.basicSalary?.message}
+              disabled={isViewMode}
               {...register('basicSalary')}
             />
           </div>
@@ -284,13 +303,15 @@ const EmployeeFormPage = () => {
           >
             Cancel
           </Button>
-          <Button
-            type="submit"
-            isLoading={isLoading}
-            leftIcon={<Save className="w-4 h-4" />}
-          >
-            {isEditing ? 'Update Employee' : 'Create Employee'}
-          </Button>
+          {!isViewMode && (
+            <Button
+              type="submit"
+              isLoading={isLoading}
+              leftIcon={<Save className="w-4 h-4" />}
+            >
+              {isEditing ? 'Update Employee' : 'Create Employee'}
+            </Button>
+          )}
         </div>
       </form>
     </div>

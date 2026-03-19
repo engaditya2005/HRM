@@ -129,7 +129,7 @@ export const useAuthStore = create<AuthState>()(
       hasPermission: (permission: string) => {
         const { user } = get();
         if (!user) return false;
-        if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN') return true;
+        if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN' || user.role === 'BRANCH_ADMIN') return true;
         return user.permissions?.includes(permission) || user.permissions?.includes('ALL') || false;
       },
 
