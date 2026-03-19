@@ -75,7 +75,12 @@ export class PayrollController {
       companyId,
       month,
       year,
-      loggedInUser._id
+      loggedInUser._id,
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined
     );
 
     sendResponse(res, {
@@ -98,6 +103,14 @@ export class PayrollController {
     // Tenant isolation
     if (loggedInUser.role !== "SUPER_ADMIN") {
       filter.company = loggedInUser.company;
+    }
+
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      filter.branch = loggedInUser.branch;
     }
 
     if (month) filter.month = Number(month);
@@ -136,6 +149,19 @@ export class PayrollController {
         HttpStatusCode.Forbidden,
         "Forbidden",
         "Access denied"
+      );
+    }
+
+    if (
+      (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+      payroll.branch?.toString() !== loggedInUser.branch?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You can only access payrolls from your branch"
       );
     }
 
@@ -280,7 +306,12 @@ export class PayrollController {
     const summary = await PayrollService.getPayrollSummary(
       companyId as any,
       monthNum,
-      yearNum
+      yearNum,
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined
     );
 
     sendResponse(res, {

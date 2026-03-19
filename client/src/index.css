@@ -398,3 +398,8 @@ input:-webkit-autofill:focus {
     font-size: 14px;
   }
 }
+
+.pac-container {
+  z-index: 100000 !important;
+  pointer-events: auto !important;
+}

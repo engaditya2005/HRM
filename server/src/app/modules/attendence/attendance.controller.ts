@@ -75,7 +75,11 @@ export class AttendanceController {
 
     if (employee) filter.employee = employee;
 
-    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
       filter.branch = loggedInUser.branch;
 
       // Fallback: if legacy attendance records don't store branch,
@@ -160,7 +164,9 @@ export class AttendanceController {
     }
 
     if (
-      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
+      (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
       employee.branch?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only view your branch attendance");
@@ -197,7 +203,9 @@ export class AttendanceController {
     }
 
     if (
-      (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
+      (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
       employee.branch?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");

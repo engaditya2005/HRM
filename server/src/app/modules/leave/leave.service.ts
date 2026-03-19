@@ -346,11 +346,14 @@ export class LeaveService {
   /* =============================
           GET PENDING LEAVES COUNT
      ============================= */
-  static async getPendingLeavesCount(companyId: Types.ObjectId) {
-    return await Leave.countDocuments({
+  static async getPendingLeavesCount(companyId: Types.ObjectId, branchId?: Types.ObjectId) {
+    const filter: Record<string, any> = {
       company: companyId,
       status: "Pending",
-    });
+    };
+    if (branchId) filter.branch = branchId;
+
+    return await Leave.countDocuments(filter);
   }
 
   /* =============================
@@ -358,32 +361,24 @@ export class LeaveService {
      ============================= */
   static async getLeaveStats(
     companyId: Types.ObjectId,
-    year?: number
+    year?: number,
+    branchId?: Types.ObjectId
   ) {
     const currentYear = year || new Date().getFullYear();
     const startOfYear = new Date(currentYear, 0, 1);
     const endOfYear = new Date(currentYear, 11, 31);
 
+    const baseFilter: Record<string, any> = {
+      company: companyId,
+      startDate: { $gte: startOfYear, $lte: endOfYear },
+    };
+    if (branchId) baseFilter.branch = branchId;
+
     const [total, pending, approved, rejected] = await Promise.all([
-      Leave.countDocuments({
-        company: companyId,
-        startDate: { $gte: startOfYear, $lte: endOfYear },
-      }),
-      Leave.countDocuments({
-        company: companyId,
-        status: "Pending",
-        startDate: { $gte: startOfYear, $lte: endOfYear },
-      }),
-      Leave.countDocuments({
-        company: companyId,
-        status: "Approved",
-        startDate: { $gte: startOfYear, $lte: endOfYear },
-      }),
-      Leave.countDocuments({
-        company: companyId,
-        status: "Rejected",
-        startDate: { $gte: startOfYear, $lte: endOfYear },
-      }),
+      Leave.countDocuments({ ...baseFilter }),
+      Leave.countDocuments({ ...baseFilter, status: "Pending" }),
+      Leave.countDocuments({ ...baseFilter, status: "Approved" }),
+      Leave.countDocuments({ ...baseFilter, status: "Rejected" }),
     ]);
 
     return { total, pending, approved, rejected, year: currentYear };

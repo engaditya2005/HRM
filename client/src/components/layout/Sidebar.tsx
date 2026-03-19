@@ -42,7 +42,10 @@ const AppSidebar = () => {
           ? [{ icon: Users, label: 'Employees', path: '/employees' }]
           : []),
         ...(hasRole('EMPLOYEE')
-          ? [{ icon: UserCircle2, label: 'My Profile', path: '/my-profile' }]
+          ? [
+              { icon: UserCircle2, label: 'My Profile', path: '/my-profile' },
+              { icon: CalendarDays, label: 'My Roster', path: '/my-roster' },
+            ]
           : []),
         { icon: UserCheck, label: 'Attendance', path: '/attendance' },
         { icon: CalendarOff, label: 'Leave', path: '/leave' },

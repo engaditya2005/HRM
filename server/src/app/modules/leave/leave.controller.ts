@@ -52,6 +52,14 @@ export class LeaveController {
       filter.company = loggedInUser.company;
     }
 
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      filter.branch = loggedInUser.branch;
+    }
+
     if (status) filter.status = status;
     if (leaveType) filter.leaveType = leaveType;
     if (employee) filter.employee = employee;
@@ -148,6 +156,19 @@ export class LeaveController {
         HttpStatusCode.Forbidden,
         "Forbidden",
         "Access denied"
+      );
+    }
+
+    if (
+      (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+      leave.branch?._id?.toString() !== loggedInUser.branch?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You can only access leaves from your branch"
       );
     }
 
@@ -286,7 +307,14 @@ export class LeaveController {
       );
     }
 
-    const count = await LeaveService.getPendingLeavesCount(companyId as any);
+    const count = await LeaveService.getPendingLeavesCount(
+      companyId as any,
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined
+    );
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -318,7 +346,12 @@ export class LeaveController {
 
     const stats = await LeaveService.getLeaveStats(
       companyId as any,
-      year ? Number(year) : undefined
+      year ? Number(year) : undefined,
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined
     );
 
     sendResponse(res, {

@@ -7,6 +7,8 @@ import {
   Search,
   MapPin,
   Building2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
@@ -55,6 +57,7 @@ const BranchList = () => {
     open: false,
     branch: null,
   });
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -504,9 +507,18 @@ const BranchList = () => {
               />
               <Input
                 label="Admin Password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 placeholder="Default: Password@123"
                 error={errors.adminPassword?.message}
+                rightIcon={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-slate-400 hover:text-slate-600 focus:outline-none flex items-center justify-center p-1"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                }
                 {...register('adminPassword')}
               />
             </div>

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import app from "./app";
+import { startAttendanceCron } from "./app/jobs/attendance.cron";
 
 dotenv.config();
 async function main() {
@@ -9,6 +10,9 @@ async function main() {
     const dbUrl = process.env.DATABASE_URL || "mongodb://localhost:27017/hrm";
     await mongoose.connect(dbUrl);
     console.log("MongoDB Connected Successfully");
+
+    // Start Cron Jobs
+    startAttendanceCron();
 
     // Start Express server
     const PORT = process.env.PORT || 5000;

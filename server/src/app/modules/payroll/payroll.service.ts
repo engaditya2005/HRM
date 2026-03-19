@@ -340,13 +340,17 @@ export class PayrollService {
   static async getPayrollSummary(
     companyId: Types.ObjectId,
     month: number,
-    year: number
+    year: number,
+    branchId?: Types.ObjectId
   ) {
-    const payrolls = await Payroll.find({
+    const filter: Record<string, any> = {
       company: companyId,
       month,
       year,
-    }).lean();
+    };
+    if (branchId) filter.branch = branchId;
+
+    const payrolls = await Payroll.find(filter).lean();
 
     const summary = {
       totalEmployees: payrolls.length,
@@ -379,21 +383,22 @@ export class PayrollService {
     return summary;
   }
 
-  /* =============================
-          BULK GENERATE PAYROLL
-     ============================= */
   static async bulkGeneratePayroll(
     companyId: Types.ObjectId,
     month: number,
     year: number,
-    generatedBy: Types.ObjectId
+    generatedBy: Types.ObjectId,
+    branchId?: Types.ObjectId
   ) {
-    const employees = await Employee.find({
+    const filter: Record<string, any> = {
       company: companyId,
       isActive: true,
       isDeleted: false,
       employmentStatus: "Active",
-    }).lean();
+    };
+    if (branchId) filter.branch = branchId;
+
+    const employees = await Employee.find(filter).lean();
 
     const results = {
       success: 0,

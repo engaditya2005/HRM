@@ -23,6 +23,8 @@ const companySchema = z.object({
   code: z.string().optional(),
   phone: z.string().optional(),
   address: z.string().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
   adminName: z.string().optional(),
   adminRole: z.literal('ADMIN').optional(),
   adminEmail: z.string().optional(),
@@ -31,17 +33,17 @@ const companySchema = z.object({
 
 type CompanyForm = z.infer<typeof companySchema>;
 
-const parseLatLng = (value?: string | null) => {
-  if (!value) return null;
-  const matches = value.match(/-?\d+(?:\.\d+)?/g);
-  if (!matches || matches.length < 2) return null;
-  const lat = Number(matches[0]);
-  const lng = Number(matches[1]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat, lng };
-};
+// parseLatLng removed
 
-const formatLatLng = (lat: number, lng: number) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+
+
+
+
+
+
+
+// formatLatLng removed
 
 const CompanyList = () => {
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -62,6 +64,7 @@ const CompanyList = () => {
     formState: { errors },
     reset,
     setValue,
+    watch,
   } = useForm<CompanyForm>({
     resolver: zodResolver(companySchema),
     defaultValues: {
@@ -127,7 +130,13 @@ const CompanyList = () => {
     setValue('code', company.code);
     setValue('phone', company.phone || '');
     setValue('address', safeAddress);
-    setLocation(parseLatLng(safeAddress));
+    setValue('latitude', company.latitude || 0);
+    setValue('longitude', company.longitude || 0);
+    if (company.latitude && company.longitude) {
+      setLocation({ lat: company.latitude, lng: company.longitude });
+    } else {
+      setLocation(null);
+    }
     setFormModal(true);
     await fetchCompanyAdmin(company._id);
   };
@@ -143,7 +152,8 @@ const CompanyList = () => {
 
   const handleLocationChange = (coords: { lat: number; lng: number }) => {
     setLocation(coords);
-    setValue('address', formatLatLng(coords.lat, coords.lng), { shouldDirty: true });
+    setValue('latitude', coords.lat, { shouldDirty: true, shouldValidate: true });
+    setValue('longitude', coords.lng, { shouldDirty: true, shouldValidate: true });
   };
 
   const handleAddressChange = (address: string) => {
@@ -167,6 +177,8 @@ const CompanyList = () => {
           ...(data.code?.trim() ? { code: data.code.trim() } : {}),
           phone: data.phone,
           address: data.address,
+          latitude: data.latitude ? Number(data.latitude) : undefined,
+          longitude: data.longitude ? Number(data.longitude) : undefined,
           adminName: data.adminName.trim(),
           adminRole: 'ADMIN' as const,
           adminEmail: data.adminEmail.trim(),
@@ -184,6 +196,8 @@ const CompanyList = () => {
           name: data.name,
           phone: data.phone,
           address: data.address,
+          latitude: data.latitude ? Number(data.latitude) : undefined,
+          longitude: data.longitude ? Number(data.longitude) : undefined,
           adminName: data.adminName.trim(),
           adminRole: 'ADMIN' as const,
           adminEmail: data.adminEmail.trim(),
@@ -444,24 +458,53 @@ const CompanyList = () => {
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-[var(--color-text)] mb-1.5">
-              Address
-            </label>
-            <textarea
-              className="w-full px-4 py-2.5 rounded-lg bg-[var(--color-bg-secondary)] border border-[var(--color-border)] text-[var(--color-text)] placeholder-[var(--color-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:border-transparent transition-all"
-              rows={3}
-              placeholder="Enter company address"
-              {...register('address')}
-            />
-          </div>
+
+
+
+
+
+
+
+
+
+
+
           <LocationPicker
+            addressValue={watch('address') || ''}
             value={location}
             onChange={handleLocationChange}
             onAddressChange={handleAddressChange}
             label="Live Location"
             helperText="Live location will auto-fill the address."
           />
+          <div className="grid grid-cols-2 gap-4 pb-2 mt-2">
+            <Input
+              label="Latitude"
+              type="number"
+              step="any"
+              placeholder="Latitude"
+              error={errors.latitude?.message}
+              {...register('latitude', {
+                valueAsNumber: true,
+                onChange: (e) => {
+                  setLocation((prev) => ({ lat: parseFloat(e.target.value) || 0, lng: prev?.lng || 0 }));
+                }
+              })}
+            />
+            <Input
+              label="Longitude"
+              type="number"
+              step="any"
+              placeholder="Longitude"
+              error={errors.longitude?.message}
+              {...register('longitude', {
+                valueAsNumber: true,
+                onChange: (e) => {
+                  setLocation((prev) => ({ lat: prev?.lat || 0, lng: parseFloat(e.target.value) || 0 }));
+                }
+              })}
+            />
+          </div>
           <div className="flex items-center justify-end gap-3 pt-4">
             <Button type="button" variant="ghost" onClick={closeFormModal}>
               Cancel

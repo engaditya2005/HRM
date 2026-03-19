@@ -13,6 +13,7 @@ import AttendanceList from './pages/attendance/AttendanceList';
 import LeaveList from './pages/leave/LeaveList';
 import ShiftList from './pages/shift/ShiftList';
 import CompanyRoster from './pages/shift/CompanyRoster';
+import EmployeeRoster from './pages/shift/EmployeeRoster';
 import PayrollList from './pages/payroll/PayrollList';
 import DepartmentList from './pages/organization/DepartmentList';
 import DesignationList from './pages/organization/DesignationList';
@@ -129,6 +130,14 @@ function App() {
               element={
                 <RoleRoute roles={['EMPLOYEE']}>
                   <EmployeeSelfDashboard />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="my-roster"
+              element={
+                <RoleRoute roles={['EMPLOYEE']}>
+                  <EmployeeRoster />
                 </RoleRoute>
               }
             />

@@ -61,7 +61,7 @@ const EmployeeSelfDashboard = () => {
   const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(null);
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null);
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
-
+  const [rosterList, setRosterList] = useState<any[]>([]);
   const {
     register,
     formState: { errors },
@@ -104,6 +104,13 @@ const EmployeeSelfDashboard = () => {
       setTodayAttendance(todayRes.data.data);
       setAttendanceSummary(attendanceRes.data.data.summary);
       setAttendanceList(attendanceRes.data.data.attendances || []);
+
+      try {
+        const rosterRes = await api.get(`/roster/employee/${profile._id}?month=${month}&year=${year}`);
+        setRosterList(rosterRes.data.data?.rosters || []);
+      } catch (err) {
+        console.error('Failed to load roster', err);
+      }
 
       reset({
         firstName: profile.firstName || '',

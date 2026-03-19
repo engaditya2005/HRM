@@ -72,6 +72,8 @@ export interface Company {
   email?: string;
   phone?: string;
   address?: string;
+  latitude?: number;
+  longitude?: number;
   logo?: string;
   isActive: boolean;
   createdAt: string;

@@ -78,7 +78,7 @@ router.get(
 // Get employee roster
 router.get(
   "/employee/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "EMPLOYEE"),
   validateRequest(
     z.object({
       params: z.object({

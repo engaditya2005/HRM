@@ -10,6 +10,8 @@ export interface ICompany extends Document {
   email: string;
   phone?: string;
   address?: string;
+  latitude?: number;
+  longitude?: number;
   city?: string;
   state?: string;
   country?: string;
@@ -60,6 +62,12 @@ const companySchema = new Schema<ICompany>(
       type: String,
       trim: true,
       maxlength: 500,
+    },
+    latitude: {
+      type: Number,
+    },
+    longitude: {
+      type: Number,
     },
     city: {
       type: String,

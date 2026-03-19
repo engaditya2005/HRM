@@ -225,7 +225,11 @@ export class UserController {
 
     if (loggedInUser.role === 'ADMIN') {
       filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
-    } else if (loggedInUser.role === 'JUNIOR_ADMIN' || loggedInUser.role === 'BRANCH_ADMIN') {
+    } else if (
+      loggedInUser.role === 'JUNIOR_ADMIN' ||
+      loggedInUser.role === 'BRANCH_ADMIN' ||
+      (loggedInUser.role === 'HR' && loggedInUser.branch)
+    ) {
       filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
       filter.branch = loggedInUser.branch;
     } else if (role) {
@@ -412,7 +416,11 @@ export class UserController {
 
     if (loggedInUser.role === 'ADMIN') {
       filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
-    } else if (loggedInUser.role === 'JUNIOR_ADMIN' || loggedInUser.role === 'BRANCH_ADMIN') {
+    } else if (
+      loggedInUser.role === 'JUNIOR_ADMIN' ||
+      loggedInUser.role === 'BRANCH_ADMIN' ||
+      (loggedInUser.role === 'HR' && loggedInUser.branch)
+    ) {
       filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
       filter.branch = loggedInUser.branch;
     } else if (role) {
