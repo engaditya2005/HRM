@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { format } from 'date-fns';
-import { Calendar, LogIn, LogOut, Save, UserCircle2 } from 'lucide-react';
+import { Calendar, LogIn, LogOut, UserCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Badge, Button, Card, Input, Select } from '../../components/ui';
 import type { Attendance, Employee } from '../../types';
@@ -55,7 +55,6 @@ const sanitize = <T extends Record<string, unknown>>(obj: T): T => {
 
 const EmployeeSelfDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
   const [isCheckInLoading, setIsCheckInLoading] = useState(false);
   const [isCheckOutLoading, setIsCheckOutLoading] = useState(false);
   const [employee, setEmployee] = useState<Employee | null>(null);
@@ -65,7 +64,6 @@ const EmployeeSelfDashboard = () => {
 
   const {
     register,
-    handleSubmit,
     formState: { errors },
     reset,
   } = useForm<ProfileForm>({
@@ -134,42 +132,6 @@ const EmployeeSelfDashboard = () => {
   useEffect(() => {
     loadData();
   }, []);
-
-  const onSubmit = async (data: ProfileForm) => {
-    setIsSaving(true);
-    try {
-      const payload = sanitize({
-        firstName: data.firstName,
-        lastName: data.lastName,
-        phone: data.phone,
-        alternatePhone: data.alternatePhone,
-        dateOfBirth: data.dateOfBirth,
-        gender: data.gender,
-        maritalStatus: data.maritalStatus || undefined,
-        bloodGroup: data.bloodGroup,
-        currentAddress: {
-          street: data.currentAddressStreet,
-          city: data.currentAddressCity,
-          state: data.currentAddressState,
-          pincode: data.currentAddressPincode,
-        },
-        emergencyContact: {
-          name: data.emergencyContactName,
-          relationship: data.emergencyContactRelationship,
-          phone: data.emergencyContactPhone,
-        },
-      });
-
-      await api.patch('/employees/me', payload);
-      toast.success('Profile updated successfully');
-      await loadData();
-    } catch (error: unknown) {
-      const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to update profile');
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   /* ── helper: get current GPS position ── */
   const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> =>
