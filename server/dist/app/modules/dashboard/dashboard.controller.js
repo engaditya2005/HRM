@@ -244,7 +244,7 @@ DashboardController.getBranchAdminDashboard = (0, catchAsync_1.catchAsync)(async
             },
         ]),
     ]);
-    const [recentEmployees, pendingLeaveRequests] = await Promise.all([
+    const [recentEmployees, pendingLeaveRequests, todayAttendanceDetails] = await Promise.all([
         employee_model_1.default.find({ company: companyId, branch: branchId, isDeleted: false })
             .select("employeeId firstName lastName email joiningDate department")
             .populate("department", "name")
@@ -257,11 +257,96 @@ DashboardController.getBranchAdminDashboard = (0, catchAsync_1.catchAsync)(async
             .sort({ createdAt: -1 })
             .limit(5)
             .lean(),
+        attendance_model_1.default.find({
+            company: companyId,
+            branch: branchId,
+            date: today,
+        })
+            .select("employee checkIn checkOut status totalHours isLate lateMinutes isEarlyLeave earlyLeaveMinutes")
+            .populate("employee", "firstName lastName employeeId")
+            .sort({ checkIn: -1, createdAt: -1 })
+            .limit(10)
+            .lean(),
     ]);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
         message: "Branch Admin dashboard data fetched successfully",
+        data: {
+            stats: {
+                totalEmployees,
+                activeEmployees,
+                todayAttendance: {
+                    present: todayPresent,
+                    absent: todayAbsent,
+                    onLeave: todayOnLeave,
+                },
+                pendingLeaves,
+                monthlyPayroll: {
+                    totalAmount: ((_b = monthlyPayroll[0]) === null || _b === void 0 ? void 0 : _b.totalNetSalary) || 0,
+                    employeesCount: ((_c = monthlyPayroll[0]) === null || _c === void 0 ? void 0 : _c.count) || 0,
+                },
+            },
+            recentEmployees,
+            pendingLeaveRequests,
+            todayAttendanceDetails,
+        },
+    });
+});
+DashboardController.getHRDashboard = (0, catchAsync_1.catchAsync)(async (_req, res) => {
+    var _b, _c;
+    const loggedInUser = res.locals.user;
+    const companyId = loggedInUser.company;
+    const branchId = loggedInUser.branch;
+    if (!companyId) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company not found for this HR user");
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const currentMonth = today.getMonth() + 1;
+    const currentYear = today.getFullYear();
+    // Build branch-aware filter (HR may or may not have a branch assigned)
+    const baseFilter = { company: companyId, isDeleted: false };
+    const attendanceFilter = { company: companyId, date: today };
+    const leaveFilter = { company: companyId, status: "Pending" };
+    const payrollMatch = { company: companyId, month: currentMonth, year: currentYear };
+    if (branchId) {
+        baseFilter.branch = branchId;
+        attendanceFilter.branch = branchId;
+        leaveFilter.branch = branchId;
+        payrollMatch.branch = branchId;
+    }
+    const [totalEmployees, activeEmployees, todayPresent, todayAbsent, todayOnLeave, pendingLeaves, monthlyPayroll,] = await Promise.all([
+        employee_model_1.default.countDocuments({ ...baseFilter }),
+        employee_model_1.default.countDocuments({ ...baseFilter, isActive: true, employmentStatus: "Active" }),
+        attendance_model_1.default.countDocuments({ ...attendanceFilter, status: { $in: ["Present", "Late"] } }),
+        attendance_model_1.default.countDocuments({ ...attendanceFilter, status: "Absent" }),
+        attendance_model_1.default.countDocuments({ ...attendanceFilter, status: "On-Leave" }),
+        leave_model_1.default.countDocuments({ ...leaveFilter }),
+        payroll_model_1.default.aggregate([
+            { $match: payrollMatch },
+            { $group: { _id: null, totalNetSalary: { $sum: "$netSalary" }, count: { $sum: 1 } } },
+        ]),
+    ]);
+    const employeeQuery = { ...baseFilter };
+    const [recentEmployees, pendingLeaveRequests] = await Promise.all([
+        employee_model_1.default.find(employeeQuery)
+            .select("employeeId firstName lastName email joiningDate department")
+            .populate("department", "name")
+            .sort({ createdAt: -1 })
+            .limit(5)
+            .lean(),
+        leave_model_1.default.find({ ...leaveFilter })
+            .select("leaveType startDate endDate totalDays reason")
+            .populate("employee", "firstName lastName employeeId")
+            .sort({ createdAt: -1 })
+            .limit(5)
+            .lean(),
+    ]);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "HR dashboard data fetched successfully",
         data: {
             stats: {
                 totalEmployees,

@@ -4,7 +4,6 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BranchAdminService = void 0;
-const mongoose_1 = __importDefault(require("mongoose"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const user_model_1 = __importDefault(require("../user/user.model"));
@@ -59,58 +58,52 @@ class BranchAdminService {
         if (existingEmployeeEmail) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Employee with this email already exists in this branch!");
         }
-        const session = await mongoose_1.default.startSession();
+        // Step 1: Create the User first
+        const createdUser = await user_model_1.default.create({
+            name: payload.name,
+            email: normalizedEmail,
+            phone: payload.phone,
+            password: payload.password,
+            role: "EMPLOYEE",
+            permissions: [],
+            company: loggedInUser.company,
+            branch: loggedInUser.branch,
+        });
+        let createdEmployee;
         try {
-            session.startTransaction();
-            const createdUsers = await user_model_1.default.create([
-                {
-                    name: payload.name,
-                    email: normalizedEmail,
-                    phone: payload.phone,
-                    password: payload.password,
-                    role: "EMPLOYEE",
-                    permissions: [],
-                    company: loggedInUser.company,
-                    branch: loggedInUser.branch,
-                },
-            ], { session });
-            const createdUser = createdUsers[0];
+            // Step 2: Generate unique employee ID
             const employeeId = await employee_service_1.EmployeeService.generateEmployeeId(loggedInUser.company);
-            const createdEmployees = await employee_model_1.default.create([
-                {
-                    employeeId,
-                    firstName: payload.employee.firstName,
-                    lastName: payload.employee.lastName,
-                    email: payload.employee.email.toLowerCase(),
-                    phone: payload.employee.phone,
-                    gender: "Other",
-                    department: payload.employee.department,
-                    designation: payload.employee.designation,
-                    joiningDate: new Date(payload.employee.joiningDate),
-                    basicSalary: payload.employee.basicSalary,
-                    employmentType: payload.employee.employmentType,
-                    company: loggedInUser.company,
-                    branch: loggedInUser.branch,
-                    user: createdUser._id,
-                    createdBy: loggedInUser._id,
-                },
-            ], { session });
-            const createdEmployee = createdEmployees[0];
+            // Step 3: Create the Employee record linked to the User
+            createdEmployee = await employee_model_1.default.create({
+                employeeId,
+                firstName: payload.employee.firstName,
+                lastName: payload.employee.lastName,
+                email: payload.employee.email.toLowerCase(),
+                phone: payload.employee.phone,
+                gender: "Other",
+                department: payload.employee.department,
+                designation: payload.employee.designation,
+                joiningDate: new Date(payload.employee.joiningDate),
+                basicSalary: payload.employee.basicSalary,
+                employmentType: payload.employee.employmentType,
+                company: loggedInUser.company,
+                branch: loggedInUser.branch,
+                user: createdUser._id,
+                createdBy: loggedInUser._id,
+            });
+            // Step 4: Link the Employee back to the User
             createdUser.employee = createdEmployee._id;
-            await createdUser.save({ session });
-            await session.commitTransaction();
-            return {
-                user: sanitizeUser(createdUser),
-                employee: createdEmployee.toObject(),
-            };
+            await createdUser.save();
         }
         catch (error) {
-            await session.abortTransaction();
+            // Manual rollback: if employee creation or linking fails, delete the created user
+            await user_model_1.default.findByIdAndDelete(createdUser._id);
             throw error;
         }
-        finally {
-            session.endSession();
-        }
+        return {
+            user: sanitizeUser(createdUser),
+            employee: createdEmployee.toObject(),
+        };
     }
 }
 exports.BranchAdminService = BranchAdminService;

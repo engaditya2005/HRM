@@ -23,7 +23,10 @@ app.use((req, res, next) => {
 });
 // CORS Configuration
 app.use((0, cors_1.default)({
-    origin: ["http://localhost:3000", "http://localhost:5173", "*"],
+    origin: function (origin, callback) {
+        // Allow any origin
+        callback(null, true);
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],

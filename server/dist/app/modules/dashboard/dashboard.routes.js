@@ -8,5 +8,6 @@ router.use(jwtAuth_middleware_1.verifyToken);
 router.get("/super-admin", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN"), dashboard_controller_1.DashboardController.getSuperAdminDashboard);
 router.get("/admin", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), dashboard_controller_1.DashboardController.getAdminDashboard);
 router.get("/branch-admin", (0, jwtAuth_middleware_1.authorizeRoles)("JUNIOR_ADMIN", "BRANCH_ADMIN"), dashboard_controller_1.DashboardController.getBranchAdminDashboard);
+router.get("/hr", (0, jwtAuth_middleware_1.authorizeRoles)("HR"), dashboard_controller_1.DashboardController.getHRDashboard);
 router.get("/employee", (0, jwtAuth_middleware_1.authorizeRoles)("EMPLOYEE"), dashboard_controller_1.DashboardController.getEmployeeDashboard);
 exports.default = router;

@@ -236,26 +236,6 @@ EmployeeController.getMyProfile = (0, catchAsync_1.catchAsync)(async (_req, res)
 });
 EmployeeController.updateMyProfile = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const loggedInUser = res.locals.user;
-    const payload = req.body;
-    const allowedFields = [
-        "firstName",
-        "lastName",
-        "phone",
-        "alternatePhone",
-        "dateOfBirth",
-        "gender",
-        "maritalStatus",
-        "bloodGroup",
-        "currentAddress",
-        "permanentAddress",
-        "emergencyContact",
-    ];
-    const safePayload = Object.fromEntries(Object.entries(payload).filter(([key]) => allowedFields.includes(key)));
-    const employee = await employee_service_1.EmployeeService.updateEmployeeByUserId(loggedInUser._id, safePayload);
-    (0, sendResponse_1.default)(res, {
-        statusCode: http_status_1.default.OK,
-        success: true,
-        message: "Profile updated successfully",
-        data: employee,
-    });
+    // Employees should not be able to self-edit their profile; view-only.
+    throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Profile is view-only. Contact admin to update.");
 });

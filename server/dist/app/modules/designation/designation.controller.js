@@ -69,7 +69,7 @@ DesignationController.getAllDesignations = (0, catchAsync_1.catchAsync)(async (r
    ============================= */
 DesignationController.getDesignationById = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c, _d;
-    const { id } = req.params;
+    const id = req.params.id;
     const loggedInUser = res.locals.user;
     const designation = await designation_service_1.DesignationService.getDesignationById(id);
     if (loggedInUser.role !== "SUPER_ADMIN" &&
@@ -88,7 +88,7 @@ DesignationController.getDesignationById = (0, catchAsync_1.catchAsync)(async (r
    ============================= */
 DesignationController.updateDesignation = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c, _d;
-    const { id } = req.params;
+    const id = req.params.id;
     const payload = req.body;
     const loggedInUser = res.locals.user;
     const existingDesignation = await designation_service_1.DesignationService.getDesignationById(id);
@@ -110,7 +110,7 @@ DesignationController.updateDesignation = (0, catchAsync_1.catchAsync)(async (re
    ============================= */
 DesignationController.deleteDesignation = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c, _d;
-    const { id } = req.params;
+    const id = req.params.id;
     const loggedInUser = res.locals.user;
     const existingDesignation = await designation_service_1.DesignationService.getDesignationById(id);
     if (loggedInUser.role !== "SUPER_ADMIN" &&

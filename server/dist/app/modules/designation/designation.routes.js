@@ -12,7 +12,7 @@ const mongoose_1 = __importDefault(require("mongoose"));
 const router = (0, express_1.Router)();
 router.use(jwtAuth_middleware_1.verifyToken);
 // Create designation
-router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     body: zod_1.z.object({
         title: zod_1.z.string().min(2).max(100),
         code: zod_1.z.string().min(2).max(20),
@@ -27,7 +27,7 @@ router.get("/", designation_controller_1.DesignationController.getAllDesignation
 // Get designations dropdown
 router.get("/dropdown", designation_controller_1.DesignationController.getDesignationsDropdown);
 // Get count
-router.get("/count", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), designation_controller_1.DesignationController.countDesignations);
+router.get("/count", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), designation_controller_1.DesignationController.countDesignations);
 // Get by ID
 router.get("/:id", (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
@@ -37,7 +37,7 @@ router.get("/:id", (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     }),
 })), designation_controller_1.DesignationController.getDesignationById);
 // Update designation
-router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid designation ID",
@@ -52,7 +52,7 @@ router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMI
     }),
 })), designation_controller_1.DesignationController.updateDesignation);
 // Delete designation
-router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid designation ID",

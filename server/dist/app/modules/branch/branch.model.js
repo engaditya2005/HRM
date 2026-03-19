@@ -70,6 +70,19 @@ const branchSchema = new mongoose_1.Schema({
         trim: true,
         maxlength: 500,
     },
+    latitude: {
+        type: Number,
+        required: [true, "Latitude is required"],
+    },
+    longitude: {
+        type: Number,
+        required: [true, "Longitude is required"],
+    },
+    radius: {
+        type: Number,
+        required: [true, "Radius is required"],
+        default: 10
+    },
     city: {
         type: String,
         trim: true,

@@ -7,13 +7,27 @@ exports.AttendanceService = void 0;
 const attendance_model_1 = __importDefault(require("./attendance.model"));
 const employee_model_1 = __importDefault(require("../employee/employee.model"));
 const shift_model_1 = __importDefault(require("../shift/shift.model"));
+const branch_model_1 = __importDefault(require("../branch/branch.model"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
+/* =============================================
+   Haversine formula – returns distance in meters
+   ============================================= */
+function getDistanceMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000; // Earth radius in metres
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 class AttendanceService {
     /* =============================
             CHECK IN
        ============================= */
     static async checkIn(payload, employeeId, createdBy) {
+        var _a;
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         // Check if already checked in today
@@ -28,6 +42,26 @@ class AttendanceService {
         const employee = await employee_model_1.default.findById(employeeId);
         if (!employee) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+        }
+        /* ── Geofence check ── */
+        if (employee.branch) {
+            const branch = await branch_model_1.default.findById(employee.branch).lean();
+            // Only enforce geofence for real-time check-in methods
+            const enforceGeofence = payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile";
+            if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
+                console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkInMethod}, Payload Location:`, payload.checkInLocation);
+                const location = payload.checkInLocation;
+                const empLat = location === null || location === void 0 ? void 0 : location.latitude;
+                const empLon = location === null || location === void 0 ? void 0 : location.longitude;
+                if (typeof empLat !== 'number' || typeof empLon !== 'number') {
+                    throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Location access is required for ${payload.checkInMethod || 'this'} check-in. Please allow location in your browser and try again.`);
+                }
+                const distance = getDistanceMeters(empLat, empLon, branch.latitude, branch.longitude);
+                const allowedRadius = (_a = branch.radius) !== null && _a !== void 0 ? _a : 10;
+                if (distance > allowedRadius) {
+                    throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `You are ${Math.round(distance)} m away from your branch. You must be within ${allowedRadius} m to check in.`);
+                }
+            }
         }
         // Determine office start time from employee's assigned shift
         const now = new Date();
@@ -78,6 +112,7 @@ class AttendanceService {
             CHECK OUT
        ============================= */
     static async checkOut(payload, employeeId) {
+        var _a;
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const attendance = await attendance_model_1.default.findOne({
@@ -89,6 +124,26 @@ class AttendanceService {
         }
         if (attendance.checkOut) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Already checked out for today!");
+        }
+        /* ── Geofence check for checkout ── */
+        const empRecord = await employee_model_1.default.findById(employeeId).lean();
+        if (empRecord === null || empRecord === void 0 ? void 0 : empRecord.branch) {
+            const branch = await branch_model_1.default.findById(empRecord.branch).lean();
+            const enforceGeofence = payload.checkOutMethod === "Web" || payload.checkOutMethod === "Mobile";
+            if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
+                console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkOutMethod}, Payload Location:`, payload.checkOutLocation);
+                const location = payload.checkOutLocation;
+                const empLat = location === null || location === void 0 ? void 0 : location.latitude;
+                const empLon = location === null || location === void 0 ? void 0 : location.longitude;
+                if (typeof empLat !== 'number' || typeof empLon !== 'number') {
+                    throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Location access is required for ${payload.checkOutMethod || 'this'} check-out. Please allow location in your browser and try again.`);
+                }
+                const distance = getDistanceMeters(empLat, empLon, branch.latitude, branch.longitude);
+                const allowedRadius = (_a = branch.radius) !== null && _a !== void 0 ? _a : 10;
+                if (distance > allowedRadius) {
+                    throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `You are ${Math.round(distance)} m away from your branch. You must be within ${allowedRadius} m to check out.`);
+                }
+            }
         }
         const now = new Date();
         // Determine office end time from employee's assigned shift

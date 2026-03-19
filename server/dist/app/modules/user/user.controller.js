@@ -104,7 +104,9 @@ UserController.getUserById = (0, catchAsync_1.catchAsync)(async (req, res) => {
         ((_c = (_b = user.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot access this user');
     }
-    if (loggedInUser.role === 'ADMIN' && user.role !== 'JUNIOR_ADMIN' && user.role !== 'HR') {
+    if (loggedInUser.role === 'ADMIN' &&
+        user.role !== 'JUNIOR_ADMIN' &&
+        user.role !== 'HR') {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only access JUNIOR_ADMIN/HR profiles');
     }
     if (loggedInUser.role === 'JUNIOR_ADMIN') {
@@ -215,7 +217,9 @@ UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot delete this user');
     }
-    if (loggedInUser.role === 'ADMIN' && existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR') {
+    if (loggedInUser.role === 'ADMIN' &&
+        existingUser.role !== 'JUNIOR_ADMIN' &&
+        existingUser.role !== 'HR') {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only delete JUNIOR_ADMIN/HR profiles');
     }
     if (loggedInUser.role === 'JUNIOR_ADMIN') {

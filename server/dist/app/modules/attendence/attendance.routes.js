@@ -11,6 +11,16 @@ const zod_1 = require("zod");
 const mongoose_1 = __importDefault(require("mongoose"));
 const router = (0, express_1.Router)();
 router.use(jwtAuth_middleware_1.verifyToken);
+// Allow branch/junior admin to access attendance without explicit permission flags
+const allowBranchAdminOr = (permission) => {
+    return (req, res, next) => {
+        const user = res.locals.user;
+        if ((user === null || user === void 0 ? void 0 : user.role) === "BRANCH_ADMIN" || (user === null || user === void 0 ? void 0 : user.role) === "JUNIOR_ADMIN") {
+            return next();
+        }
+        return (0, jwtAuth_middleware_1.checkPermission)(permission)(req, res, next);
+    };
+};
 /* ============================= */
 /*     EMPLOYEE SELF SERVICE     */
 /* ============================= */
@@ -52,11 +62,11 @@ router.get("/my", (0, jwtAuth_middleware_1.authorizeRoles)("EMPLOYEE"), attendan
 /*     ADMIN ROUTES              */
 /* ============================= */
 // Get attendance by date range
-router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("ATTENDANCE_VIEW"), attendance_controller_1.AttendanceController.getAttendanceByDateRange);
+router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), allowBranchAdminOr("ATTENDANCE_VIEW"), attendance_controller_1.AttendanceController.getAttendanceByDateRange);
 // Get attendance stats
 router.get("/stats", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), attendance_controller_1.AttendanceController.getAttendanceStats);
 // Mark attendance manually
-router.post("/mark", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("ATTENDANCE_MARK"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.post("/mark", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), allowBranchAdminOr("ATTENDANCE_MARK"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     body: zod_1.z.object({
         employee: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid employee ID",
@@ -69,7 +79,7 @@ router.post("/mark", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "AD
     }),
 })), attendance_controller_1.AttendanceController.markAttendance);
 // Get employee attendance
-router.get("/employee/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("ATTENDANCE_VIEW"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get("/employee/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), allowBranchAdminOr("ATTENDANCE_VIEW"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid employee ID",

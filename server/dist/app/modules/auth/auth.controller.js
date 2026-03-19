@@ -8,8 +8,8 @@ const auth_service_1 = require("./auth.service");
 const REFRESH_TOKEN_COOKIE = "hrm_refresh_token";
 const cookieOptions = {
     httpOnly: true, // not accessible via JS — blocks XSS
-    sameSite: "strict", // CSRF protection
-    secure: process.env.NODE_ENV === "production", // HTTPS only in prod
+    sameSite: "lax", // CSRF protection - allows cookies on top-level navigation
+    secure: process.env.NODE_ENV === "production" ? true : false, // HTTPS only in prod
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     path: "/",
 };

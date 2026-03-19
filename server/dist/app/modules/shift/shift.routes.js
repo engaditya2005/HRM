@@ -20,7 +20,8 @@ const daysSchema = zod_1.z.enum([
     "Friday",
     "Saturday",
 ]);
-router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("SHIFT_CREATE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+// Create shift — open to all admin roles, no extra permission check needed
+router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     body: zod_1.z.object({
         company: zod_1.z.string().optional(),
         branch: zod_1.z.string().optional(),
@@ -36,23 +37,28 @@ router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"
         isDefault: zod_1.z.boolean().optional(),
     }),
 })), shift_controller_1.ShiftController.createShift);
-router.get("/", (0, jwtAuth_middleware_1.checkPermission)("SHIFT_VIEW"), shift_controller_1.ShiftController.getAllShifts);
+// Get all shifts — any authenticated admin can view
+router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), shift_controller_1.ShiftController.getAllShifts);
+// Dropdown — open to all authenticated users (for roster assignment etc.)
 router.get("/dropdown", shift_controller_1.ShiftController.getShiftDropdown);
-router.get("/:id", (0, jwtAuth_middleware_1.checkPermission)("SHIFT_VIEW"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+// Get single shift
+router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid shift ID",
         }),
     }),
 })), shift_controller_1.ShiftController.getShiftById);
-router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("SHIFT_UPDATE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+// Update shift
+router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid shift ID",
         }),
     }),
 })), shift_controller_1.ShiftController.updateShift);
-router.patch("/:id/status", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+// Toggle active status
+router.patch("/:id/status", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid shift ID",
@@ -62,7 +68,8 @@ router.patch("/:id/status", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMI
         isActive: zod_1.z.boolean(),
     }),
 })), shift_controller_1.ShiftController.toggleShiftStatus);
-router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, jwtAuth_middleware_1.checkPermission)("SHIFT_DELETE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+// Delete shift
+router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid shift ID",

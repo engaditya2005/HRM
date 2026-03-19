@@ -69,8 +69,24 @@ AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(asy
     }
     if (employee)
         filter.employee = employee;
-    if (loggedInUser.role === "JUNIOR_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
         filter.branch = loggedInUser.branch;
+        // Fallback: if legacy attendance records don't store branch,
+        // filter via employees belonging to this branch.
+        const branchEmployees = await employee_model_1.default.find({
+            company: loggedInUser.company,
+            branch: loggedInUser.branch,
+            isDeleted: false,
+        })
+            .select("_id")
+            .lean();
+        const employeeIds = branchEmployees.map((e) => e._id);
+        if (employeeIds.length) {
+            filter.employee = { $in: employeeIds };
+        }
+        else {
+            filter.employee = { $in: [] };
+        }
     }
     else if (branch) {
         filter.branch = branch;
@@ -123,7 +139,7 @@ AttendanceController.getEmployeeAttendance = (0, catchAsync_1.catchAsync)(async 
         employee.company.toString() !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
-    if (loggedInUser.role === "JUNIOR_ADMIN" &&
+    if ((loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
         ((_c = employee.branch) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.branch) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only view your branch attendance");
     }
@@ -150,7 +166,7 @@ AttendanceController.markAttendance = (0, catchAsync_1.catchAsync)(async (req, r
         employee.company.toString() !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
-    if (loggedInUser.role === "JUNIOR_ADMIN" &&
+    if ((loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
         ((_c = employee.branch) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.branch) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");
     }

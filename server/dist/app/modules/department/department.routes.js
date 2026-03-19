@@ -12,7 +12,7 @@ const mongoose_1 = __importDefault(require("mongoose"));
 const router = (0, express_1.Router)();
 router.use(jwtAuth_middleware_1.verifyToken);
 // Create department
-router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     body: zod_1.z.object({
         name: zod_1.z.string().min(2).max(100),
         code: zod_1.z.string().min(2).max(20),
@@ -22,11 +22,11 @@ router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"
     }),
 })), department_controller_1.DepartmentController.createDepartment);
 // Get all departments
-router.get("/", (0, jwtAuth_middleware_1.checkPermission)("DEPARTMENT_VIEW"), department_controller_1.DepartmentController.getAllDepartments);
+router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"), department_controller_1.DepartmentController.getAllDepartments);
 // Get departments dropdown
 router.get("/dropdown", department_controller_1.DepartmentController.getDepartmentsDropdown);
 // Get count
-router.get("/count", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), department_controller_1.DepartmentController.countDepartments);
+router.get("/count", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), department_controller_1.DepartmentController.countDepartments);
 // Get by ID
 router.get("/:id", (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
@@ -36,7 +36,7 @@ router.get("/:id", (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     }),
 })), department_controller_1.DepartmentController.getDepartmentById);
 // Update department
-router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid department ID",
@@ -50,7 +50,7 @@ router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMI
     }),
 })), department_controller_1.DepartmentController.updateDepartment);
 // Delete department
-router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid department ID",

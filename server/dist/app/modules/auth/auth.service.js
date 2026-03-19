@@ -153,15 +153,19 @@ class AuthService {
         return { message: "Password changed successfully" };
     }
     /* =============================
-            SWITCH USER (SUPER ADMIN)
+            SWITCH USER (SUPER/COMPANY ADMIN)
        ============================= */
-    static async switchUser(superAdminId, targetUserId) {
-        const superAdmin = await user_model_1.default.findById(superAdminId).select("-password").lean();
-        if (!superAdmin || superAdmin.isDeleted || !superAdmin.isActive) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Unauthorized, "Switch Failed", "Unauthorized super admin session");
+    static async switchUser(actorUserId, targetUserId) {
+        var _a, _b, _c;
+        const actor = await user_model_1.default.findById(actorUserId).select("-password").lean();
+        if (!actor || actor.isDeleted || !actor.isActive) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Unauthorized, "Switch Failed", "Unauthorized session");
         }
-        if (superAdmin.role !== "SUPER_ADMIN") {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Switch Failed", "Only super admin can switch accounts");
+        if (actor.role !== "SUPER_ADMIN" && actor.role !== "ADMIN") {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Switch Failed", "Only super admin or company admin can switch accounts");
+        }
+        if (targetUserId.toString() === actor._id.toString()) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Switch Failed", "Cannot switch into your own account");
         }
         const targetUser = await user_model_1.default.findById(targetUserId)
             .select("-password -__v")
@@ -176,6 +180,14 @@ class AuthService {
         }
         if (targetUser.role === "SUPER_ADMIN") {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Switch Failed", "Cannot switch into another SUPER_ADMIN");
+        }
+        if (actor.role === "ADMIN") {
+            if (!actor.company) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Switch Failed", "Company admin must belong to a company");
+            }
+            if (((_b = (_a = targetUser.company) === null || _a === void 0 ? void 0 : _a._id) === null || _b === void 0 ? void 0 : _b.toString()) !== ((_c = actor.company) === null || _c === void 0 ? void 0 : _c.toString())) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Switch Failed", "Company admin can only switch users within their own company");
+            }
         }
         const { accessToken, refreshToken } = generateTokens(targetUser._id.toString(), targetUser.role);
         await saveRefreshToken(targetUser._id.toString(), refreshToken);

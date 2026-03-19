@@ -67,7 +67,7 @@ DepartmentController.getAllDepartments = (0, catchAsync_1.catchAsync)(async (req
    ============================= */
 DepartmentController.getDepartmentById = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c, _d;
-    const { id } = req.params;
+    const id = req.params.id;
     const loggedInUser = res.locals.user;
     const department = await department_service_1.DepartmentService.getDepartmentById(id);
     if (loggedInUser.role !== "SUPER_ADMIN" &&
@@ -86,7 +86,7 @@ DepartmentController.getDepartmentById = (0, catchAsync_1.catchAsync)(async (req
    ============================= */
 DepartmentController.updateDepartment = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c, _d;
-    const { id } = req.params;
+    const id = req.params.id;
     const payload = req.body;
     const loggedInUser = res.locals.user;
     const existingDept = await department_service_1.DepartmentService.getDepartmentById(id);
@@ -107,7 +107,7 @@ DepartmentController.updateDepartment = (0, catchAsync_1.catchAsync)(async (req,
    ============================= */
 DepartmentController.deleteDepartment = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c, _d;
-    const { id } = req.params;
+    const id = req.params.id;
     const loggedInUser = res.locals.user;
     const existingDept = await department_service_1.DepartmentService.getDepartmentById(id);
     if (loggedInUser.role !== "SUPER_ADMIN" &&
