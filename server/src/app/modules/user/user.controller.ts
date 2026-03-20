@@ -305,23 +305,6 @@ export class UserController {
         );
       }
       payload.company = loggedInUser.company;
-    } else if (loggedInUser.role === 'BRANCH_ADMIN') {
-      if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR' && existingUser.role !== 'EMPLOYEE') {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'BRANCH_ADMIN can only update JUNIOR_ADMIN, HR or EMPLOYEE users'
-        );
-      }
-      if (existingUser.branch?._id?.toString() !== loggedInUser.branch?.toString()) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'You can only update users from your branch'
-        );
-      }
-      payload.company = loggedInUser.company;
-      payload.branch = loggedInUser.branch;
     } else if (loggedInUser.role === 'JUNIOR_ADMIN') {
       if (existingUser.role !== 'EMPLOYEE') {
         throw new AppError(
@@ -390,22 +373,8 @@ export class UserController {
         'Forbidden',
         'ADMIN can only delete JUNIOR_ADMIN/HR profiles'
       );
-    } else if (loggedInUser.role === 'BRANCH_ADMIN') {
-      if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR' && existingUser.role !== 'EMPLOYEE') {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'BRANCH_ADMIN can only delete JUNIOR_ADMIN, HR or EMPLOYEE users'
-        );
-      }
-      if (existingUser.branch?._id?.toString() !== loggedInUser.branch?.toString()) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'You can only delete users from your branch'
-        );
-      }
-    } else if (loggedInUser.role === 'JUNIOR_ADMIN') {
+    }
+    if (loggedInUser.role === 'JUNIOR_ADMIN') {
       if (existingUser.role !== 'EMPLOYEE') {
         throw new AppError(
           HttpStatusCode.Forbidden,
