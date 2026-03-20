@@ -27,10 +27,9 @@ const userSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   phone: z.string().min(7, 'Phone must be at least 7 characters'),
-  password: z.preprocess(
-    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
-    z.string().min(6, 'Password must be at least 6 characters').optional()
-  ),
+  password: z
+    .union([z.string().min(6, 'Password must be at least 6 characters'), z.literal('')])
+    .optional(),
   role: z.enum(['ADMIN', 'JUNIOR_ADMIN', 'HR', 'EMPLOYEE']),
   company: z.string().optional(),
   branch: z.string().optional(),
@@ -72,7 +71,7 @@ const getRoleBadgeVariant = (role: string): 'primary' | 'info' | 'success' => {
 };
 
 const UserList = () => {
-  const { user: currentUser, hasRole } = useAuthStore();
+  const { hasRole } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const isBranchAdmin = hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN');
   const isJuniorAdmin = hasRole('JUNIOR_ADMIN');
