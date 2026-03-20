@@ -56,7 +56,7 @@ router.get(
 // Update user
 router.put(
   '/:id',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'),
   validateRequest(
     z.object({
       params: z.object({
@@ -71,7 +71,7 @@ router.put(
 // Delete user
 router.delete(
   '/:id',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'),
   validateRequest(
     z.object({
       params: z.object({

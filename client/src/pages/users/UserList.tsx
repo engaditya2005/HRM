@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Users, Plus, Edit, Trash2, Search, ShieldCheck } from 'lucide-react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Users, Plus, Edit, Trash2, Search, ShieldCheck, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -70,6 +70,7 @@ const getRoleBadgeVariant = (role: string): 'primary' | 'info' | 'success' => {
 
 const UserList = () => {
   const { user: currentUser, hasRole } = useAuthStore();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isBranchAdmin = hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN');
   const isJuniorAdmin = hasRole('JUNIOR_ADMIN');
@@ -226,8 +227,6 @@ const UserList = () => {
   }, [isJuniorAdmin, selectedEmployee, setValue]);
 
   const openEditModal = (u: User) => {
-    if (isBranchAdmin) return;
-
     setEditingUser(u);
     setValue('name', u.name);
     setValue('email', u.email);
@@ -262,12 +261,7 @@ const UserList = () => {
         return;
       }
 
-      if (isBranchAdmin) {
-        if (editingUser) {
-          toast.error('Branch admin can only create staff from this screen');
-          return;
-        }
-
+      if (isBranchAdmin && !editingUser) {
         const payload: Record<string, unknown> = {
           name: data.name,
           email: data.email,
@@ -341,6 +335,16 @@ const UserList = () => {
       if (!editingUser || data.password) payload.password = data.password;
       if (data.phone) payload.phone = data.phone;
 
+      if (isBranchAdmin && editingUser) {
+        if (data.role === 'JUNIOR_ADMIN' || data.role === 'HR') {
+          if (!data.permissions || data.permissions.length === 0) {
+            toast.error('Please select at least one permission');
+            return;
+          }
+          payload.permissions = data.permissions;
+        }
+      }
+
       if (hasRole('SUPER_ADMIN')) {
         if (data.role !== 'ADMIN') {
           toast.error('Super admin can create only company admin (ADMIN)');
@@ -395,12 +399,6 @@ const UserList = () => {
 
   const handleDelete = async () => {
     if (!deleteModal.user) return;
-
-    if (isBranchAdmin) {
-      toast.error('Branch admin cannot delete users from this screen');
-      return;
-    }
-
     try {
       await api.delete(`/users/${deleteModal.user._id}`);
       toast.success('User deleted successfully');
@@ -486,17 +484,39 @@ const UserList = () => {
       key: 'actions',
       header: 'Actions',
       render: (u: User) =>
-        !isBranchAdmin && u._id !== currentUser?._id ? (
+        u._id !== currentUser?._id ? (
           <div className="flex items-center gap-2">
+            {u.employee && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const empId = typeof u.employee === 'object' ? (u.employee as any)._id : u.employee;
+                  if (empId) navigate(`/employees/${empId}`);
+                  else toast.error('No employee profile attached');
+                }}
+                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                title="View"
+              >
+                <Eye className="w-4 h-4" />
+              </button>
+            )}
             <button
-              onClick={() => openEditModal(u)}
+              onClick={(e) => {
+                e.stopPropagation();
+                openEditModal(u);
+              }}
               className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
+              title="Edit"
             >
               <Edit className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setDeleteModal({ open: true, user: u })}
-              className="p-2 rounded-lg hover:bg-danger/10 text-danger transition-colors"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeleteModal({ open: true, user: u });
+              }}
+              className="p-2 rounded-lg hover:bg-danger/10 text-slate-500 hover:text-danger transition-colors"
+              title="Delete"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -659,7 +679,7 @@ const UserList = () => {
             />
           )}
 
-          {isBranchAdmin && selectedRole === 'EMPLOYEE' && (
+          {isBranchAdmin && selectedRole === 'EMPLOYEE' && !editingUser && (
             <>
               <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">Employee Profile</p>
