@@ -365,7 +365,7 @@ const EmployeeList = () => {
           columns={columns}
           isLoading={isLoading}
           emptyMessage="No employees found"
-          onRowClick={(employee: Employee) => navigate(`/employees/${employee._id}`)}
+          onRowClick={undefined}
         />
       </div>
 

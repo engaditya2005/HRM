@@ -45,6 +45,11 @@ LeaveController.getAllLeaves = (0, catchAsync_1.catchAsync)(async (req, res) => 
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
     }
+    if (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) {
+        filter.branch = loggedInUser.branch;
+    }
     if (status)
         filter.status = status;
     if (leaveType)
@@ -107,7 +112,7 @@ LeaveController.getMyLeaveBalance = (0, catchAsync_1.catchAsync)(async (req, res
         GET LEAVE BY ID
    ============================= */
 LeaveController.getLeaveById = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
+    var _b, _c, _d, _e, _f, _g;
     const { id } = req.params;
     const loggedInUser = res.locals.user;
     const leave = await leave_service_1.LeaveService.getLeaveById(id);
@@ -115,6 +120,12 @@ LeaveController.getLeaveById = (0, catchAsync_1.catchAsync)(async (req, res) => 
     if (loggedInUser.role !== "SUPER_ADMIN" &&
         ((_c = (_b = leave.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+        ((_f = (_e = leave.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only access leaves from your branch");
     }
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -202,7 +213,11 @@ LeaveController.getPendingLeavesCount = (0, catchAsync_1.catchAsync)(async (req,
     if (!companyId) {
         throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company is required");
     }
-    const count = await leave_service_1.LeaveService.getPendingLeavesCount(companyId);
+    const count = await leave_service_1.LeaveService.getPendingLeavesCount(companyId, loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -222,7 +237,11 @@ LeaveController.getLeaveStats = (0, catchAsync_1.catchAsync)(async (req, res) =>
     if (!companyId) {
         throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company is required");
     }
-    const stats = await leave_service_1.LeaveService.getLeaveStats(companyId, year ? Number(year) : undefined);
+    const stats = await leave_service_1.LeaveService.getLeaveStats(companyId, year ? Number(year) : undefined, loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,

@@ -67,6 +67,12 @@ const companySchema = new mongoose_1.Schema({
         trim: true,
         maxlength: 500,
     },
+    latitude: {
+        type: Number,
+    },
+    longitude: {
+        type: Number,
+    },
     city: {
         type: String,
         trim: true,

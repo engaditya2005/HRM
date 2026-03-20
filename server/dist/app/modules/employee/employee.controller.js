@@ -45,7 +45,9 @@ EmployeeController.getAllEmployees = (0, catchAsync_1.catchAsync)(async (req, re
     else if (company) {
         filter.company = company;
     }
-    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) {
         filter.branch = loggedInUser.branch;
     }
     else if (branch) {
@@ -87,7 +89,9 @@ EmployeeController.getEmployeeById = (0, catchAsync_1.catchAsync)(async (req, re
         ((_c = (_b = employee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot access this employee");
     }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
         ((_f = (_e = employee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only access employees from your branch");
     }
@@ -108,11 +112,15 @@ EmployeeController.updateEmployee = (0, catchAsync_1.catchAsync)(async (req, res
         ((_c = (_b = existingEmployee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot update this employee");
     }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
         ((_f = (_e = existingEmployee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
     }
-    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) {
         payload.branch = loggedInUser.branch;
         payload.company = loggedInUser.company;
     }
@@ -133,7 +141,9 @@ EmployeeController.deleteEmployee = (0, catchAsync_1.catchAsync)(async (req, res
         ((_c = (_b = existingEmployee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot delete this employee");
     }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
         ((_f = (_e = existingEmployee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only delete employees from your branch");
     }
@@ -155,7 +165,9 @@ EmployeeController.toggleEmployeeStatus = (0, catchAsync_1.catchAsync)(async (re
         ((_c = (_b = existingEmployee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot update this employee");
     }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") &&
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
         ((_f = (_e = existingEmployee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
     }
@@ -176,7 +188,11 @@ EmployeeController.getEmployeesDropdown = (0, catchAsync_1.catchAsync)(async (re
         (companyId === null || companyId === void 0 ? void 0 : companyId.toString()) !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
-    const branchId = loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN" ? loggedInUser.branch : undefined;
+    const branchId = loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined;
     const employees = await employee_service_1.EmployeeService.getEmployeesDropdown(companyId, departmentId, branchId);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -202,7 +218,9 @@ EmployeeController.countEmployees = (0, catchAsync_1.catchAsync)(async (req, res
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
     }
-    if (loggedInUser.role === "JUNIOR_ADMIN" || loggedInUser.role === "BRANCH_ADMIN") {
+    if (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) {
         filter.branch = loggedInUser.branch;
     }
     const total = await employee_service_1.EmployeeService.countEmployees(filter);

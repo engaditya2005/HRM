@@ -2,6 +2,7 @@ import Attendance, { IAttendance } from "./attendance.model";
 import Employee from "../employee/employee.model";
 import Shift from "../shift/shift.model";
 import Branch from "../branch/branch.model";
+import Roster from "../roster/roster.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
@@ -89,26 +90,43 @@ export class AttendanceService {
       }
     }
 
-    // Determine office start time from employee's assigned shift
+    // Determine office start time from today's roster shift (preferred) or employee's assigned shift
     const now = new Date();
     let officeStartHour = 9;   // default 9:00 AM
     let officeStartMinute = 0;
     let gracePeriod = 0;
 
-    if (employee.workShift && employee.workShift !== "General") {
-      const shift = await Shift.findOne({
+    const rosterForToday = await Roster.findOne({
+      employee: employeeId,
+      rosterDate: today,
+      isDeleted: false,
+    }).lean();
+
+    let shift: { startTime?: string; gracePeriodMinutes?: number } | null = null;
+
+    if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
+      shift = await Shift.findOne({
+        _id: rosterForToday.shift,
+        company: employee.company,
+        isActive: true,
+        isDeleted: false,
+      }).lean();
+    }
+
+    if (!shift && employee.workShift && employee.workShift !== "General") {
+      shift = await Shift.findOne({
         company: employee.company,
         name: employee.workShift,
         isActive: true,
         isDeleted: false,
       }).lean();
+    }
 
-      if (shift && shift.startTime) {
-        const [h, m] = shift.startTime.split(":").map(Number);
-        officeStartHour = h;
-        officeStartMinute = m;
-        gracePeriod = shift.gracePeriodMinutes || 0;
-      }
+    if (shift && shift.startTime) {
+      const [h, m] = shift.startTime.split(":").map(Number);
+      officeStartHour = h;
+      officeStartMinute = m;
+      gracePeriod = shift.gracePeriodMinutes || 0;
     }
 
     const officeStartTime = new Date();
@@ -213,30 +231,47 @@ export class AttendanceService {
 
     const now = new Date();
 
-    // Determine office end time from employee's assigned shift
+    // Determine office end time from today's roster shift (preferred) or employee's assigned shift
     let officeEndHour = 18;   // default 6:00 PM
     let officeEndMinute = 0;
     let standardHours = 8;
 
     const employee2 = await Employee.findById(employeeId).lean();
-    if (employee2?.workShift && employee2.workShift !== "General") {
-      const shift = await Shift.findOne({
+    let endShift: { startTime?: string; endTime?: string; breakDurationMinutes?: number } | null = null;
+
+    const rosterForToday = await Roster.findOne({
+      employee: employeeId,
+      rosterDate: today,
+      isDeleted: false,
+    }).lean();
+
+    if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
+      endShift = await Shift.findOne({
+        _id: rosterForToday.shift,
+        company: employee2?.company,
+        isActive: true,
+        isDeleted: false,
+      }).lean();
+    }
+
+    if (!endShift && employee2?.workShift && employee2.workShift !== "General") {
+      endShift = await Shift.findOne({
         company: employee2.company,
         name: employee2.workShift,
         isActive: true,
         isDeleted: false,
       }).lean();
+    }
 
-      if (shift && shift.endTime) {
-        const [h, m] = shift.endTime.split(":").map(Number);
-        officeEndHour = h;
-        officeEndMinute = m;
-        // Calculate standard hours from shift start to end
-        if (shift.startTime) {
-          const [sh, sm] = shift.startTime.split(":").map(Number);
-          const breakMins = shift.breakDurationMinutes || 0;
-          standardHours = ((h * 60 + m) - (sh * 60 + sm) - breakMins) / 60;
-        }
+    if (endShift && endShift.endTime) {
+      const [h, m] = endShift.endTime.split(":").map(Number);
+      officeEndHour = h;
+      officeEndMinute = m;
+      // Calculate standard hours from shift start to end
+      if (endShift.startTime) {
+        const [sh, sm] = endShift.startTime.split(":").map(Number);
+        const breakMins = endShift.breakDurationMinutes || 0;
+        standardHours = ((h * 60 + m) - (sh * 60 + sm) - breakMins) / 60;
       }
     }
 

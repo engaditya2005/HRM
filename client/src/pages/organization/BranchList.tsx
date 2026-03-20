@@ -36,7 +36,10 @@ const branchSchema = z.object({
     .optional()
     .refine((value) => !value || value.trim().length >= 2, 'Admin name must be at least 2 characters'),
   adminPassword: z
-    .string().min(6, 'Password must be at least 6 characters'),
+    .preprocess(
+      (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+      z.string().min(6, 'Password must be at least 6 characters').optional()
+    ),
 
   // .optional()
 });

@@ -28,14 +28,14 @@ router.get('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMI
     }),
 })), user_controller_1.UserController.getUserById);
 // Update user
-router.put('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.put('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().min(1, 'User ID is required'),
     }),
     body: user_validation_1.UserValidationsHRM.updateUserProfileValidationSchema.shape.body,
 })), user_controller_1.UserController.updateUser);
 // Delete user
-router.delete('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.delete('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().min(1, 'User ID is required'),
     }),

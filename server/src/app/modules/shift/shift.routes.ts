@@ -48,7 +48,7 @@ router.post(
 );
 
 // Get all shifts — any authenticated admin can view
-router.get("/", authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), ShiftController.getAllShifts);
+router.get("/", authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"), ShiftController.getAllShifts);
 
 // Dropdown — open to all authenticated users (for roster assignment etc.)
 router.get("/dropdown", ShiftController.getShiftDropdown);
@@ -56,7 +56,7 @@ router.get("/dropdown", ShiftController.getShiftDropdown);
 // Get single shift
 router.get(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({

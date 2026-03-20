@@ -247,12 +247,15 @@ class PayrollService {
     /* =============================
             GET PAYROLL SUMMARY
        ============================= */
-    static async getPayrollSummary(companyId, month, year) {
-        const payrolls = await payroll_model_1.default.find({
+    static async getPayrollSummary(companyId, month, year, branchId) {
+        const filter = {
             company: companyId,
             month,
             year,
-        }).lean();
+        };
+        if (branchId)
+            filter.branch = branchId;
+        const payrolls = await payroll_model_1.default.find(filter).lean();
         const summary = {
             totalEmployees: payrolls.length,
             totalGrossEarnings: 0,
@@ -280,16 +283,16 @@ class PayrollService {
         });
         return summary;
     }
-    /* =============================
-            BULK GENERATE PAYROLL
-       ============================= */
-    static async bulkGeneratePayroll(companyId, month, year, generatedBy) {
-        const employees = await employee_model_1.default.find({
+    static async bulkGeneratePayroll(companyId, month, year, generatedBy, branchId) {
+        const filter = {
             company: companyId,
             isActive: true,
             isDeleted: false,
             employmentStatus: "Active",
-        }).lean();
+        };
+        if (branchId)
+            filter.branch = branchId;
+        const employees = await employee_model_1.default.find(filter).lean();
         const results = {
             success: 0,
             failed: 0,

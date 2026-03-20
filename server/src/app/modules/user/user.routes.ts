@@ -68,6 +68,26 @@ router.put(
   UserController.updateUser
 );
 
+// Reset user password
+router.put(
+  '/:id/reset-password',
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'),
+  validateRequest(
+    z.object({
+      params: z.object({
+        id: z.string().min(1, 'User ID is required'),
+      }),
+      body: z
+        .object({
+          password: z.string().min(6, 'Password must be at least 6 characters').max(100),
+          confirmPassword: z.string().min(6, 'Confirm password must be at least 6 characters').max(100),
+        })
+        .refine((data) => data.password === data.confirmPassword, { message: "Passwords don't match" }),
+    })
+  ),
+  UserController.resetUserPassword
+);
+
 // Delete user
 router.delete(
   '/:id',

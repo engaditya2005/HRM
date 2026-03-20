@@ -134,7 +134,9 @@ UserController.getUserList = (0, catchAsync_1.catchAsync)(async (req, res) => {
     if (loggedInUser.role === 'ADMIN') {
         filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
     }
-    else if (loggedInUser.role === 'JUNIOR_ADMIN' || loggedInUser.role === 'BRANCH_ADMIN') {
+    else if (loggedInUser.role === 'JUNIOR_ADMIN' ||
+        loggedInUser.role === 'BRANCH_ADMIN' ||
+        (loggedInUser.role === 'HR' && loggedInUser.branch)) {
         filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
         filter.branch = loggedInUser.branch;
     }
@@ -163,7 +165,7 @@ UserController.getUserList = (0, catchAsync_1.catchAsync)(async (req, res) => {
     });
 });
 UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
+    var _b, _c, _d, _e, _f, _g, _h, _j, _k;
     const { id } = req.params;
     const payload = req.body;
     const loggedInUser = res.locals.user;
@@ -185,11 +187,21 @@ UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
         }
         payload.company = loggedInUser.company;
     }
+    else if (loggedInUser.role === 'BRANCH_ADMIN') {
+        if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR' && existingUser.role !== 'EMPLOYEE') {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'BRANCH_ADMIN can only update JUNIOR_ADMIN, HR or EMPLOYEE users');
+        }
+        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only update users from your branch');
+        }
+        payload.company = loggedInUser.company;
+        payload.branch = loggedInUser.branch;
+    }
     else if (loggedInUser.role === 'JUNIOR_ADMIN') {
         if (existingUser.role !== 'EMPLOYEE') {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only update EMPLOYEE users');
         }
-        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
+        if (((_j = (_h = existingUser.branch) === null || _h === void 0 ? void 0 : _h._id) === null || _j === void 0 ? void 0 : _j.toString()) !== ((_k = loggedInUser.branch) === null || _k === void 0 ? void 0 : _k.toString())) {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only update employees from your branch');
         }
         payload.role = 'EMPLOYEE';
@@ -205,7 +217,7 @@ UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     });
 });
 UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
+    var _b, _c, _d, _e, _f, _g, _h, _j, _k;
     const { id } = req.params;
     const loggedInUser = res.locals.user;
     if (!id) {
@@ -222,11 +234,19 @@ UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
         existingUser.role !== 'HR') {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only delete JUNIOR_ADMIN/HR profiles');
     }
-    if (loggedInUser.role === 'JUNIOR_ADMIN') {
+    else if (loggedInUser.role === 'BRANCH_ADMIN') {
+        if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR' && existingUser.role !== 'EMPLOYEE') {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'BRANCH_ADMIN can only delete JUNIOR_ADMIN, HR or EMPLOYEE users');
+        }
+        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only delete users from your branch');
+        }
+    }
+    else if (loggedInUser.role === 'JUNIOR_ADMIN') {
         if (existingUser.role !== 'EMPLOYEE') {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only delete EMPLOYEE users');
         }
-        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
+        if (((_j = (_h = existingUser.branch) === null || _h === void 0 ? void 0 : _h._id) === null || _j === void 0 ? void 0 : _j.toString()) !== ((_k = loggedInUser.branch) === null || _k === void 0 ? void 0 : _k.toString())) {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only delete employees from your branch');
         }
     }
@@ -251,7 +271,9 @@ UserController.countUsers = (0, catchAsync_1.catchAsync)(async (req, res) => {
     if (loggedInUser.role === 'ADMIN') {
         filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
     }
-    else if (loggedInUser.role === 'JUNIOR_ADMIN' || loggedInUser.role === 'BRANCH_ADMIN') {
+    else if (loggedInUser.role === 'JUNIOR_ADMIN' ||
+        loggedInUser.role === 'BRANCH_ADMIN' ||
+        (loggedInUser.role === 'HR' && loggedInUser.branch)) {
         filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
         filter.branch = loggedInUser.branch;
     }

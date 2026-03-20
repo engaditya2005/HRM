@@ -75,7 +75,7 @@ export function HrmTable<T extends object>({
                                     key={rowIdx}
                                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                                     className={cn(
-                                        onRowClick && 'cursor-pointer',
+                                        onRowClick ? 'cursor-pointer hover:bg-muted/50' : 'hover:bg-transparent',
                                         'transition-colors'
                                     )}
                                 >

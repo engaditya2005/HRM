@@ -53,7 +53,11 @@ PayrollController.bulkGeneratePayroll = (0, catchAsync_1.catchAsync)(async (req,
     if (!companyId) {
         throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company is required");
     }
-    const result = await payroll_service_1.PayrollService.bulkGeneratePayroll(companyId, month, year, loggedInUser._id);
+    const result = await payroll_service_1.PayrollService.bulkGeneratePayroll(companyId, month, year, loggedInUser._id, loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -71,6 +75,11 @@ PayrollController.getAllPayrolls = (0, catchAsync_1.catchAsync)(async (req, res)
     // Tenant isolation
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
+    }
+    if (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) {
+        filter.branch = loggedInUser.branch;
     }
     if (month)
         filter.month = Number(month);
@@ -95,7 +104,7 @@ PayrollController.getAllPayrolls = (0, catchAsync_1.catchAsync)(async (req, res)
         GET PAYROLL BY ID
    ============================= */
 PayrollController.getPayrollById = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
+    var _b, _c, _d, _e, _f;
     const { id } = req.params;
     const loggedInUser = res.locals.user;
     const payroll = await payroll_service_1.PayrollService.getPayrollById(id);
@@ -103,6 +112,12 @@ PayrollController.getPayrollById = (0, catchAsync_1.catchAsync)(async (req, res)
     if (loggedInUser.role !== "SUPER_ADMIN" &&
         ((_c = (_b = payroll.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+        ((_e = payroll.branch) === null || _e === void 0 ? void 0 : _e.toString()) !== ((_f = loggedInUser.branch) === null || _f === void 0 ? void 0 : _f.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only access payrolls from your branch");
     }
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -200,7 +215,11 @@ PayrollController.getPayrollSummary = (0, catchAsync_1.catchAsync)(async (req, r
     const currentDate = new Date();
     const monthNum = month ? Number(month) : currentDate.getMonth() + 1;
     const yearNum = year ? Number(year) : currentDate.getFullYear();
-    const summary = await payroll_service_1.PayrollService.getPayrollSummary(companyId, monthNum, yearNum);
+    const summary = await payroll_service_1.PayrollService.getPayrollSummary(companyId, monthNum, yearNum, loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)
+        ? loggedInUser.branch
+        : undefined);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,

@@ -16,35 +16,41 @@ export const startAttendanceCron = () => {
       const activeEmployees = await Employee.find({ isActive: true, isDeleted: false });
 
       for (const emp of activeEmployees) {
-        // 1. Check if an attendance record exists for yesterday
-        const existingAttendance = await Attendance.findOne({
-          employee: emp._id,
-          date: yesterday,
-        });
-
-        // If a record already exists (Present, On-Leave, Half-Day, Late, manual Absent), skip
-        if (existingAttendance) {
-          continue;
-        }
-
-        // 2. Check Roster for yesterday to see if it was a Week-Off or Holiday
+        // Only process employees who have a roster entry for yesterday
         const rosterEntry = await Roster.findOne({
           employee: emp._id,
           rosterDate: yesterday,
           isDeleted: false,
         });
 
-        let missingStatus: "Absent" | "Week-Off" | "Holiday" = "Absent";
-
-        if (rosterEntry) {
-          if (rosterEntry.status === "Week-Off") {
-            missingStatus = "Week-Off";
-          } else if (rosterEntry.status === "Holiday") {
-            missingStatus = "Holiday";
-          }
+        if (!rosterEntry) {
+          continue;
         }
 
-        // 3. Insert the missing record
+        // If attendance already exists, skip
+        const existingAttendance = await Attendance.findOne({
+          employee: emp._id,
+          date: yesterday,
+        });
+
+        if (existingAttendance) {
+          continue;
+        }
+
+        let missingStatus: "Absent" | "Week-Off" | "Holiday" | "On-Leave" = "Absent";
+
+        if (rosterEntry.status === "Week-Off") {
+          missingStatus = "Week-Off";
+        } else if (rosterEntry.status === "Holiday") {
+          missingStatus = "Holiday";
+        } else if (rosterEntry.status === "On-Leave") {
+          missingStatus = "On-Leave";
+        } else {
+          // Scheduled (or default) -> Absent
+          missingStatus = "Absent";
+        }
+
+        // Insert the missing record
         await Attendance.create({
           employee: emp._id,
           company: emp.company,

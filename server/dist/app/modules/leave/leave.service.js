@@ -230,39 +230,33 @@ class LeaveService {
     /* =============================
             GET PENDING LEAVES COUNT
        ============================= */
-    static async getPendingLeavesCount(companyId) {
-        return await leave_model_1.default.countDocuments({
+    static async getPendingLeavesCount(companyId, branchId) {
+        const filter = {
             company: companyId,
             status: "Pending",
-        });
+        };
+        if (branchId)
+            filter.branch = branchId;
+        return await leave_model_1.default.countDocuments(filter);
     }
     /* =============================
             GET LEAVE STATS
        ============================= */
-    static async getLeaveStats(companyId, year) {
+    static async getLeaveStats(companyId, year, branchId) {
         const currentYear = year || new Date().getFullYear();
         const startOfYear = new Date(currentYear, 0, 1);
         const endOfYear = new Date(currentYear, 11, 31);
+        const baseFilter = {
+            company: companyId,
+            startDate: { $gte: startOfYear, $lte: endOfYear },
+        };
+        if (branchId)
+            baseFilter.branch = branchId;
         const [total, pending, approved, rejected] = await Promise.all([
-            leave_model_1.default.countDocuments({
-                company: companyId,
-                startDate: { $gte: startOfYear, $lte: endOfYear },
-            }),
-            leave_model_1.default.countDocuments({
-                company: companyId,
-                status: "Pending",
-                startDate: { $gte: startOfYear, $lte: endOfYear },
-            }),
-            leave_model_1.default.countDocuments({
-                company: companyId,
-                status: "Approved",
-                startDate: { $gte: startOfYear, $lte: endOfYear },
-            }),
-            leave_model_1.default.countDocuments({
-                company: companyId,
-                status: "Rejected",
-                startDate: { $gte: startOfYear, $lte: endOfYear },
-            }),
+            leave_model_1.default.countDocuments({ ...baseFilter }),
+            leave_model_1.default.countDocuments({ ...baseFilter, status: "Pending" }),
+            leave_model_1.default.countDocuments({ ...baseFilter, status: "Approved" }),
+            leave_model_1.default.countDocuments({ ...baseFilter, status: "Rejected" }),
         ]);
         return { total, pending, approved, rejected, year: currentYear };
     }

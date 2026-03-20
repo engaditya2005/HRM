@@ -15,7 +15,7 @@ router.use(verifyToken);
 // Create single roster entry
 router.post(
   "/",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       body: z.object({
@@ -40,7 +40,7 @@ router.post(
 // Bulk assign roster
 router.post(
   "/bulk",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       body: z.object({
@@ -71,14 +71,14 @@ router.post(
 // Get all rosters
 router.get(
   "/",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
   RosterController.getAllRosters
 );
 
 // Get employee roster
 router.get(
   "/employee/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "EMPLOYEE"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR", "EMPLOYEE"),
   validateRequest(
     z.object({
       params: z.object({
@@ -94,7 +94,7 @@ router.get(
 // Get roster by ID
 router.get(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -110,7 +110,7 @@ router.get(
 // Update roster
 router.put(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({

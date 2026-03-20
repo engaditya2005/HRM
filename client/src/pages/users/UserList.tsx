@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Users, Plus, Edit, Trash2, Search, ShieldCheck } from 'lucide-react';
+import { Users, Plus, Edit, Trash2, Search, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,7 +27,10 @@ const userSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   phone: z.string().min(7, 'Phone must be at least 7 characters'),
-  password: z.string().min(6, 'Password must be at least 6 characters').optional(),
+  password: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+    z.string().min(6, 'Password must be at least 6 characters').optional()
+  ),
   role: z.enum(['ADMIN', 'JUNIOR_ADMIN', 'HR', 'EMPLOYEE']),
   company: z.string().optional(),
   branch: z.string().optional(),
@@ -84,7 +87,20 @@ const UserList = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [formModal, setFormModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [resetPasswordModal, setResetPasswordModal] = useState<{ open: boolean; user: User | null }>({
+    open: false,
+    user: null,
+  });
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [resetShowPassword, setResetShowPassword] = useState(false);
+  const [resetShowConfirm, setResetShowConfirm] = useState(false);
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; user: User | null }>({
+    open: false,
+    user: null,
+  });
+  const [viewModal, setViewModal] = useState<{ open: boolean; user: User | null }>({
     open: false,
     user: null,
   });
@@ -226,22 +242,33 @@ const UserList = () => {
   }, [isJuniorAdmin, selectedEmployee, setValue]);
 
   const openEditModal = (u: User) => {
-    if (isBranchAdmin) return;
-
+    setShowPassword(false);
     setEditingUser(u);
     setValue('name', u.name);
     setValue('email', u.email);
-    setValue('phone', '');
+    setValue('phone', (u as User & { phone?: string }).phone || u.employee?.phone || '');
     setValue('role', u.role as 'ADMIN' | 'JUNIOR_ADMIN' | 'HR' | 'EMPLOYEE');
     setValue('company', getEntityId(u.company as unknown));
     setValue('branch', getEntityId((u as User & { branch?: unknown }).branch));
     setValue('employee', getEntityId((u as User & { employee?: unknown }).employee));
+    setValue('permissions', u.permissions || []);
+    if (u.employee && typeof u.employee === 'object') {
+      setValue('employeeFirstName', u.employee.firstName);
+      setValue('employeeLastName', u.employee.lastName);
+      setValue('employeeEmail', u.employee.email);
+      setValue('employeePhone', u.employee.phone);
+      setValue('employeeDepartment', getEntityId(u.employee.department as unknown));
+      setValue('employeeDesignation', getEntityId(u.employee.designation as unknown));
+      setValue('employeeJoiningDate', u.employee.joiningDate?.slice(0, 10));
+      setValue('employeeEmploymentType', u.employee.employmentType);
+    }
     setFormModal(true);
   };
 
   const closeFormModal = () => {
     setFormModal(false);
     setEditingUser(null);
+    setShowPassword(false);
     reset({
       role: hasRole('SUPER_ADMIN')
         ? 'ADMIN'
@@ -255,6 +282,45 @@ const UserList = () => {
     });
   };
 
+  const openResetPasswordModal = (u: User) => {
+    setResetPassword('');
+    setResetConfirmPassword('');
+    setResetShowPassword(false);
+    setResetShowConfirm(false);
+    setResetPasswordModal({ open: true, user: u });
+  };
+
+  const closeResetPasswordModal = () => {
+    setResetPasswordModal({ open: false, user: null });
+    setResetPassword('');
+    setResetConfirmPassword('');
+    setResetShowPassword(false);
+    setResetShowConfirm(false);
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetPassword || !resetConfirmPassword) {
+      toast.error('Please enter password and confirm password');
+      return;
+    }
+    if (resetPassword !== resetConfirmPassword) {
+      toast.error('Passwords do not match');
+      return;
+    }
+    if (!resetPasswordModal.user) return;
+    try {
+      await api.put(`/users/${resetPasswordModal.user._id}/reset-password`, {
+        password: resetPassword,
+        confirmPassword: resetConfirmPassword,
+      });
+      toast.success('Password reset successfully');
+      closeResetPasswordModal();
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string; error?: string } } };
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to reset password');
+    }
+  };
+
   const onSubmit = async (data: UserForm) => {
     try {
       if (!editingUser && !data.password) {
@@ -263,18 +329,14 @@ const UserList = () => {
       }
 
       if (isBranchAdmin) {
-        if (editingUser) {
-          toast.error('Branch admin can only create staff from this screen');
-          return;
-        }
-
         const payload: Record<string, unknown> = {
           name: data.name,
           email: data.email,
           phone: data.phone,
-          password: data.password,
           role: data.role,
         };
+
+        if (!editingUser || data.password) payload.password = data.password;
 
         if (data.role === 'HR' || data.role === 'JUNIOR_ADMIN') {
           if (!data.permissions || data.permissions.length === 0) {
@@ -286,11 +348,12 @@ const UserList = () => {
 
         if (data.role === 'EMPLOYEE') {
           if (
-            !data.employeeDepartment ||
-            !data.employeeDesignation ||
-            !data.employeeJoiningDate ||
-            // !data.employeeBasicSalary ||
-            !data.employeeEmploymentType
+            !editingUser &&
+            (!data.employeeDepartment ||
+              !data.employeeDesignation ||
+              !data.employeeJoiningDate ||
+              // !data.employeeBasicSalary ||
+              !data.employeeEmploymentType)
           ) {
             toast.error('Please fill all employee profile fields');
             return;
@@ -307,17 +370,27 @@ const UserList = () => {
           const rawLastName = nameParts.slice(1).join(' ');
           const lastName = rawLastName.length >= 2 ? rawLastName : 'NA';
 
-          payload.employee = {
-            firstName,
-            lastName,
-            email: data.email,
-            phone: data.phone,
-            department: data.employeeDepartment,
-            designation: data.employeeDesignation,
-            joiningDate: data.employeeJoiningDate,
-            basicSalary: 0, // Assigned default since it's hidden from form
-            employmentType: data.employeeEmploymentType,
-          };
+          if (data.employeeDepartment || data.employeeDesignation || data.employeeJoiningDate || data.employeeEmploymentType) {
+            payload.employee = {
+              firstName,
+              lastName,
+              email: data.email,
+              phone: data.phone,
+              department: data.employeeDepartment,
+              designation: data.employeeDesignation,
+              joiningDate: data.employeeJoiningDate,
+              basicSalary: 0, // Assigned default since it's hidden from form
+              employmentType: data.employeeEmploymentType,
+            };
+          }
+        }
+
+        if (editingUser) {
+          await api.put(`/users/${editingUser._id}`, payload);
+          toast.success('User updated successfully');
+          closeFormModal();
+          fetchUsers();
+          return;
         }
 
         const response = await api.post('/branch-admin/create-staff', payload);
@@ -395,11 +468,6 @@ const UserList = () => {
 
   const handleDelete = async () => {
     if (!deleteModal.user) return;
-
-    if (isBranchAdmin) {
-      toast.error('Branch admin cannot delete users from this screen');
-      return;
-    }
 
     try {
       await api.delete(`/users/${deleteModal.user._id}`);
@@ -485,23 +553,28 @@ const UserList = () => {
     {
       key: 'actions',
       header: 'Actions',
-      render: (u: User) =>
-        !isBranchAdmin && u._id !== currentUser?._id ? (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => openEditModal(u)}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
-            >
-              <Edit className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setDeleteModal({ open: true, user: u })}
-              className="p-2 rounded-lg hover:bg-danger/10 text-danger transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        ) : null,
+      render: (u: User) => (
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setViewModal({ open: true, user: u })}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
+          >
+            <Eye className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => openEditModal(u)}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
+          >
+            <Edit className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setDeleteModal({ open: true, user: u })}
+            className="p-2 rounded-lg hover:bg-danger/10 text-danger transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      ),
     },
   ];
 
@@ -597,10 +670,27 @@ const UserList = () => {
           <Input label="Phone" error={errors.phone?.message} {...register('phone')} />
           <Input
             label={editingUser ? 'Password (optional)' : 'Password'}
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             error={errors.password?.message}
+            hint={editingUser ? 'Existing password is hidden. Enter a new password to update.' : undefined}
+            rightIcon={(
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="text-slate-500 hover:text-primary transition-colors"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
             {...register('password')}
           />
+          {editingUser && (
+            <div className="flex items-center justify-end">
+              <Button type="button" variant="outline" onClick={() => openResetPasswordModal(editingUser)}>
+                Reset Password
+              </Button>
+            </div>
+          )}
 
           <Select label="Role" options={getRoleOptions()} error={errors.role?.message} {...register('role')} />
 
@@ -729,6 +819,101 @@ const UserList = () => {
             </Button>
             <Button variant="danger" onClick={handleDelete}>
               Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={resetPasswordModal.open}
+        onClose={closeResetPasswordModal}
+        title="Reset Password"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <Input
+            label="New Password"
+            type={resetShowPassword ? 'text' : 'password'}
+            value={resetPassword}
+            onChange={(e) => setResetPassword(e.target.value)}
+            rightIcon={(
+              <button
+                type="button"
+                onClick={() => setResetShowPassword((prev) => !prev)}
+                className="text-slate-500 hover:text-primary transition-colors"
+              >
+                {resetShowPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
+          />
+          <Input
+            label="Confirm Password"
+            type={resetShowConfirm ? 'text' : 'password'}
+            value={resetConfirmPassword}
+            onChange={(e) => setResetConfirmPassword(e.target.value)}
+            rightIcon={(
+              <button
+                type="button"
+                onClick={() => setResetShowConfirm((prev) => !prev)}
+                className="text-slate-500 hover:text-primary transition-colors"
+              >
+                {resetShowConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
+          />
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button variant="ghost" onClick={closeResetPasswordModal}>
+              Cancel
+            </Button>
+            <Button onClick={handleResetPassword}>
+              Reset
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={viewModal.open}
+        onClose={() => setViewModal({ open: false, user: null })}
+        title="User Details"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Name</p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{viewModal.user?.name || '-'}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Email</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">{viewModal.user?.email || '-'}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Role</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {viewModal.user ? getRoleLabel(viewModal.user.role) : '-'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Company</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {viewModal.user && typeof viewModal.user.company === 'object' ? viewModal.user.company?.name : '-'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Status</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {viewModal.user?.isActive ? 'Active' : 'Inactive'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Permissions</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {viewModal.user?.permissions?.length ? viewModal.user.permissions.join(', ') : 'None'}
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button variant="ghost" onClick={() => setViewModal({ open: false, user: null })}>
+              Close
             </Button>
           </div>
         </div>

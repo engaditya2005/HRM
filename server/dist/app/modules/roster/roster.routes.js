@@ -52,7 +52,7 @@ router.post("/bulk", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "AD
 // Get all rosters
 router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), roster_controller_1.RosterController.getAllRosters);
 // Get employee roster
-router.get("/employee/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get("/employee/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "EMPLOYEE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid employee ID",
