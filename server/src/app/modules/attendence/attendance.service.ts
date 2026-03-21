@@ -6,6 +6,11 @@ import Roster from "../roster/roster.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
+import {
+  getDefaultTimeZone,
+  getNowInTimeZone,
+  getStartOfDayInTimeZone,
+} from "../../utils/timezone";
 
 /* =============================================
    Haversine formula – returns distance in meters
@@ -92,6 +97,8 @@ export class AttendanceService {
 
     // Determine office start time from today's roster shift (preferred) or employee's assigned shift
     const now = new Date();
+    const timeZone = getDefaultTimeZone();
+    const nowLocal = getNowInTimeZone(timeZone);
     let officeStartHour = 9;   // default 9:00 AM
     let officeStartMinute = 0;
     let gracePeriod = 0;
@@ -129,11 +136,13 @@ export class AttendanceService {
       gracePeriod = shift.gracePeriodMinutes || 0;
     }
 
-    const officeStartTime = new Date();
+    const officeStartTime = getStartOfDayInTimeZone(now, timeZone);
     officeStartTime.setHours(officeStartHour, officeStartMinute + gracePeriod, 0, 0);
 
-    const isLate = now > officeStartTime;
-    const lateMinutes = isLate ? Math.floor((now.getTime() - officeStartTime.getTime()) / 60000) : 0;
+    const isLate = nowLocal > officeStartTime;
+    const lateMinutes = isLate
+      ? Math.floor((nowLocal.getTime() - officeStartTime.getTime()) / 60000)
+      : 0;
 
     const attendanceData = {
       employee: employeeId,
@@ -230,6 +239,8 @@ export class AttendanceService {
     }
 
     const now = new Date();
+    const timeZone = getDefaultTimeZone();
+    const nowLocal = getNowInTimeZone(timeZone);
 
     // Determine office end time from today's roster shift (preferred) or employee's assigned shift
     let officeEndHour = 18;   // default 6:00 PM
@@ -275,10 +286,10 @@ export class AttendanceService {
       }
     }
 
-    const officeEndTime = new Date();
+    const officeEndTime = getStartOfDayInTimeZone(now, timeZone);
     officeEndTime.setHours(officeEndHour, officeEndMinute, 0, 0);
 
-    const isEarlyLeave = now < officeEndTime;
+    const isEarlyLeave = nowLocal < officeEndTime;
     const earlyLeaveMinutes = isEarlyLeave
       ? Math.floor((officeEndTime.getTime() - now.getTime()) / 60000)
       : 0;
