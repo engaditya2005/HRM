@@ -42,22 +42,10 @@ type AttendanceSummary = {
   averageHours: number;
 };
 
-const sanitize = <T extends Record<string, unknown>>(obj: T): T => {
-  const entries = Object.entries(obj).map(([key, value]) => {
-    if (typeof value === 'string' && value.trim() === '') return [key, undefined];
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      return [key, sanitize(value as Record<string, unknown>)];
-    }
-    return [key, value];
-  });
-  return Object.fromEntries(entries) as T;
-};
-
 const EmployeeSelfDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckInLoading, setIsCheckInLoading] = useState(false);
   const [isCheckOutLoading, setIsCheckOutLoading] = useState(false);
-  const [employee, setEmployee] = useState<Employee | null>(null);
   const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(null);
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null);
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
@@ -100,7 +88,6 @@ const EmployeeSelfDashboard = () => {
       ]);
 
       const profile: Employee = profileRes.data.data;
-      setEmployee(profile);
       setTodayAttendance(todayRes.data.data);
       setAttendanceSummary(attendanceRes.data.data.summary);
       setAttendanceList(attendanceRes.data.data.attendances || []);
@@ -215,13 +202,7 @@ const EmployeeSelfDashboard = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Employee Dashboard</h1>
-          <p className="text-slate-500 mt-1 text-sm">
-            {employee ? `${employee.firstName} ${employee.lastName}` : 'Profile'}
-          </p>
-        </div>
+      <div className="flex flex-col md:items-start gap-4">
 
         <Card padding="sm" className="w-full md:w-auto">
           <div className="flex items-center gap-3">

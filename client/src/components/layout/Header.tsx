@@ -24,6 +24,18 @@ const AppHeader = () => {
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const canSwitchAccounts = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
   const roleLabel = user?.role === 'JUNIOR_ADMIN' ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' ');
+  const dashboardTitle =
+    user?.role === 'SUPER_ADMIN'
+      ? 'Super Admin Dashboard'
+      : user?.role === 'ADMIN'
+        ? 'Company Admin Dashboard'
+        : user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN'
+          ? 'Branch Admin Dashboard'
+          : user?.role === 'HR'
+            ? 'HR Dashboard'
+            : user?.role === 'EMPLOYEE'
+              ? 'Employee Dashboard'
+              : '';
 
   const handleLogout = async () => {
     await logout();
@@ -37,6 +49,23 @@ const AppHeader = () => {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 h-4" />
  
+        {dashboardTitle && (
+          <div className="flex flex-col min-w-0 max-w-[260px] leading-tight">
+            <div className="flex items-center gap-2 min-w-0">
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{dashboardTitle}</p>
+              {roleLabel && (
+                <Badge variant="secondary" className="mt-0.5 text-[10px] px-1.5 py-0 h-4 shrink-0">
+                  {roleLabel}
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 truncate">
+              Welcome back, {user?.name}
+              {user?.email ? ` • ${user.email}` : ''}
+            </p>
+          </div>
+        )}
+
         {/* Switched indicator */}
         {isSwitched && (
           <div className="flex items-center gap-2 px-2.5 py-1 bg-amber-500/10 border border-amber-500/20 rounded-md">

@@ -38,7 +38,7 @@ const getStatusBadge = (status: string) => {
 const formatTime = (value?: string | Date | null) => (value ? format(new Date(value), 'hh:mm a') : '-');
 
 const Dashboard = () => {
-  const { user, hasRole } = useAuthStore();
+  const { hasRole } = useAuthStore();
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -97,20 +97,8 @@ const Dashboard = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-1">
-          {hasRole('SUPER_ADMIN')
-            ? 'Super Admin Dashboard'
-            : hasRole('ADMIN')
-              ? 'Company Admin Dashboard'
-              : hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN')
-                ? 'Branch Admin Dashboard'
-                : hasRole('HR')
-                  ? 'HR Dashboard'
-                  : 'Employee Dashboard'}
-        </h1>
-        <p className="text-slate-500 text-sm">Welcome back, {user?.name}</p>
         {hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
-          <div className="mt-3">
+          <div className="mt-1">
             <Button
               onClick={() => navigate('/users?create=1')}
               leftIcon={<Users className="w-4 h-4" />}
