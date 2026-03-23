@@ -24,13 +24,15 @@ const AppHeader = () => {
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const canSwitchAccounts = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
   const roleLabel = user?.role === 'JUNIOR_ADMIN' ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' ');
+  const companyName = user?.company?.name;
+  const branchName = user?.branch?.name;
   const dashboardTitle =
     user?.role === 'SUPER_ADMIN'
       ? 'Super Admin Dashboard'
       : user?.role === 'ADMIN'
-        ? 'Company Admin Dashboard'
+        ? companyName || 'Company Admin Dashboard'
         : user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN'
-          ? 'Branch Admin Dashboard'
+          ? branchName || 'Branch Admin Dashboard'
           : user?.role === 'HR'
             ? 'HR Dashboard'
             : user?.role === 'EMPLOYEE'
@@ -60,7 +62,7 @@ const AppHeader = () => {
               )}
             </div>
             <p className="text-xs text-slate-500 truncate">
-              Welcome back, {user?.name}
+               {user?.name}
               {user?.email ? ` • ${user.email}` : ''}
             </p>
           </div>
