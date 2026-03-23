@@ -52,7 +52,13 @@ export const useAuthStore = create<AuthState>()(
           // Refresh token is automatically stored in httpOnly cookie by the server
           sessionStorage.setItem('accessToken', tokens.accessToken);
 
-          set({ user, isAuthenticated: true, isLoading: false });
+          try {
+            const meResponse = await api.get('/auth/me');
+            set({ user: meResponse.data.data.user, isAuthenticated: true, isLoading: false });
+          } catch {
+            // Fallback to login response user if /auth/me fails
+            set({ user, isAuthenticated: true, isLoading: false });
+          }
         } catch (error) {
           set({ isLoading: false });
           throw error;
