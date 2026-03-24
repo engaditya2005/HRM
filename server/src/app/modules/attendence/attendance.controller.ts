@@ -5,6 +5,28 @@ import httpStatus from "http-status";
 import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
+import { getDefaultTimeZone } from "../../utils/timezone";
+
+const getTimeZoneOffsetMinutes = (date: Date, timeZone: string) => {
+  const utc = new Date(date.toLocaleString("en-US", { timeZone: "UTC" }));
+  const tz = new Date(date.toLocaleString("en-US", { timeZone }));
+  return (utc.getTime() - tz.getTime()) / 60000;
+};
+
+const zonedDateTimeToUtc = (
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+  ms: number,
+  timeZone: string
+) => {
+  const dateUtc = new Date(Date.UTC(year, month - 1, day, hour, minute, second, ms));
+  const offsetMinutes = getTimeZoneOffsetMinutes(dateUtc, timeZone);
+  return new Date(dateUtc.getTime() + offsetMinutes * 60000);
+};
 
 export class AttendanceController {
   static manualCheckIn = catchAsync(async (req, res) => {
@@ -180,11 +202,12 @@ export class AttendanceController {
 
     if (status) filter.status = status;
 
-    const start = new Date(startDate as string);
-    start.setHours(0, 0, 0, 0);
+    const timeZone = getDefaultTimeZone();
+    const [sy, sm, sd] = String(startDate).split("-").map(Number);
+    const [ey, em, ed] = String(endDate).split("-").map(Number);
 
-    const end = new Date(endDate as string);
-    end.setHours(23, 59, 59, 999);
+    const start = zonedDateTimeToUtc(sy, sm, sd, 0, 0, 0, 0, timeZone);
+    const end = zonedDateTimeToUtc(ey, em, ed, 23, 59, 59, 999, timeZone);
 
     const result = await AttendanceService.getAttendanceByDateRange(filter, start, end, {
       page: Number(page) || 1,
