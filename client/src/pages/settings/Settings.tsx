@@ -503,7 +503,7 @@ const Settings = () => {
                   options={[
                     { value: 'en', label: 'English' },
                     { value: 'hi', label: 'हिन्दी (Hindi)' },
-                    { value: 'ur', label: 'اردو (Urdu)' },
+                    
                   ]}
                   value={appearance.language}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>

@@ -88,10 +88,12 @@ const AppHeader = () => {
       {/* Right */}
       <div className="flex items-center gap-2">
         {/* Notifications */}
+        {/*
         <Button variant="ghost" size="icon" className="relative h-9 w-9">
           <Bell className="h-4 w-4" />
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-background animate-pulse" />
         </Button>
+        */}
 
         <Separator orientation="vertical" className="h-6" />
 

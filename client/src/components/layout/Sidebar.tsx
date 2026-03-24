@@ -81,7 +81,7 @@ const AppSidebar = () => {
     {
       title: 'Administration',
       items: [
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN')
+        ...(hasRole('SUPER_ADMIN', 'ADMIN')
           ? [{ icon: Users, label: 'Users', path: '/users' }]
           : []),
         { icon: Settings, label: 'Settings', path: '/settings' },

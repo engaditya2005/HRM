@@ -10,18 +10,34 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { Button, Card, Input, Badge, Table, Modal, Select } from '../../components/ui';
-import type { Employee } from '../../types';
+import type { Employee, User } from '../../types';
 import api from '../../lib/api';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 
+const EMPLOYMENT_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Intern', 'Probation'] as const;
+const STAFF_PERMISSION_OPTIONS = [
+  { value: 'EMPLOYEE_CREATE', label: 'Employee Create' },
+  { value: 'EMPLOYEE_VIEW', label: 'Employee View' },
+  { value: 'EMPLOYEE_UPDATE', label: 'Employee Update' },
+  { value: 'ATTENDANCE_VIEW', label: 'Attendance View' },
+  { value: 'ATTENDANCE_MARK', label: 'Attendance Mark' },
+  { value: 'LEAVE_VIEW', label: 'Leave View' },
+  { value: 'LEAVE_APPROVE', label: 'Leave Approve' },
+  { value: 'PAYROLL_VIEW', label: 'Payroll View' },
+  { value: 'REPORTS_VIEW', label: 'Reports View' },
+] as const;
+
 const EmployeeList = () => {
   const navigate = useNavigate();
   const { hasRole, hasPermission } = useAuthStore();
+  const isBranchAdmin = hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN');
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [staffUsers, setStaffUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [staffRoleFilter, setStaffRoleFilter] = useState<'EMPLOYEE' | 'HR'>('EMPLOYEE');
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; employee: Employee | null }>({
     open: false,
     employee: null,
@@ -37,10 +53,37 @@ const EmployeeList = () => {
     status: '',
     employmentType: '',
   });
+  const [showCreateStaffModal, setShowCreateStaffModal] = useState(false);
+  const [staffEditingUser, setStaffEditingUser] = useState<User | null>(null);
+  const [staffViewUser, setStaffViewUser] = useState<User | null>(null);
+  const [staffDeleteUser, setStaffDeleteUser] = useState<User | null>(null);
+  const [showStaffDeleteModal, setShowStaffDeleteModal] = useState(false);
+  const [staffRole, setStaffRole] = useState<'HR' | 'EMPLOYEE'>('HR');
+  const [staffForm, setStaffForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    permissions: [] as string[],
+    department: '',
+    designation: '',
+    joiningDate: '',
+    employmentType: EMPLOYMENT_TYPES[0],
+  });
+  const [departmentOptions, setDepartmentOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [designationOptions, setDesignationOptions] = useState<Array<{ value: string; label: string }>>([]);
 
   const fetchEmployees = async () => {
     setIsLoading(true);
     try {
+      if (isBranchAdmin) {
+        const response = await api.get(`/users?role=${staffRoleFilter}`);
+        const rawUsers = (response.data?.data?.users || []) as User[];
+        const filtered = rawUsers.filter((u) => u.role === staffRoleFilter);
+        setStaffUsers(filtered);
+        return;
+      }
+
       const params = new URLSearchParams({
         page: pagination.page.toString(),
         limit: pagination.limit.toString(),
@@ -71,15 +114,45 @@ const EmployeeList = () => {
     } catch (err) {
       console.error('Failed to fetch employees:', err);
       toast.error('Failed to load employees');
-      setEmployees([]);
+      if (isBranchAdmin) {
+        setStaffUsers([]);
+      } else {
+        setEmployees([]);
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
+  const fetchDepartmentsDropdown = async () => {
+    try {
+      const response = await api.get('/departments/dropdown');
+      const departments = (response.data.data || []) as Array<{ _id: string; name: string; code: string }>;
+      setDepartmentOptions(departments.map((item) => ({ value: item._id, label: `${item.name} (${item.code})` })));
+    } catch {
+      setDepartmentOptions([]);
+    }
+  };
+
+  const fetchDesignationsDropdown = async () => {
+    try {
+      const response = await api.get('/designations/dropdown');
+      const designations = (response.data.data || []) as Array<{ _id: string; title: string; code: string }>;
+      setDesignationOptions(designations.map((item) => ({ value: item._id, label: `${item.title} (${item.code})` })));
+    } catch {
+      setDesignationOptions([]);
+    }
+  };
+
   useEffect(() => {
     fetchEmployees();
-  }, [pagination.page, filters]);
+  }, [pagination.page, filters, staffRoleFilter, isBranchAdmin]);
+
+  useEffect(() => {
+    if (!isBranchAdmin || !showCreateStaffModal) return;
+    fetchDepartmentsDropdown();
+    fetchDesignationsDropdown();
+  }, [isBranchAdmin, showCreateStaffModal]);
 
   const handleSearch = () => {
     setPagination((prev) => ({ ...prev, page: 1 }));
@@ -96,6 +169,155 @@ const EmployeeList = () => {
       fetchEmployees();
     } catch {
       toast.error('Failed to delete employee');
+    }
+  };
+
+  const resetStaffForm = () => {
+    setStaffRole('HR');
+    setStaffForm({
+      name: '',
+      email: '',
+      phone: '',
+      password: '',
+      permissions: [],
+      department: '',
+      designation: '',
+      joiningDate: '',
+      employmentType: EMPLOYMENT_TYPES[0],
+    });
+  };
+
+  const openStaffEditModal = (u: User) => {
+    setStaffEditingUser(u);
+    setStaffRole(u.role === 'HR' ? 'HR' : 'EMPLOYEE');
+    setStaffForm({
+      name: u.name || '',
+      email: u.email || '',
+      phone: (u as User & { phone?: string }).phone || u.employee?.phone || '',
+      password: '',
+      permissions: u.permissions || [],
+      department:
+        u.employee && typeof u.employee === 'object'
+          ? (typeof u.employee.department === 'object' ? u.employee.department?._id : '') || ''
+          : '',
+      designation:
+        u.employee && typeof u.employee === 'object'
+          ? (typeof u.employee.designation === 'object' ? u.employee.designation?._id : '') || ''
+          : '',
+      joiningDate:
+        u.employee && typeof u.employee === 'object'
+          ? u.employee.joiningDate?.slice(0, 10) || ''
+          : '',
+      employmentType:
+        u.employee && typeof u.employee === 'object'
+          ? (u.employee.employmentType as typeof EMPLOYMENT_TYPES[number]) || EMPLOYMENT_TYPES[0]
+          : EMPLOYMENT_TYPES[0],
+    });
+    setShowCreateStaffModal(true);
+  };
+
+  const submitCreateStaff = async () => {
+    const isEditing = Boolean(staffEditingUser);
+    if (!staffForm.name || !staffForm.email || !staffForm.phone || (!isEditing && !staffForm.password)) {
+      toast.error('Please fill all required fields');
+      return;
+    }
+
+    if (staffRole === 'HR') {
+      if (!staffForm.permissions.length) {
+        toast.error('Please select at least one permission');
+        return;
+      }
+    }
+
+    if (staffRole === 'EMPLOYEE' && !isEditing) {
+      if (!staffForm.department || !staffForm.designation || !staffForm.joiningDate || !staffForm.employmentType) {
+        toast.error('Please fill all employee profile fields');
+        return;
+      }
+    }
+
+    const payload: Record<string, unknown> = {
+      name: staffForm.name,
+      email: staffForm.email,
+      phone: staffForm.phone,
+      role: staffRole,
+    };
+    if (!isEditing || staffForm.password) {
+      payload.password = staffForm.password;
+    }
+
+    if (staffRole === 'HR') {
+      payload.permissions = staffForm.permissions;
+    }
+
+    if (!isEditing && staffRole === 'EMPLOYEE') {
+      const nameParts = staffForm.name.trim().split(/\s+/);
+      const firstName = nameParts[0];
+      const rawLastName = nameParts.slice(1).join(' ');
+      const lastName = rawLastName.length >= 2 ? rawLastName : 'NA';
+
+      if (
+        staffForm.department ||
+        staffForm.designation ||
+        staffForm.joiningDate ||
+        staffForm.employmentType
+      ) {
+        payload.employee = {
+          firstName,
+          lastName,
+          email: staffForm.email,
+          phone: staffForm.phone,
+          department: staffForm.department || undefined,
+          designation: staffForm.designation || undefined,
+          joiningDate: staffForm.joiningDate || undefined,
+          basicSalary: 0,
+          employmentType: staffForm.employmentType,
+        };
+      }
+    }
+
+    try {
+      if (isEditing && staffEditingUser) {
+        await api.put(`/users/${staffEditingUser._id}`, payload);
+        if (staffRole === 'EMPLOYEE' && staffEditingUser.employee) {
+          const employeeId =
+            typeof staffEditingUser.employee === 'object'
+              ? staffEditingUser.employee._id
+              : staffEditingUser.employee;
+          if (employeeId) {
+            await api.put(`/employees/${employeeId}`, {
+              department: staffForm.department || undefined,
+              designation: staffForm.designation || undefined,
+              joiningDate: staffForm.joiningDate || undefined,
+              employmentType: staffForm.employmentType,
+            });
+          }
+        }
+        toast.success('Staff updated successfully');
+      } else {
+        await api.post('/branch-admin/create-staff', payload);
+        toast.success('Staff created successfully');
+      }
+      setShowCreateStaffModal(false);
+      setStaffEditingUser(null);
+      resetStaffForm();
+      fetchEmployees();
+    } catch {
+      toast.error(isEditing ? 'Failed to update staff' : 'Failed to create staff');
+    }
+  };
+
+  const handleStaffDelete = async () => {
+    if (!staffDeleteUser) return;
+    try {
+      await api.delete(`/users/${staffDeleteUser._id}`);
+      toast.success('Staff deleted successfully');
+      setShowStaffDeleteModal(false);
+      setStaffDeleteUser(null);
+      fetchEmployees();
+    } catch {
+      toast.error('Failed to delete staff');
     }
   };
 
@@ -221,6 +443,78 @@ const EmployeeList = () => {
       ),
     },
   ];
+  const staffColumns = [
+    {
+      key: 'user',
+      header: 'User',
+      render: (u: User) => (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center text-white font-bold shadow-lg shadow-teal-500/25">
+            {u.name.charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <p className="font-bold text-slate-900 dark:text-slate-100">{u.name}</p>
+            <p className="text-xs text-slate-500">{u.email}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      render: (u: User) => (
+        <Badge variant={u.role === 'HR' ? 'info' : 'success'} size="sm">
+          {u.role === 'HR' ? 'HR' : 'Employee'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (u: User) => (
+        <Badge variant={u.isActive ? 'success' : 'danger'} size="sm">
+          {u.isActive ? 'Active' : 'Inactive'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (u: User) => (
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setStaffViewUser(u)}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
+            title="View"
+          >
+            <Eye className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => openStaffEditModal(u)}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
+            title="Edit"
+          >
+            <Edit className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => {
+              setStaffDeleteUser(u);
+              setShowStaffDeleteModal(true);
+            }}
+            className="p-2 rounded-lg hover:bg-danger/10 text-slate-500 hover:text-danger transition-colors"
+            title="Delete"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const filteredStaffUsers = staffUsers.filter((u) => {
+    const q = searchQuery.toLowerCase();
+    return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+  });
 
   return (
     <div className="space-y-6">
@@ -241,7 +535,7 @@ const EmployeeList = () => {
           {hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
             <Button
               className="w-full sm:w-auto"
-              onClick={() => navigate('/users?create=1')}
+              onClick={() => setShowCreateStaffModal(true)}
               leftIcon={<UserPlus className="w-4 h-4" />}
             >
               Create Staff
@@ -271,20 +565,39 @@ const EmployeeList = () => {
               onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleSearch()}
             />
           </div>
+          {isBranchAdmin && (
+            <div className="w-full md:w-56">
+              <Select
+                label="Show"
+                options={[
+                  { value: 'EMPLOYEE', label: 'Employees' },
+                  { value: 'HR', label: 'HR' },
+                ]}
+                value={staffRoleFilter}
+                onChange={(e) => {
+                  const next = e.target.value === 'HR' ? 'HR' : 'EMPLOYEE';
+                  setStaffRoleFilter(next);
+                  setPagination((prev) => ({ ...prev, page: 1 }));
+                }}
+              />
+            </div>
+          )}
           <div className="flex flex-row gap-3">
-            <Button
-              className="flex-1 sm:flex-none"
-              variant="outline"
-              leftIcon={<Filter className="w-4 h-4" />}
-              onClick={() => setShowFilters(!showFilters)}
-            >
-              Filters
-            </Button>
+            {!isBranchAdmin && (
+              <Button
+                className="flex-1 sm:flex-none"
+                variant="outline"
+                leftIcon={<Filter className="w-4 h-4" />}
+                onClick={() => setShowFilters(!showFilters)}
+              >
+                Filters
+              </Button>
+            )}
             <Button className="flex-1 sm:flex-none" onClick={handleSearch}>Search</Button>
           </div>
         </div>
 
-        {showFilters && (
+        {!isBranchAdmin && showFilters && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-border">
             <Select
               label="Status"
@@ -327,50 +640,81 @@ const EmployeeList = () => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '300ms' }}>
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Employees</p>
-          <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
-            {pagination.total || employees.length}
-          </p>
-        </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '350ms' }}>
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Active</p>
-          <p className="text-2xl font-bold text-green-500 mt-1">
-            {employees.filter((e) => e.isActive).length}
-          </p>
-        </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Full-Time</p>
-          <p className="text-2xl font-bold text-primary mt-1">
-            {employees.filter((e) => e.employmentType === 'Full-Time').length}
-          </p>
-        </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '450ms' }}>
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">New This Month</p>
-          <p className="text-2xl font-bold text-blue-500 mt-1">
-            {
-              employees.filter(
-                (e) =>
-                  new Date(e.createdAt).getMonth() === new Date().getMonth()
-              ).length
-            }
-          </p>
-        </Card>
+        {isBranchAdmin ? (
+          <>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '300ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Staff</p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                {filteredStaffUsers.length}
+              </p>
+            </Card>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '350ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Active</p>
+              <p className="text-2xl font-bold text-green-500 mt-1">
+                {filteredStaffUsers.filter((u) => u.isActive).length}
+              </p>
+            </Card>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">HR</p>
+              <p className="text-2xl font-bold text-primary mt-1">
+                {filteredStaffUsers.filter((u) => u.role === 'HR').length}
+              </p>
+            </Card>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '450ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Employees</p>
+              <p className="text-2xl font-bold text-blue-500 mt-1">
+                {filteredStaffUsers.filter((u) => u.role === 'EMPLOYEE').length}
+              </p>
+            </Card>
+          </>
+        ) : (
+          <>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '300ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Employees</p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                {pagination.total || employees.length}
+              </p>
+            </Card>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '350ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Active</p>
+              <p className="text-2xl font-bold text-green-500 mt-1">
+                {employees.filter((e) => e.isActive).length}
+              </p>
+            </Card>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Full-Time</p>
+              <p className="text-2xl font-bold text-primary mt-1">
+                {employees.filter((e) => e.employmentType === 'Full-Time').length}
+              </p>
+            </Card>
+            <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '450ms' }}>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">New This Month</p>
+              <p className="text-2xl font-bold text-blue-500 mt-1">
+                {
+                  employees.filter(
+                    (e) =>
+                      new Date(e.createdAt).getMonth() === new Date().getMonth()
+                  ).length
+                }
+              </p>
+            </Card>
+          </>
+        )}
       </div>
 
       {/* Table */}
       <div className="animate-fadeIn" style={{ animationDelay: '500ms' }}>
         <Table
-          data={employees}
-          columns={columns}
+          data={isBranchAdmin ? filteredStaffUsers : employees}
+          columns={isBranchAdmin ? staffColumns : columns}
           isLoading={isLoading}
-          emptyMessage="No employees found"
+          emptyMessage={isBranchAdmin ? 'No staff found' : 'No employees found'}
           onRowClick={undefined}
         />
       </div>
 
       {/* Pagination */}
-      {pagination.totalPages > 1 && (
+      {!isBranchAdmin && pagination.totalPages > 1 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 animate-fadeIn" style={{ animationDelay: '600ms' }}>
           <p className="text-sm text-slate-500 text-center sm:text-left">
             Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
@@ -438,6 +782,192 @@ const EmployeeList = () => {
               Cancel
             </Button>
             <Button variant="danger" onClick={handleDelete}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showCreateStaffModal}
+        onClose={() => {
+          setShowCreateStaffModal(false);
+          setStaffEditingUser(null);
+          resetStaffForm();
+        }}
+        title={staffEditingUser ? 'Update Staff' : 'Create Staff'}
+        size="md"
+      >
+        <div className="space-y-4">
+          <Input
+            label="Full Name"
+            value={staffForm.name}
+            onChange={(e) => setStaffForm((prev) => ({ ...prev, name: e.target.value }))}
+          />
+          <Input
+            label="Email"
+            type="email"
+            value={staffForm.email}
+            onChange={(e) => setStaffForm((prev) => ({ ...prev, email: e.target.value }))}
+          />
+          <Input
+            label="Phone"
+            value={staffForm.phone}
+            onChange={(e) => setStaffForm((prev) => ({ ...prev, phone: e.target.value }))}
+          />
+          <Input
+            label={staffEditingUser ? 'Password (optional)' : 'Password'}
+            type="password"
+            value={staffForm.password}
+            onChange={(e) => setStaffForm((prev) => ({ ...prev, password: e.target.value }))}
+          />
+
+          <Select
+            label="Role"
+            options={[
+              { value: 'HR', label: 'HR' },
+              { value: 'EMPLOYEE', label: 'Employee' },
+            ]}
+            value={staffRole}
+            onChange={(e) => setStaffRole(e.target.value === 'EMPLOYEE' ? 'EMPLOYEE' : 'HR')}
+          />
+
+          {staffRole === 'HR' && (
+            <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">Access Permissions</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {STAFF_PERMISSION_OPTIONS.map((permission) => (
+                  <label key={permission.value} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      value={permission.value}
+                      checked={staffForm.permissions.includes(permission.value)}
+                      className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+                      onChange={(e) =>
+                        setStaffForm((prev) => ({
+                          ...prev,
+                          permissions: e.target.checked
+                            ? [...prev.permissions, permission.value]
+                            : prev.permissions.filter((p) => p !== permission.value),
+                        }))
+                      }
+                    />
+                    {permission.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {staffRole === 'EMPLOYEE' && (
+            <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-4">
+              <Select
+                label="Department"
+                options={departmentOptions}
+                placeholder="Select department"
+                value={staffForm.department}
+                onChange={(e) => setStaffForm((prev) => ({ ...prev, department: e.target.value }))}
+              />
+              <Select
+                label="Designation"
+                options={designationOptions}
+                placeholder="Select designation"
+                value={staffForm.designation}
+                onChange={(e) => setStaffForm((prev) => ({ ...prev, designation: e.target.value }))}
+              />
+              <Input
+                label="Joining Date"
+                type="date"
+                value={staffForm.joiningDate}
+                onChange={(e) => setStaffForm((prev) => ({ ...prev, joiningDate: e.target.value }))}
+              />
+              <Select
+                label="Employment Type"
+                options={EMPLOYMENT_TYPES.map((value) => ({ value, label: value }))}
+                value={staffForm.employmentType}
+                onChange={(e) => setStaffForm((prev) => ({ ...prev, employmentType: e.target.value as typeof EMPLOYMENT_TYPES[number] }))}
+              />
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setShowCreateStaffModal(false);
+                setStaffEditingUser(null);
+                resetStaffForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={submitCreateStaff}>
+              {staffEditingUser ? 'Update Staff' : 'Create Staff'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(staffViewUser)}
+        onClose={() => setStaffViewUser(null)}
+        title="Staff Details"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Name</p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{staffViewUser?.name || '-'}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Email</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">{staffViewUser?.email || '-'}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Role</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {staffViewUser?.role === 'HR' ? 'HR' : 'Employee'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Status</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {staffViewUser?.isActive ? 'Active' : 'Inactive'}
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button variant="ghost" onClick={() => setStaffViewUser(null)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showStaffDeleteModal}
+        onClose={() => {
+          setShowStaffDeleteModal(false);
+          setStaffDeleteUser(null);
+        }}
+        title="Delete Staff"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-slate-500">
+            Delete <span className="font-bold text-slate-900 dark:text-slate-100">{staffDeleteUser?.name}</span>?
+          </p>
+          <div className="flex items-center justify-end gap-3 mt-6">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowStaffDeleteModal(false);
+                setStaffDeleteUser(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleStaffDelete}>
               Delete
             </Button>
           </div>

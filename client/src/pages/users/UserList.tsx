@@ -130,6 +130,9 @@ const UserList = () => {
   const selectedCompany = watch('company');
   const selectedEmployeeId = watch('employee');
   const selectedPermissions = watch('permissions') || [];
+  const showPermissions =
+    (hasRole('ADMIN') && (selectedRole === 'HR' || selectedRole === 'JUNIOR_ADMIN')) ||
+    (isBranchAdmin && selectedRole === 'HR');
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -337,7 +340,7 @@ const UserList = () => {
 
         if (!editingUser || data.password) payload.password = data.password;
 
-        if (data.role === 'HR' || data.role === 'JUNIOR_ADMIN') {
+        if (data.role === 'HR') {
           if (!data.permissions || data.permissions.length === 0) {
             toast.error('Please select at least one permission');
             return;
@@ -490,7 +493,6 @@ const UserList = () => {
     if (isBranchAdmin) {
       return [
         { value: 'HR', label: 'HR' },
-        { value: 'JUNIOR_ADMIN', label: 'Junior Admin' },
         { value: 'EMPLOYEE', label: 'Employee' },
       ];
     }
@@ -588,7 +590,7 @@ const UserList = () => {
               : hasRole('ADMIN')
                 ? 'Create and manage Junior Admin and HR users'
                 : isBranchAdmin
-                  ? 'Create HR, Junior Admin, and Employee staff accounts'
+                  ? 'Create HR and Employee staff accounts'
                   : 'Create employee login credentials'}
           </p>
         </div>
@@ -693,7 +695,7 @@ const UserList = () => {
 
           <Select label="Role" options={getRoleOptions()} error={errors.role?.message} {...register('role')} />
 
-          {(isBranchAdmin || hasRole('ADMIN')) && (selectedRole === 'HR' || selectedRole === 'JUNIOR_ADMIN') && (
+          {showPermissions && (
             <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4">
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                 Access Permissions
