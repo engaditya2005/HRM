@@ -71,6 +71,40 @@ router.post(
   AttendanceController.checkOut
 );
 
+// Manual check-in by admin (uses roster/shift logic)
+router.post(
+  "/manual-check-in",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_MARK"),
+  validateRequest(
+    z.object({
+      body: z.object({
+        employee: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid employee ID",
+        }),
+      }),
+    })
+  ),
+  AttendanceController.manualCheckIn
+);
+
+// Manual check-out by admin (uses roster/shift logic)
+router.post(
+  "/manual-check-out",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_MARK"),
+  validateRequest(
+    z.object({
+      body: z.object({
+        employee: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid employee ID",
+        }),
+      }),
+    })
+  ),
+  AttendanceController.manualCheckOut
+);
+
 // Get today's attendance
 router.get(
   "/today",

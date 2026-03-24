@@ -75,6 +75,7 @@ const Settings = () => {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState('profile');
   const [isLoading, setIsLoading] = useState(false);
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   /* password visibility */
   const [showCurrent, setShowCurrent] = useState(false);
@@ -174,10 +175,11 @@ const Settings = () => {
   /* ══ Tabs config ══════════════════════════════════════════ */
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },
-    { id: 'security', label: 'Security', icon: Lock },
+    // Security tab hidden for all roles except SUPER_ADMIN for now.
+    isSuperAdmin && { id: 'security', label: 'Security', icon: Lock },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'appearance', label: 'Appearance', icon: Palette },
-  ];
+  ].filter(Boolean) as Array<{ id: string; label: string; icon: typeof User }>;
 
   const notifItems = [
     { key: 'email' as const, label: 'Email Notifications', desc: 'Receive notifications via email' },
@@ -300,7 +302,8 @@ const Settings = () => {
           )}
 
           {/* ── Security ─────────────────────────────────── */}
-          {activeTab === 'security' && (
+          {/* Security section is temporarily hidden for all roles except SUPER_ADMIN. */}
+          {isSuperAdmin && activeTab === 'security' && (
             <Card className="animate-fadeIn" style={{ animationDelay: '150ms' }}>
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-md shadow-purple-500/20">

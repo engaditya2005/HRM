@@ -7,6 +7,82 @@ import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
 
 export class AttendanceController {
+  static manualCheckIn = catchAsync(async (req, res) => {
+    const { employee: employeeId } = req.body;
+    const loggedInUser = res.locals.user;
+
+    const employee = await Employee.findById(employeeId);
+    if (!employee) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+    }
+
+    if (
+      loggedInUser.role !== "SUPER_ADMIN" &&
+      employee.company.toString() !== loggedInUser.company?.toString()
+    ) {
+      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+
+    if (
+      (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+      employee.branch?.toString() !== loggedInUser.branch?.toString()
+    ) {
+      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");
+    }
+
+    const attendance = await AttendanceService.checkIn(
+      { checkInMethod: "Manual" },
+      employee._id,
+      loggedInUser._id
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Manual check-in successful",
+      data: attendance,
+    });
+  });
+
+  static manualCheckOut = catchAsync(async (req, res) => {
+    const { employee: employeeId } = req.body;
+    const loggedInUser = res.locals.user;
+
+    const employee = await Employee.findById(employeeId);
+    if (!employee) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+    }
+
+    if (
+      loggedInUser.role !== "SUPER_ADMIN" &&
+      employee.company.toString() !== loggedInUser.company?.toString()
+    ) {
+      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+
+    if (
+      (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+      employee.branch?.toString() !== loggedInUser.branch?.toString()
+    ) {
+      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");
+    }
+
+    const attendance = await AttendanceService.checkOut(
+      { checkOutMethod: "Manual" },
+      employee._id
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Manual check-out successful",
+      data: attendance,
+    });
+  });
   static checkIn = catchAsync(async (req, res) => {
     const payload = req.body;
     const loggedInUser = res.locals.user;

@@ -14,6 +14,7 @@ import type { Employee, User } from '../../types';
 import api from '../../lib/api';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
+import { format } from 'date-fns';
 
 const EMPLOYMENT_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Intern', 'Probation'] as const;
 type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
@@ -60,6 +61,8 @@ const EmployeeList = () => {
   const [staffDeleteUser, setStaffDeleteUser] = useState<User | null>(null);
   const [showStaffDeleteModal, setShowStaffDeleteModal] = useState(false);
   const [staffRole, setStaffRole] = useState<'HR' | 'EMPLOYEE'>('HR');
+  const [isManualCheckInLoading, setIsManualCheckInLoading] = useState(false);
+  const [isManualCheckOutLoading, setIsManualCheckOutLoading] = useState(false);
   const [staffForm, setStaffForm] = useState<{
     name: string;
     email: string;
@@ -196,6 +199,126 @@ const EmployeeList = () => {
       joiningDate: '',
       employmentType: EMPLOYMENT_TYPES[0],
     });
+  };
+
+  const openStaffView = async (u: User) => {
+    setStaffViewUser(u);
+
+    const employeeId =
+      typeof u.employee === 'object' && u.employee
+        ? (u.employee as { _id?: string })._id
+        : (u.employee as string | undefined);
+
+    if (!employeeId) return;
+
+    try {
+      const response = await api.get(`/employees/${employeeId}`);
+      const employee = response.data?.data;
+      if (employee) {
+        setStaffViewUser((prev) => (prev ? { ...prev, employee } : prev));
+      }
+    } catch {
+      // Keep the basic user details if full employee fetch fails.
+    }
+  };
+
+  const staffEmployee = staffViewUser?.employee;
+  const staffEmployeeId = staffEmployee && typeof staffEmployee === 'object' ? staffEmployee._id : undefined;
+  const canManualAttendance =
+    Boolean(staffEmployeeId) &&
+    (isBranchAdmin || hasPermission('ATTENDANCE_MARK')) &&
+    staffViewUser?.role === 'EMPLOYEE';
+  const departmentLabel =
+    typeof staffEmployee?.department === 'object' && staffEmployee?.department && 'name' in staffEmployee.department
+      ? staffEmployee.department.name
+      : typeof staffEmployee?.department === 'string'
+        ? staffEmployee.department
+        : '-';
+  const designationLabel =
+    typeof staffEmployee?.designation === 'object' && staffEmployee?.designation && 'title' in staffEmployee.designation
+      ? staffEmployee.designation.title
+      : typeof staffEmployee?.designation === 'string'
+        ? staffEmployee.designation
+        : '-';
+  const branchLabel =
+    typeof staffEmployee?.branch === 'object' && staffEmployee?.branch && 'name' in staffEmployee.branch
+      ? staffEmployee.branch.name
+      : typeof staffEmployee?.branch === 'string'
+        ? staffEmployee.branch
+        : '-';
+
+  const handleManualCheckIn = async () => {
+    if (!staffEmployeeId) return;
+    setIsManualCheckInLoading(true);
+    try {
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear();
+      const attendanceRes = await api.get(
+        `/attendance/employee/${staffEmployeeId}?month=${month}&year=${year}`
+      );
+      const attendances = attendanceRes.data?.data?.attendances || [];
+      const todayStr = format(now, 'yyyy-MM-dd');
+      const todayAttendance = attendances.find((att: { date?: string; checkIn?: string }) => {
+        if (!att?.date) return false;
+        return format(new Date(att.date), 'yyyy-MM-dd') === todayStr;
+      });
+
+      if (todayAttendance?.checkIn) {
+        toast.error('Already checked in today.');
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      await api.post('/attendance/manual-check-in', {
+        employee: staffEmployeeId,
+      });
+      toast.success('Manual check-in successful');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err.response?.data?.message || 'Failed to check in');
+    } finally {
+      setIsManualCheckInLoading(false);
+    }
+  };
+
+  const handleManualCheckOut = async () => {
+    if (!staffEmployeeId) return;
+    setIsManualCheckOutLoading(true);
+    try {
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear();
+      const attendanceRes = await api.get(
+        `/attendance/employee/${staffEmployeeId}?month=${month}&year=${year}`
+      );
+      const attendances = attendanceRes.data?.data?.attendances || [];
+      const todayStr = format(now, 'yyyy-MM-dd');
+      const todayAttendance = attendances.find((att: { date?: string; checkIn?: string; checkOut?: string }) => {
+        if (!att?.date) return false;
+        return format(new Date(att.date), 'yyyy-MM-dd') === todayStr;
+      });
+
+      if (!todayAttendance?.checkIn) {
+        toast.error('Check-out only possible after check-in.');
+        return;
+      }
+
+      if (todayAttendance?.checkOut) {
+        toast.error('Already checked out for today.');
+        return;
+      }
+
+      await api.post('/attendance/manual-check-out', {
+        employee: staffEmployeeId,
+      });
+      toast.success('Manual check-out successful');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err.response?.data?.message || 'Failed to check out');
+    } finally {
+      setIsManualCheckOutLoading(false);
+    }
   };
 
   const openStaffEditModal = (u: User) => {
@@ -493,11 +616,11 @@ const EmployeeList = () => {
       header: 'Actions',
       render: (u: User) => (
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setStaffViewUser(u)}
-            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
-            title="View"
-          >
+            <button
+              onClick={() => openStaffView(u)}
+              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
+              title="View"
+            >
             <Eye className="w-4 h-4" />
           </button>
           <button
@@ -930,38 +1053,110 @@ const EmployeeList = () => {
         </div>
       </Modal>
 
-      <Modal
-        isOpen={Boolean(staffViewUser)}
-        onClose={() => setStaffViewUser(null)}
-        title="Staff Details"
-        size="sm"
-      >
-        <div className="space-y-4">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-slate-500">Name</p>
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{staffViewUser?.name || '-'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase tracking-wide text-slate-500">Email</p>
-            <p className="text-sm text-slate-700 dark:text-slate-300">{staffViewUser?.email || '-'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase tracking-wide text-slate-500">Role</p>
-            <p className="text-sm text-slate-700 dark:text-slate-300">
-              {staffViewUser?.role === 'HR' ? 'HR' : 'Employee'}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase tracking-wide text-slate-500">Status</p>
-            <p className="text-sm text-slate-700 dark:text-slate-300">
-              {staffViewUser?.isActive ? 'Active' : 'Inactive'}
-            </p>
-          </div>
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <Button variant="ghost" onClick={() => setStaffViewUser(null)}>
-              Close
-            </Button>
-          </div>
+        <Modal
+          isOpen={Boolean(staffViewUser)}
+          onClose={() => setStaffViewUser(null)}
+          title="Staff Details"
+          size="sm"
+        >
+          <div className="space-y-4">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Name</p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{staffViewUser?.name || '-'}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Email</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">{staffViewUser?.email || '-'}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Phone</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {staffEmployee?.phone || '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Gender</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {staffEmployee?.gender || '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Role</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {staffViewUser?.role === 'HR' ? 'HR' : 'Employee'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Department</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {departmentLabel}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Designation</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {designationLabel}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Branch</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {branchLabel}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Employment Type</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {staffEmployee?.employmentType || '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Joining Date</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {staffEmployee?.joiningDate
+                  ? staffEmployee.joiningDate.split('T')[0]
+                  : '-'}
+              </p>
+            </div>
+            {/* <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Basic Salary</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {staffEmployee?.basicSalary ?? '-'}
+              </p>
+            </div> */}
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Status</p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                {staffViewUser?.isActive ? 'Active' : 'Inactive'}
+              </p>
+            </div>
+            {canManualAttendance && (
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-xs uppercase tracking-wide text-slate-500 mb-2">Manual Attendance</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={handleManualCheckIn}
+                    isLoading={isManualCheckInLoading}
+                  >
+                    Manual Check In
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleManualCheckOut}
+                    isLoading={isManualCheckOutLoading}
+                  >
+                    Manual Check Out
+                  </Button>
+                </div>
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button variant="ghost" onClick={() => setStaffViewUser(null)}>
+                Close
+              </Button>
+            </div>
         </div>
       </Modal>
 
