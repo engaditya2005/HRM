@@ -269,7 +269,6 @@ const EmployeeList = () => {
         return;
       }
 
-      const nowIso = new Date().toISOString();
       await api.post('/attendance/manual-check-in', {
         employee: staffEmployeeId,
       });
