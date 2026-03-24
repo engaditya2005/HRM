@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 
 const EMPLOYMENT_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Intern', 'Probation'] as const;
+type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 const STAFF_PERMISSION_OPTIONS = [
   { value: 'EMPLOYEE_CREATE', label: 'Employee Create' },
   { value: 'EMPLOYEE_VIEW', label: 'Employee View' },
@@ -59,7 +60,17 @@ const EmployeeList = () => {
   const [staffDeleteUser, setStaffDeleteUser] = useState<User | null>(null);
   const [showStaffDeleteModal, setShowStaffDeleteModal] = useState(false);
   const [staffRole, setStaffRole] = useState<'HR' | 'EMPLOYEE'>('HR');
-  const [staffForm, setStaffForm] = useState({
+  const [staffForm, setStaffForm] = useState<{
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    permissions: string[];
+    department: string;
+    designation: string;
+    joiningDate: string;
+    employmentType: EmploymentType;
+  }>({
     name: '',
     email: '',
     phone: '',
@@ -210,7 +221,7 @@ const EmployeeList = () => {
           : '',
       employmentType:
         u.employee && typeof u.employee === 'object'
-          ? (u.employee.employmentType as typeof EMPLOYMENT_TYPES[number]) || EMPLOYMENT_TYPES[0]
+          ? (u.employee.employmentType as EmploymentType) || EMPLOYMENT_TYPES[0]
           : EMPLOYMENT_TYPES[0],
     });
     setShowCreateStaffModal(true);
@@ -704,13 +715,23 @@ const EmployeeList = () => {
 
       {/* Table */}
       <div className="animate-fadeIn" style={{ animationDelay: '500ms' }}>
-        <Table
-          data={isBranchAdmin ? filteredStaffUsers : employees}
-          columns={isBranchAdmin ? staffColumns : columns}
-          isLoading={isLoading}
-          emptyMessage={isBranchAdmin ? 'No staff found' : 'No employees found'}
-          onRowClick={undefined}
-        />
+        {isBranchAdmin ? (
+          <Table<User>
+            data={filteredStaffUsers}
+            columns={staffColumns}
+            isLoading={isLoading}
+            emptyMessage="No staff found"
+            onRowClick={undefined}
+          />
+        ) : (
+          <Table<Employee>
+            data={employees}
+            columns={columns}
+            isLoading={isLoading}
+            emptyMessage="No employees found"
+            onRowClick={undefined}
+          />
+        )}
       </div>
 
       {/* Pagination */}
@@ -885,7 +906,7 @@ const EmployeeList = () => {
                 label="Employment Type"
                 options={EMPLOYMENT_TYPES.map((value) => ({ value, label: value }))}
                 value={staffForm.employmentType}
-                onChange={(e) => setStaffForm((prev) => ({ ...prev, employmentType: e.target.value as typeof EMPLOYMENT_TYPES[number] }))}
+                onChange={(e) => setStaffForm((prev) => ({ ...prev, employmentType: e.target.value as EmploymentType }))}
               />
             </div>
           )}
