@@ -161,11 +161,11 @@ const Settings = () => {
     toast.success('Notification preferences saved ✓');
   };
 
-  const saveAppearance = () => {
-    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
-    applyTheme(appearance.theme);
-    toast.success('Appearance settings saved ✓');
-  };
+  // const saveAppearance = () => {
+  //   localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
+  //   applyTheme(appearance.theme);
+  //   toast.success('Appearance settings saved ✓');
+  // };
 
   const handleThemeChange = (theme: string) => {
     setAppearance((prev: typeof defaultAppearance) => ({ ...prev, theme }));
