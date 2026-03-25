@@ -6,6 +6,7 @@ import {
   Edit,
   Trash2,
   Eye,
+  EyeOff,
   Download,
   UserPlus,
 } from 'lucide-react';
@@ -61,6 +62,14 @@ const EmployeeList = () => {
   const [staffDeleteUser, setStaffDeleteUser] = useState<User | null>(null);
   const [showStaffDeleteModal, setShowStaffDeleteModal] = useState(false);
   const [staffRole, setStaffRole] = useState<'HR' | 'EMPLOYEE'>('HR');
+  const [resetPasswordModal, setResetPasswordModal] = useState<{ open: boolean; user: User | null }>({
+    open: false,
+    user: null,
+  });
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [resetShowPassword, setResetShowPassword] = useState(false);
+  const [resetShowConfirm, setResetShowConfirm] = useState(false);
   const [isManualCheckInLoading, setIsManualCheckInLoading] = useState(false);
   const [isManualCheckOutLoading, setIsManualCheckOutLoading] = useState(false);
   const [staffForm, setStaffForm] = useState<{
@@ -201,6 +210,45 @@ const EmployeeList = () => {
     });
   };
 
+  const openResetPasswordModal = (u: User) => {
+    setResetPassword('');
+    setResetConfirmPassword('');
+    setResetShowPassword(false);
+    setResetShowConfirm(false);
+    setResetPasswordModal({ open: true, user: u });
+  };
+
+  const closeResetPasswordModal = () => {
+    setResetPasswordModal({ open: false, user: null });
+    setResetPassword('');
+    setResetConfirmPassword('');
+    setResetShowPassword(false);
+    setResetShowConfirm(false);
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetPassword || !resetConfirmPassword) {
+      toast.error('Please enter both passwords');
+      return;
+    }
+    if (resetPassword !== resetConfirmPassword) {
+      toast.error('Passwords do not match');
+      return;
+    }
+    if (!resetPasswordModal.user) return;
+    try {
+      await api.put(`/users/${resetPasswordModal.user._id}/reset-password`, {
+        password: resetPassword,
+        confirmPassword: resetConfirmPassword,
+      });
+      toast.success('Password reset successfully');
+      closeResetPasswordModal();
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string; error?: string } } };
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to reset password');
+    }
+  };
+
   const openStaffView = async (u: User) => {
     setStaffViewUser(u);
 
@@ -320,30 +368,54 @@ const EmployeeList = () => {
     }
   };
 
-  const openStaffEditModal = (u: User) => {
+  const openStaffEditModal = async (u: User) => {
     setStaffEditingUser(u);
     setStaffRole(u.role === 'HR' ? 'HR' : 'EMPLOYEE');
+
+    let employeeData = u.employee;
+    const employeeId =
+      typeof u.employee === 'object' && u.employee
+        ? (u.employee as { _id?: string })._id
+        : (u.employee as string | undefined);
+
+    if (employeeId) {
+      try {
+        const response = await api.get(`/employees/${employeeId}`);
+        if (response.data?.data) {
+          employeeData = response.data.data;
+        }
+      } catch {
+        // Fallback to existing user-embedded employee data.
+      }
+    }
+
+    const getIdOrString = (value: unknown, key: 'department' | 'designation') => {
+      if (!value) return '';
+      if (typeof value === 'string') return value;
+      if (typeof value === 'object') {
+        const obj = value as { _id?: string; name?: string; title?: string };
+        if (obj._id) return obj._id;
+        if (key === 'department' && obj.name) return obj.name;
+        if (key === 'designation' && obj.title) return obj.title;
+      }
+      return '';
+    };
+
     setStaffForm({
       name: u.name || '',
       email: u.email || '',
-      phone: (u as User & { phone?: string }).phone || u.employee?.phone || '',
+      phone: (u as User & { phone?: string }).phone || (employeeData as Employee | undefined)?.phone || '',
       password: '',
       permissions: u.permissions || [],
-      department:
-        u.employee && typeof u.employee === 'object'
-          ? (typeof u.employee.department === 'object' ? u.employee.department?._id : '') || ''
-          : '',
-      designation:
-        u.employee && typeof u.employee === 'object'
-          ? (typeof u.employee.designation === 'object' ? u.employee.designation?._id : '') || ''
-          : '',
+      department: getIdOrString((employeeData as Employee | undefined)?.department, 'department'),
+      designation: getIdOrString((employeeData as Employee | undefined)?.designation, 'designation'),
       joiningDate:
-        u.employee && typeof u.employee === 'object'
-          ? u.employee.joiningDate?.slice(0, 10) || ''
+        employeeData && typeof employeeData === 'object'
+          ? (employeeData as Employee).joiningDate?.slice(0, 10) || ''
           : '',
       employmentType:
-        u.employee && typeof u.employee === 'object'
-          ? (u.employee.employmentType as EmploymentType) || EMPLOYMENT_TYPES[0]
+        employeeData && typeof employeeData === 'object'
+          ? ((employeeData as Employee).employmentType as EmploymentType) || EMPLOYMENT_TYPES[0]
           : EMPLOYMENT_TYPES[0],
     });
     setShowCreateStaffModal(true);
@@ -964,6 +1036,13 @@ const EmployeeList = () => {
             value={staffForm.password}
             onChange={(e) => setStaffForm((prev) => ({ ...prev, password: e.target.value }))}
           />
+          {staffEditingUser && (
+            <div className="flex items-center justify-end">
+              <Button type="button" variant="outline" onClick={() => openResetPasswordModal(staffEditingUser)}>
+                Reset Password
+              </Button>
+            </div>
+          )}
 
           <Select
             label="Role"
@@ -1047,6 +1126,54 @@ const EmployeeList = () => {
             </Button>
             <Button type="button" onClick={submitCreateStaff}>
               {staffEditingUser ? 'Update Staff' : 'Create Staff'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={resetPasswordModal.open}
+        onClose={closeResetPasswordModal}
+        title="Reset Password"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <Input
+            label="New Password"
+            type={resetShowPassword ? 'text' : 'password'}
+            value={resetPassword}
+            onChange={(e) => setResetPassword(e.target.value)}
+            rightIcon={(
+              <button
+                type="button"
+                onClick={() => setResetShowPassword((prev) => !prev)}
+                className="text-slate-500 hover:text-primary transition-colors"
+              >
+                {resetShowPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
+          />
+          <Input
+            label="Confirm Password"
+            type={resetShowConfirm ? 'text' : 'password'}
+            value={resetConfirmPassword}
+            onChange={(e) => setResetConfirmPassword(e.target.value)}
+            rightIcon={(
+              <button
+                type="button"
+                onClick={() => setResetShowConfirm((prev) => !prev)}
+                className="text-slate-500 hover:text-primary transition-colors"
+              >
+                {resetShowConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
+          />
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button variant="ghost" onClick={closeResetPasswordModal}>
+              Cancel
+            </Button>
+            <Button onClick={handleResetPassword}>
+              Reset
             </Button>
           </div>
         </div>
