@@ -292,11 +292,11 @@ const Settings = () => {
                   <Input label="Phone Number" type="tel" placeholder="+91 XXXXX XXXXX" {...regProfile('phone')} />
                 </div>
 
-                <div className="flex justify-end pt-2">
+                {/* <div className="flex justify-end pt-2">
                   <Button type="submit" isLoading={isLoading} leftIcon={<Save className="w-4 h-4" />}>
                     Save Changes
                   </Button>
-                </div>
+                </div> */}
               </form>
             </Card>
           )}
@@ -529,11 +529,11 @@ const Settings = () => {
                 />
               </div>
 
-              <div className="flex justify-end pt-6">
+              {/* <div className="flex justify-end pt-6">
                 <Button onClick={saveAppearance} leftIcon={<Save className="w-4 h-4" />}>
                   Save Changes
                 </Button>
-              </div>
+              </div> */}
             </Card>
           )}
         </div>
