@@ -49,7 +49,7 @@ const AppSidebar = () => {
           : []),
         { icon: UserCheck, label: 'Attendance', path: '/attendance' },
         { icon: CalendarOff, label: 'Leave', path: '/leave' },
-        { icon: Wallet, label: 'Payroll', path: '/payroll' },
+        // { icon: Wallet, label: 'Payroll', path: '/payroll' },
       ],
     },
     {

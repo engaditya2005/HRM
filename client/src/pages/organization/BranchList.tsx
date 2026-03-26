@@ -447,7 +447,7 @@ const BranchList = () => {
         title={editingBranch ? 'Edit Branch' : 'Add Branch'}
         size="md"
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" autoComplete="off">
           <Input
             label="Branch Name"
             placeholder="Enter branch name"
@@ -484,6 +484,7 @@ const BranchList = () => {
               type="email"
               placeholder="branch@example.com"
               error={errors.email?.message}
+              autoComplete="new-password"
               {...register('email')}
             />
             <Input
@@ -502,7 +503,7 @@ const BranchList = () => {
             <div className="grid grid-cols-2 gap-4">
               <Input
                 label="Admin Name"
-                placeholder="Manager Name"
+                placeholder="Name"
                 error={errors.adminName?.message}
                 {...register('adminName')}
               />
@@ -511,6 +512,7 @@ const BranchList = () => {
                 type={showPassword ? "text" : "password"}
                 placeholder="Default: Password@123"
                 error={errors.adminPassword?.message}
+                autoComplete="new-password"
                 rightIcon={
                   <button
                     type="button"

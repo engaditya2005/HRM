@@ -10,7 +10,12 @@ export const startAttendanceCron = () => {
     try {
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
-      yesterday.setHours(0, 0, 0, 0);
+      
+      const startOfDay = new Date(yesterday.getTime());
+      startOfDay.setHours(0, 0, 0, 0);
+
+      const endOfDay = new Date(yesterday.getTime());
+      endOfDay.setHours(23, 59, 59, 999);
 
       // Get all active employees
       const activeEmployees = await Employee.find({ isActive: true, isDeleted: false });
@@ -19,7 +24,7 @@ export const startAttendanceCron = () => {
         // Only process employees who have a roster entry for yesterday
         const rosterEntry = await Roster.findOne({
           employee: emp._id,
-          rosterDate: yesterday,
+          rosterDate: { $gte: startOfDay, $lte: endOfDay },
           isDeleted: false,
         });
 
@@ -30,7 +35,7 @@ export const startAttendanceCron = () => {
         // If attendance already exists, skip
         const existingAttendance = await Attendance.findOne({
           employee: emp._id,
-          date: yesterday,
+          date: { $gte: startOfDay, $lte: endOfDay },
         });
 
         if (existingAttendance) {
@@ -55,7 +60,7 @@ export const startAttendanceCron = () => {
           employee: emp._id,
           company: emp.company,
           branch: emp.branch,
-          date: yesterday,
+          date: startOfDay, // Use start of day for consistency
           status: missingStatus,
           checkInMethod: "Manual", // Assuming Manual maps to system generated
         });

@@ -390,7 +390,7 @@ const CompanyList = () => {
         title={editingCompany ? 'Edit Company' : 'Add Company'}
         size="md"
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" autoComplete="off">
           <Input
             label="Company Name"
             placeholder="Enter company name"
@@ -432,6 +432,7 @@ const CompanyList = () => {
             type="email"
             placeholder="admin@company.com"
             error={errors.adminEmail?.message}
+            autoComplete="new-password"
             {...register('adminEmail')}
           />
           {/* <Input
@@ -439,7 +440,8 @@ const CompanyList = () => {
             type="password"
             placeholder={editingCompany ? 'Leave blank to keep same password' : 'Enter password'}
             error={errors.adminPassword?.message}
-            {...register('adminPassword')}
+              autoComplete="new-password"
+              {...register('adminPassword')}
           /> */}
           <div className="relative">
             <Input
@@ -447,6 +449,7 @@ const CompanyList = () => {
               type={showPassword ? 'text' : 'password'}
               placeholder={editingCompany ? 'Leave blank to keep same password' : 'Enter password'}
               error={errors.adminPassword?.message}
+              autoComplete="new-password"
               {...register('adminPassword')}
             />
 

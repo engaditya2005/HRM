@@ -232,7 +232,7 @@ const Dashboard = () => {
         )}
       </div>
 
-      {stats.monthlyPayroll && (
+      {/* stats.monthlyPayroll && (
         <Card>
           <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-3">Monthly Payroll</h3>
           <p className="text-slate-500 flex items-center gap-2">
@@ -240,7 +240,7 @@ const Dashboard = () => {
             Total: <span className="font-bold text-slate-900 dark:text-slate-100">₹{stats.monthlyPayroll.totalAmount || 0}</span> | Employees: <span className="font-bold text-slate-900 dark:text-slate-100">{stats.monthlyPayroll.employeesCount || 0}</span>
           </p>
         </Card>
-      )}
+      ) */}
     </div>
   );
 };
