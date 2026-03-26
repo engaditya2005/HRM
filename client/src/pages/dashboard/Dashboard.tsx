@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, GitBranch, ShieldCheck, Users, UserCheck, CalendarOff, IndianRupee, Briefcase } from 'lucide-react';
+import { Building2, GitBranch, ShieldCheck, Users, UserCheck, CalendarOff, Briefcase } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Badge, Button } from '../../components/ui';
 import { useAuthStore } from '../../store/authStore';

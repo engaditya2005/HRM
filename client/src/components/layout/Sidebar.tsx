@@ -4,7 +4,7 @@ import {
   Users,
   UserCheck,
   CalendarOff,
-  Wallet,
+  // Wallet,
   Building2,
   GitBranch,
   Briefcase,
