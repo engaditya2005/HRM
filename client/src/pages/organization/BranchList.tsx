@@ -510,7 +510,7 @@ const BranchList = () => {
               <Input
                 label="Admin Password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Default: Password@123"
+                placeholder="Default: Password"
                 error={errors.adminPassword?.message}
                 autoComplete="new-password"
                 rightIcon={
