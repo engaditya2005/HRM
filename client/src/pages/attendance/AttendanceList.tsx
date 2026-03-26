@@ -161,6 +161,41 @@ const AttendanceList = () => {
     return <Badge variant={variants[status] || 'default'}>{status}</Badge>;
   };
 
+  const exportToCSV = () => {
+    if (!attendances || attendances.length === 0) {
+      toast.error('No attendance records to export');
+      return;
+    }
+
+    const headers = ['Employee Name', 'Employee Code', 'Date', 'Check In', 'Check Out', 'Working Hours', 'Status'];
+    
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const csvContent = attendances.map((record: any) => {
+      const empName = typeof record.employee === 'object' ? `${record.employee.firstName} ${record.employee.lastName}` : 'Unknown';
+      const empCode = typeof record.employee === 'object' ? record.employee.employeeId : '-';
+      const date = record.date ? format(new Date(record.date), 'dd MMM yyyy') : '-';
+      const checkIn = record.checkIn ? format(new Date(record.checkIn), 'hh:mm a') : '-';
+      const checkOut = record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : '-';
+      const hours = record.workingHours ? record.workingHours.toFixed(2) : '-';
+      const status = record.status;
+      
+      return [empName, empCode, date, checkIn, checkOut, hours, status].map(field => `"${field}"`).join(',');
+    });
+
+    const csvData = [headers.join(','), ...csvContent].join('\n');
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `attendance_report_${filters.startDate}_to_${filters.endDate}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success('Report downloaded successfully');
+  };
+
   const columns = [
     {
       key: 'employee',
@@ -248,7 +283,7 @@ const AttendanceList = () => {
           </p>
         </div>
         <div className="flex items-center gap-3 animate-fadeIn" style={{ animationDelay: '100ms' }}>
-          <Button variant="outline" leftIcon={<Download className="w-4 h-4" />}>
+          <Button variant="outline" leftIcon={<Download className="w-4 h-4" />} onClick={exportToCSV}>
             Export
           </Button>
         </div>
