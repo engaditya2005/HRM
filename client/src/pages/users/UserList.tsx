@@ -119,7 +119,7 @@ const UserList = () => {
         : hasRole('ADMIN')
           ? 'JUNIOR_ADMIN'
           : hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN')
-            ? 'HR'
+            ? 'EMPLOYEE'
             : 'EMPLOYEE',
       employeeEmploymentType: 'Full-Time',
       permissions: [],
@@ -277,7 +277,7 @@ const UserList = () => {
         : hasRole('ADMIN')
           ? 'JUNIOR_ADMIN'
           : hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN')
-            ? 'HR'
+            ? 'EMPLOYEE'
             : 'EMPLOYEE',
       employeeEmploymentType: 'Full-Time',
       permissions: [],
@@ -492,7 +492,6 @@ const UserList = () => {
     }
     if (isBranchAdmin) {
       return [
-        { value: 'HR', label: 'HR' },
         { value: 'EMPLOYEE', label: 'Employee' },
       ];
     }

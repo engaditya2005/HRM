@@ -61,7 +61,7 @@ const EmployeeList = () => {
   const [staffViewUser, setStaffViewUser] = useState<User | null>(null);
   const [staffDeleteUser, setStaffDeleteUser] = useState<User | null>(null);
   const [showStaffDeleteModal, setShowStaffDeleteModal] = useState(false);
-  const [staffRole, setStaffRole] = useState<'HR' | 'EMPLOYEE'>('HR');
+  const [staffRole, setStaffRole] = useState<'HR' | 'EMPLOYEE'>('EMPLOYEE');
   const [resetPasswordModal, setResetPasswordModal] = useState<{ open: boolean; user: User | null }>({
     open: false,
     user: null,
@@ -196,7 +196,7 @@ const EmployeeList = () => {
   };
 
   const resetStaffForm = () => {
-    setStaffRole('HR');
+    setStaffRole('EMPLOYEE');
     setStaffForm({
       name: '',
       email: '',
@@ -1047,7 +1047,6 @@ const EmployeeList = () => {
           <Select
             label="Role"
             options={[
-              { value: 'HR', label: 'HR' },
               { value: 'EMPLOYEE', label: 'Employee' },
             ]}
             value={staffRole}

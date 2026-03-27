@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Building2, GitBranch, ShieldCheck, Users, UserCheck, CalendarOff, Briefcase } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { Card, Badge, Button } from '../../components/ui';
+import { Card, Badge } from '../../components/ui';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../lib/api';
 import EmployeeSelfDashboard from '../employees/EmployeeSelfDashboard';
@@ -39,7 +38,6 @@ const formatTime = (value?: string | Date | null) => (value ? format(new Date(va
 
 const Dashboard = () => {
   const { hasRole } = useAuthStore();
-  const navigate = useNavigate();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -96,18 +94,7 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        {hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
-          <div className="mt-1">
-            <Button
-              onClick={() => navigate('/users?create=1')}
-              leftIcon={<Users className="w-4 h-4" />}
-            >
-              Create Staff
-            </Button>
-          </div>
-        )}
-      </div>
+      {/* Create staff button removed from here */}
 
       {hasRole('SUPER_ADMIN') && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
