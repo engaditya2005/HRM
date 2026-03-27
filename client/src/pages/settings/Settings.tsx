@@ -76,6 +76,7 @@ const Settings = () => {
   const [activeTab, setActiveTab] = useState('profile');
   const [isLoading, setIsLoading] = useState(false);
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const isViewOnly = user?.role === 'ADMIN' || user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN' || user?.role === 'HR';
 
   /* password visibility */
   const [showCurrent, setShowCurrent] = useState(false);
@@ -252,7 +253,9 @@ const Settings = () => {
                 </div>
                 <div>
                   <h2 className="text-base font-semibold">Profile Information</h2>
-                  <p className="text-xs text-muted-foreground">Update your personal details</p>
+                  <p className="text-xs text-muted-foreground">
+                    {isViewOnly ? 'Your profile details (view only)' : 'Update your personal details'}
+                  </p>
                 </div>
               </div>
 
@@ -287,9 +290,31 @@ const Settings = () => {
                 <Separator />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input label="Full Name" placeholder="Enter your name" error={profileErrors.name?.message} {...regProfile('name')} />
-                  <Input label="Email Address" type="email" placeholder="you@company.com" error={profileErrors.email?.message} {...regProfile('email')} />
-                  <Input label="Phone Number" type="tel" placeholder="+91 XXXXX XXXXX" {...regProfile('phone')} />
+                  <Input
+                    label="Full Name"
+                    placeholder="Enter your name"
+                    error={profileErrors.name?.message}
+                    readOnly={isViewOnly}
+                    className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
+                    {...regProfile('name')}
+                  />
+                  <Input
+                    label="Email Address"
+                    type="email"
+                    placeholder="you@company.com"
+                    error={profileErrors.email?.message}
+                    readOnly={isViewOnly}
+                    className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
+                    {...regProfile('email')}
+                  />
+                  <Input
+                    label="Phone Number"
+                    type="tel"
+                    placeholder="+91 XXXXX XXXXX"
+                    readOnly={isViewOnly}
+                    className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
+                    {...regProfile('phone')}
+                  />
                 </div>
 
                 {/* <div className="flex justify-end pt-2">

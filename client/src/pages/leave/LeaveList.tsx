@@ -275,12 +275,14 @@ const LeaveList = () => {
           </p>
         </div>
         <div className="flex items-center gap-3 animate-fadeIn" style={{ animationDelay: '100ms' }}>
-          <Button
-            onClick={() => setApplyModal(true)}
-            leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Apply Leave
-          </Button>
+          {hasRole('EMPLOYEE') && (
+            <Button
+              onClick={() => setApplyModal(true)}
+              leftIcon={<Plus className="w-4 h-4" />}
+            >
+              Apply Leave
+            </Button>
+          )}
         </div>
       </div>
 
@@ -338,7 +340,7 @@ const LeaveList = () => {
       {!hasRole('SUPER_ADMIN') && (
         <Card className="animate-fadeIn" style={{ animationDelay: '350ms' }}>
           <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
-            My Leave Applications
+            All Leave Applications
           </h3>
           <Table
             data={myLeaves}
