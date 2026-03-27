@@ -83,6 +83,11 @@ const branchSchema = new mongoose_1.Schema({
         required: [true, "Radius is required"],
         default: 10
     },
+    adminRole: {
+        type: String,
+        enum: ["JUNIOR_ADMIN", "HR"],
+        default: "JUNIOR_ADMIN",
+    },
     city: {
         type: String,
         trim: true,

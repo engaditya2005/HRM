@@ -12,7 +12,7 @@ const auth_middleware_1 = require("../../middleware/auth.middleware");
 const router = (0, express_1.Router)();
 router.use(jwtAuth_middleware_1.verifyToken);
 // Create single roster entry
-router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     body: zod_1.z.object({
         employee: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid employee ID",
@@ -29,7 +29,7 @@ router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"
     }),
 })), roster_controller_1.RosterController.createRoster);
 // Bulk assign roster
-router.post("/bulk", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.post("/bulk", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     body: zod_1.z.object({
         company: zod_1.z.string().optional(),
         employees: zod_1.z
@@ -50,9 +50,9 @@ router.post("/bulk", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "AD
     }),
 })), roster_controller_1.RosterController.bulkAssignRoster);
 // Get all rosters
-router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), roster_controller_1.RosterController.getAllRosters);
+router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"), roster_controller_1.RosterController.getAllRosters);
 // Get employee roster
-router.get("/employee/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "EMPLOYEE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get("/employee/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR", "EMPLOYEE"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid employee ID",
@@ -60,7 +60,7 @@ router.get("/employee/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMI
     }),
 })), roster_controller_1.RosterController.getEmployeeRoster);
 // Get roster by ID
-router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid roster ID",
@@ -68,7 +68,7 @@ router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMI
     }),
 })), roster_controller_1.RosterController.getRosterById);
 // Update roster
-router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid roster ID",

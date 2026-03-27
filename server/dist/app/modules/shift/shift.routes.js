@@ -38,11 +38,11 @@ router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"
     }),
 })), shift_controller_1.ShiftController.createShift);
 // Get all shifts — any authenticated admin can view
-router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), shift_controller_1.ShiftController.getAllShifts);
+router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"), shift_controller_1.ShiftController.getAllShifts);
 // Dropdown — open to all authenticated users (for roster assignment etc.)
 router.get("/dropdown", shift_controller_1.ShiftController.getShiftDropdown);
 // Get single shift
-router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid shift ID",

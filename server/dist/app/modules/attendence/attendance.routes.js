@@ -54,6 +54,22 @@ router.post("/check-out", (0, jwtAuth_middleware_1.authorizeRoles)("EMPLOYEE"), 
         checkOutMethod: zod_1.z.enum(["Mobile", "Biometric", "Web", "Manual"]).optional(),
     }),
 })), attendance_controller_1.AttendanceController.checkOut);
+// Manual check-in by admin (uses roster/shift logic)
+router.post("/manual-check-in", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), allowBranchAdminOr("ATTENDANCE_MARK"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+    body: zod_1.z.object({
+        employee: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
+            message: "Invalid employee ID",
+        }),
+    }),
+})), attendance_controller_1.AttendanceController.manualCheckIn);
+// Manual check-out by admin (uses roster/shift logic)
+router.post("/manual-check-out", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"), allowBranchAdminOr("ATTENDANCE_MARK"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+    body: zod_1.z.object({
+        employee: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
+            message: "Invalid employee ID",
+        }),
+    }),
+})), attendance_controller_1.AttendanceController.manualCheckOut);
 // Get today's attendance
 router.get("/today", (0, jwtAuth_middleware_1.authorizeRoles)("EMPLOYEE"), attendance_controller_1.AttendanceController.getTodayAttendance);
 // Get my attendance

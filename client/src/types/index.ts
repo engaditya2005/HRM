@@ -88,6 +88,7 @@ export interface Branch {
   address?: string;
   phone?: string;
   email?: string;
+  adminRole?: "JUNIOR_ADMIN" | "HR";
   isHeadOffice?: boolean;
   isActive: boolean;
 }

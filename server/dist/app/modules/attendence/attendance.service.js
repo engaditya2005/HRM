@@ -8,8 +8,10 @@ const attendance_model_1 = __importDefault(require("./attendance.model"));
 const employee_model_1 = __importDefault(require("../employee/employee.model"));
 const shift_model_1 = __importDefault(require("../shift/shift.model"));
 const branch_model_1 = __importDefault(require("../branch/branch.model"));
+const roster_model_1 = __importDefault(require("../roster/roster.model"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
+const timezone_1 = require("../../utils/timezone");
 /* =============================================
    Haversine formula – returns distance in meters
    ============================================= */
@@ -63,29 +65,47 @@ class AttendanceService {
                 }
             }
         }
-        // Determine office start time from employee's assigned shift
+        // Determine office start time from today's roster shift (preferred) or employee's assigned shift
         const now = new Date();
+        const timeZone = (0, timezone_1.getDefaultTimeZone)();
+        const nowLocal = (0, timezone_1.getNowInTimeZone)(timeZone);
         let officeStartHour = 9; // default 9:00 AM
         let officeStartMinute = 0;
         let gracePeriod = 0;
-        if (employee.workShift && employee.workShift !== "General") {
-            const shift = await shift_model_1.default.findOne({
+        const rosterForToday = await roster_model_1.default.findOne({
+            employee: employeeId,
+            rosterDate: today,
+            isDeleted: false,
+        }).lean();
+        let shift = null;
+        if ((rosterForToday === null || rosterForToday === void 0 ? void 0 : rosterForToday.status) === "Scheduled" && rosterForToday.shift) {
+            shift = await shift_model_1.default.findOne({
+                _id: rosterForToday.shift,
+                company: employee.company,
+                isActive: true,
+                isDeleted: false,
+            }).lean();
+        }
+        if (!shift && employee.workShift && employee.workShift !== "General") {
+            shift = await shift_model_1.default.findOne({
                 company: employee.company,
                 name: employee.workShift,
                 isActive: true,
                 isDeleted: false,
             }).lean();
-            if (shift && shift.startTime) {
-                const [h, m] = shift.startTime.split(":").map(Number);
-                officeStartHour = h;
-                officeStartMinute = m;
-                gracePeriod = shift.gracePeriodMinutes || 0;
-            }
         }
-        const officeStartTime = new Date();
+        if (shift && shift.startTime) {
+            const [h, m] = shift.startTime.split(":").map(Number);
+            officeStartHour = h;
+            officeStartMinute = m;
+            gracePeriod = shift.gracePeriodMinutes || 0;
+        }
+        const officeStartTime = (0, timezone_1.getStartOfDayInTimeZone)(now, timeZone);
         officeStartTime.setHours(officeStartHour, officeStartMinute + gracePeriod, 0, 0);
-        const isLate = now > officeStartTime;
-        const lateMinutes = isLate ? Math.floor((now.getTime() - officeStartTime.getTime()) / 60000) : 0;
+        const isLate = nowLocal > officeStartTime;
+        const lateMinutes = isLate
+            ? Math.floor((nowLocal.getTime() - officeStartTime.getTime()) / 60000)
+            : 0;
         const attendanceData = {
             employee: employeeId,
             company: employee.company,
@@ -146,33 +166,49 @@ class AttendanceService {
             }
         }
         const now = new Date();
-        // Determine office end time from employee's assigned shift
+        const timeZone = (0, timezone_1.getDefaultTimeZone)();
+        const nowLocal = (0, timezone_1.getNowInTimeZone)(timeZone);
+        // Determine office end time from today's roster shift (preferred) or employee's assigned shift
         let officeEndHour = 18; // default 6:00 PM
         let officeEndMinute = 0;
         let standardHours = 8;
         const employee2 = await employee_model_1.default.findById(employeeId).lean();
-        if ((employee2 === null || employee2 === void 0 ? void 0 : employee2.workShift) && employee2.workShift !== "General") {
-            const shift = await shift_model_1.default.findOne({
+        let endShift = null;
+        const rosterForToday = await roster_model_1.default.findOne({
+            employee: employeeId,
+            rosterDate: today,
+            isDeleted: false,
+        }).lean();
+        if ((rosterForToday === null || rosterForToday === void 0 ? void 0 : rosterForToday.status) === "Scheduled" && rosterForToday.shift) {
+            endShift = await shift_model_1.default.findOne({
+                _id: rosterForToday.shift,
+                company: employee2 === null || employee2 === void 0 ? void 0 : employee2.company,
+                isActive: true,
+                isDeleted: false,
+            }).lean();
+        }
+        if (!endShift && (employee2 === null || employee2 === void 0 ? void 0 : employee2.workShift) && employee2.workShift !== "General") {
+            endShift = await shift_model_1.default.findOne({
                 company: employee2.company,
                 name: employee2.workShift,
                 isActive: true,
                 isDeleted: false,
             }).lean();
-            if (shift && shift.endTime) {
-                const [h, m] = shift.endTime.split(":").map(Number);
-                officeEndHour = h;
-                officeEndMinute = m;
-                // Calculate standard hours from shift start to end
-                if (shift.startTime) {
-                    const [sh, sm] = shift.startTime.split(":").map(Number);
-                    const breakMins = shift.breakDurationMinutes || 0;
-                    standardHours = ((h * 60 + m) - (sh * 60 + sm) - breakMins) / 60;
-                }
+        }
+        if (endShift && endShift.endTime) {
+            const [h, m] = endShift.endTime.split(":").map(Number);
+            officeEndHour = h;
+            officeEndMinute = m;
+            // Calculate standard hours from shift start to end
+            if (endShift.startTime) {
+                const [sh, sm] = endShift.startTime.split(":").map(Number);
+                const breakMins = endShift.breakDurationMinutes || 0;
+                standardHours = ((h * 60 + m) - (sh * 60 + sm) - breakMins) / 60;
             }
         }
-        const officeEndTime = new Date();
+        const officeEndTime = (0, timezone_1.getStartOfDayInTimeZone)(now, timeZone);
         officeEndTime.setHours(officeEndHour, officeEndMinute, 0, 0);
-        const isEarlyLeave = now < officeEndTime;
+        const isEarlyLeave = nowLocal < officeEndTime;
         const earlyLeaveMinutes = isEarlyLeave
             ? Math.floor((officeEndTime.getTime() - now.getTime()) / 60000)
             : 0;

@@ -18,6 +18,7 @@ export interface IBranch extends Document {
   latitude: number;
   longitude: number;
   radius: number;
+  adminRole?: "JUNIOR_ADMIN" | "HR";
   isHeadOffice: boolean;
   isActive: boolean;
   isDeleted: boolean;
@@ -77,6 +78,11 @@ const branchSchema = new Schema<IBranch>(
       type: Number,
       required: [true, "Radius is required"],
       default: 10
+    },
+    adminRole: {
+      type: String,
+      enum: ["JUNIOR_ADMIN", "HR"],
+      default: "JUNIOR_ADMIN",
     },
     city: {
       type: String,

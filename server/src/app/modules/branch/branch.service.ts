@@ -10,7 +10,7 @@ export class BranchService {
           CREATE BRANCH
      ============================= */
   static async createBranch(
-    payload: Partial<IBranch> & { email?: string; adminName?: string; adminPassword?: string },
+    payload: Partial<IBranch> & { email?: string; adminName?: string; adminPassword?: string; adminRole?: "JUNIOR_ADMIN" | "HR"; permissions?: string[] },
     createdBy: Types.ObjectId
   ) {
     if (!payload.email) {
@@ -53,13 +53,13 @@ export class BranchService {
 
     try {
       const branchAdminPayload = {
-        name: payload.adminName || `${payload.name} Admin`,
+        name: payload.adminName || (payload.adminRole === "HR" ? `${payload.name} HR` : `${payload.name} Admin`),
         email: payload.email,
         password: payload.adminPassword || "Password@123",
-        role: "JUNIOR_ADMIN" as "JUNIOR_ADMIN",
+        role: payload.adminRole || "JUNIOR_ADMIN",
         company: payload.company as any,
         branch: branch._id as any,
-        permissions: ["USERS", "EMPLOYEE", "ATTENDANCE", "LEAVE", "REGULARIZATION", "PAYROLL"] as any[],
+        permissions: payload.adminRole === "HR" ? (payload.permissions || []) : ["USERS", "EMPLOYEE", "ATTENDANCE", "LEAVE", "REGULARIZATION", "PAYROLL"],
         isActive: true,
       };
 
@@ -94,10 +94,25 @@ export class BranchService {
       .sort({ createdAt: -1 })
       .lean();
 
+    const branchEmails = branches.map((b) => b.email).filter(Boolean) as string[];
+    const users = await User.find({ email: { $in: branchEmails }, isDeleted: false })
+      .select("email role")
+      .lean();
+
+    const roleMap = users.reduce((acc, user) => {
+      if (user.email) acc[user.email.toLowerCase()] = user.role;
+      return acc;
+    }, {} as Record<string, string>);
+
+    const branchesWithRoles = branches.map((b) => ({
+      ...b,
+      adminRole: b.email ? (roleMap[b.email.toLowerCase()] || b.adminRole || "JUNIOR_ADMIN") : (b.adminRole || "JUNIOR_ADMIN"),
+    }));
+
     const total = await Branch.countDocuments(finalFilter);
 
     return {
-      branches,
+      branches: branchesWithRoles,
       total,
       page,
       totalPages: Math.ceil(total / limit),
@@ -120,6 +135,15 @@ export class BranchService {
         "Request Failed",
         "Branch not found!"
       );
+    }
+
+    if (branch.email) {
+      const user = await User.findOne({ email: branch.email.toLowerCase(), isDeleted: false })
+        .select("role")
+        .lean();
+      if (user) {
+        branch.adminRole = user.role as "JUNIOR_ADMIN" | "HR";
+      }
     }
 
     return branch;

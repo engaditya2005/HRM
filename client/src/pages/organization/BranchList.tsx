@@ -20,6 +20,18 @@ import type { Branch } from '../../types';
 import api from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
 
+const STAFF_PERMISSION_OPTIONS = [
+  { value: 'EMPLOYEE_CREATE', label: 'Employee Create' },
+  { value: 'EMPLOYEE_VIEW', label: 'Employee View' },
+  { value: 'EMPLOYEE_UPDATE', label: 'Employee Update' },
+  { value: 'ATTENDANCE_VIEW', label: 'Attendance View' },
+  { value: 'ATTENDANCE_MARK', label: 'Attendance Mark' },
+  { value: 'LEAVE_VIEW', label: 'Leave View' },
+  { value: 'LEAVE_APPROVE', label: 'Leave Approve' },
+  { value: 'PAYROLL_VIEW', label: 'Payroll View' },
+  { value: 'REPORTS_VIEW', label: 'Reports View' },
+] as const;
+
 const branchSchema = z.object({
   name: z.string().min(2, 'Branch name must be at least 2 characters'),
   code: z.string().min(2, 'Code must be at least 2 characters'),
@@ -38,6 +50,8 @@ const branchSchema = z.object({
   adminPassword: z
     .union([z.string().min(6, 'Password must be at least 6 characters'), z.literal('')])
     .optional(),
+  adminRole: z.enum(['JUNIOR_ADMIN', 'HR']).optional(),
+  permissions: z.array(z.string()).optional(),
 
   // .optional()
 });
@@ -160,6 +174,8 @@ const BranchList = () => {
     setValue('isHeadOffice', branch.isHeadOffice || false);
     setValue('adminName', '');
     setValue('adminPassword', '');
+    setValue('adminRole', 'JUNIOR_ADMIN');
+    setValue('permissions', []);
     setFormModal(true);
   };
 
@@ -197,6 +213,8 @@ const BranchList = () => {
         radius: Number(data.radius),
         adminName: data.adminName?.trim() || undefined,
         adminPassword: data.adminPassword?.trim() || undefined,
+        adminRole: data.adminRole,
+        permissions: data.permissions,
       };
 
       if (!payload.company) {
@@ -205,11 +223,15 @@ const BranchList = () => {
       }
 
       if (!editingBranch && !payload.email) {
-        toast.error('Branch Admin Email is required');
+        toast.error('Branch Admin/HR Email is required');
         return;
       }
       if (!editingBranch && !payload.adminPassword) {
-        toast.error('Admin password is required');
+        toast.error('Admin/HR password is required');
+        return;
+      }
+      if (!editingBranch && payload.adminRole === 'HR' && (!payload.permissions || payload.permissions.length === 0)) {
+        toast.error('Please select at least one permission for HR');
         return;
       }
 
@@ -297,7 +319,12 @@ const BranchList = () => {
       render: (branch: Branch) => (
         <div>
           <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{branch.email || '-'}</p>
-          <p className="text-xs text-slate-500">{branch.phone || '-'}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-xs text-slate-500">{branch.phone || '-'}</span>
+            <Badge variant={branch.adminRole === 'HR' ? 'primary' : 'info'} size="sm">
+              {branch.adminRole === 'HR' ? 'HR' : 'Branch Admin'}
+            </Badge>
+          </div>
         </div>
       ),
     },
@@ -495,20 +522,34 @@ const BranchList = () => {
             />
           </div>
 
-          {/* Branch Admin Credentials */}
+          {/* Branch Admin/HR Credentials */}
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4">
-              Branch Admin Credentials
+              {watch('adminRole') === 'HR' ? 'HR Credentials' : 'Branch Admin Credentials'}
             </h3>
+            
+            {!editingBranch && (
+              <div className="mb-4">
+                <Select
+                  label="Role"
+                  options={[
+                    { value: 'JUNIOR_ADMIN', label: 'Branch Admin' },
+                    { value: 'HR', label: 'HR' },
+                  ]}
+                  {...register('adminRole')}
+                />
+              </div>
+            )}
+            
             <div className="grid grid-cols-2 gap-4">
               <Input
-                label="Admin Name"
+                label={watch('adminRole') === 'HR' ? "HR Name" : "Admin Name"}
                 placeholder="Name"
                 error={errors.adminName?.message}
                 {...register('adminName')}
               />
               <Input
-                label="Admin Password"
+                label={watch('adminRole') === 'HR' ? "HR Password" : "Admin Password"}
                 type={showPassword ? "text" : "password"}
                 placeholder="Default: Password"
                 error={errors.adminPassword?.message}
@@ -525,6 +566,31 @@ const BranchList = () => {
                 {...register('adminPassword')}
               />
             </div>
+
+            {!editingBranch && watch('adminRole') === 'HR' && (
+              <div className="mt-4 border border-slate-200 dark:border-slate-700 rounded-lg p-4">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
+                  Access Permissions
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {STAFF_PERMISSION_OPTIONS.map((permission) => (
+                    <label
+                      key={permission.value}
+                      className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"
+                    >
+                      <input
+                        type="checkbox"
+                        value={permission.value}
+                        checked={(watch('permissions') || []).includes(permission.value)}
+                        className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+                        {...register('permissions')}
+                      />
+                      {permission.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <LocationPicker

@@ -12,10 +12,73 @@ const http_status_1 = __importDefault(require("http-status"));
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const axios_1 = require("axios");
 const employee_model_1 = __importDefault(require("../employee/employee.model"));
+const timezone_1 = require("../../utils/timezone");
+const getTimeZoneOffsetMinutes = (date, timeZone) => {
+    const utc = new Date(date.toLocaleString("en-US", { timeZone: "UTC" }));
+    const tz = new Date(date.toLocaleString("en-US", { timeZone }));
+    return (utc.getTime() - tz.getTime()) / 60000;
+};
+const zonedDateTimeToUtc = (year, month, day, hour, minute, second, ms, timeZone) => {
+    const dateUtc = new Date(Date.UTC(year, month - 1, day, hour, minute, second, ms));
+    const offsetMinutes = getTimeZoneOffsetMinutes(dateUtc, timeZone);
+    return new Date(dateUtc.getTime() + offsetMinutes * 60000);
+};
 class AttendanceController {
 }
 exports.AttendanceController = AttendanceController;
 _a = AttendanceController;
+AttendanceController.manualCheckIn = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b, _c, _d;
+    const { employee: employeeId } = req.body;
+    const loggedInUser = res.locals.user;
+    const employee = await employee_model_1.default.findById(employeeId);
+    if (!employee) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+    }
+    if (loggedInUser.role !== "SUPER_ADMIN" &&
+        employee.company.toString() !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+        ((_c = employee.branch) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.branch) === null || _d === void 0 ? void 0 : _d.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");
+    }
+    const attendance = await attendance_service_1.AttendanceService.checkIn({ checkInMethod: "Manual" }, employee._id, loggedInUser._id);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Manual check-in successful",
+        data: attendance,
+    });
+});
+AttendanceController.manualCheckOut = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b, _c, _d;
+    const { employee: employeeId } = req.body;
+    const loggedInUser = res.locals.user;
+    const employee = await employee_model_1.default.findById(employeeId);
+    if (!employee) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+    }
+    if (loggedInUser.role !== "SUPER_ADMIN" &&
+        employee.company.toString() !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
+        ((_c = employee.branch) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.branch) === null || _d === void 0 ? void 0 : _d.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");
+    }
+    const attendance = await attendance_service_1.AttendanceService.checkOut({ checkOutMethod: "Manual" }, employee._id);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Manual check-out successful",
+        data: attendance,
+    });
+});
 AttendanceController.checkIn = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const payload = req.body;
     const loggedInUser = res.locals.user;
@@ -95,10 +158,11 @@ AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(asy
     }
     if (status)
         filter.status = status;
-    const start = new Date(startDate);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(endDate);
-    end.setHours(23, 59, 59, 999);
+    const timeZone = (0, timezone_1.getDefaultTimeZone)();
+    const [sy, sm, sd] = String(startDate).split("-").map(Number);
+    const [ey, em, ed] = String(endDate).split("-").map(Number);
+    const start = zonedDateTimeToUtc(sy, sm, sd, 0, 0, 0, 0, timeZone);
+    const end = zonedDateTimeToUtc(ey, em, ed, 23, 59, 59, 999, timeZone);
     const result = await attendance_service_1.AttendanceService.getAttendanceByDateRange(filter, start, end, {
         page: Number(page) || 1,
         limit: Number(limit) || 31,

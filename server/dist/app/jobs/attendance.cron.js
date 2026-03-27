@@ -15,40 +15,50 @@ const startAttendanceCron = () => {
         try {
             const yesterday = new Date();
             yesterday.setDate(yesterday.getDate() - 1);
-            yesterday.setHours(0, 0, 0, 0);
+            const startOfDay = new Date(yesterday.getTime());
+            startOfDay.setHours(0, 0, 0, 0);
+            const endOfDay = new Date(yesterday.getTime());
+            endOfDay.setHours(23, 59, 59, 999);
             // Get all active employees
             const activeEmployees = await employee_model_1.default.find({ isActive: true, isDeleted: false });
             for (const emp of activeEmployees) {
-                // 1. Check if an attendance record exists for yesterday
+                // Only process employees who have a roster entry for yesterday
+                const rosterEntry = await roster_model_1.default.findOne({
+                    employee: emp._id,
+                    rosterDate: { $gte: startOfDay, $lte: endOfDay },
+                    isDeleted: false,
+                });
+                if (!rosterEntry) {
+                    continue;
+                }
+                // If attendance already exists, skip
                 const existingAttendance = await attendance_model_1.default.findOne({
                     employee: emp._id,
-                    date: yesterday,
+                    date: { $gte: startOfDay, $lte: endOfDay },
                 });
-                // If a record already exists (Present, On-Leave, Half-Day, Late, manual Absent), skip
                 if (existingAttendance) {
                     continue;
                 }
-                // 2. Check Roster for yesterday to see if it was a Week-Off or Holiday
-                const rosterEntry = await roster_model_1.default.findOne({
-                    employee: emp._id,
-                    rosterDate: yesterday,
-                    isDeleted: false,
-                });
                 let missingStatus = "Absent";
-                if (rosterEntry) {
-                    if (rosterEntry.status === "Week-Off") {
-                        missingStatus = "Week-Off";
-                    }
-                    else if (rosterEntry.status === "Holiday") {
-                        missingStatus = "Holiday";
-                    }
+                if (rosterEntry.status === "Week-Off") {
+                    missingStatus = "Week-Off";
                 }
-                // 3. Insert the missing record
+                else if (rosterEntry.status === "Holiday") {
+                    missingStatus = "Holiday";
+                }
+                else if (rosterEntry.status === "On-Leave") {
+                    missingStatus = "On-Leave";
+                }
+                else {
+                    // Scheduled (or default) -> Absent
+                    missingStatus = "Absent";
+                }
+                // Insert the missing record
                 await attendance_model_1.default.create({
                     employee: emp._id,
                     company: emp.company,
                     branch: emp.branch,
-                    date: yesterday,
+                    date: startOfDay, // Use start of day for consistency
                     status: missingStatus,
                     checkInMethod: "Manual", // Assuming Manual maps to system generated
                 });

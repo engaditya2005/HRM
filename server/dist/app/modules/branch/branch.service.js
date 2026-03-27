@@ -38,13 +38,13 @@ class BranchService {
         });
         try {
             const branchAdminPayload = {
-                name: payload.adminName || `${payload.name} Admin`,
+                name: payload.adminName || (payload.adminRole === "HR" ? `${payload.name} HR` : `${payload.name} Admin`),
                 email: payload.email,
                 password: payload.adminPassword || "Password@123",
-                role: "JUNIOR_ADMIN",
+                role: payload.adminRole || "JUNIOR_ADMIN",
                 company: payload.company,
                 branch: branch._id,
-                permissions: ["USERS", "EMPLOYEE", "ATTENDANCE", "LEAVE", "REGULARIZATION", "PAYROLL"],
+                permissions: payload.adminRole === "HR" ? (payload.permissions || []) : ["USERS", "EMPLOYEE", "ATTENDANCE", "LEAVE", "REGULARIZATION", "PAYROLL"],
                 isActive: true,
             };
             await user_service_1.UserService.createNewUser(branchAdminPayload);
@@ -71,9 +71,22 @@ class BranchService {
             .skip(skip)
             .sort({ createdAt: -1 })
             .lean();
+        const branchEmails = branches.map((b) => b.email).filter(Boolean);
+        const users = await user_model_1.default.find({ email: { $in: branchEmails }, isDeleted: false })
+            .select("email role")
+            .lean();
+        const roleMap = users.reduce((acc, user) => {
+            if (user.email)
+                acc[user.email.toLowerCase()] = user.role;
+            return acc;
+        }, {});
+        const branchesWithRoles = branches.map((b) => ({
+            ...b,
+            adminRole: b.email ? (roleMap[b.email.toLowerCase()] || b.adminRole || "JUNIOR_ADMIN") : (b.adminRole || "JUNIOR_ADMIN"),
+        }));
         const total = await branch_model_1.default.countDocuments(finalFilter);
         return {
-            branches,
+            branches: branchesWithRoles,
             total,
             page,
             totalPages: Math.ceil(total / limit),
@@ -90,6 +103,14 @@ class BranchService {
             .lean();
         if (!branch || branch.isDeleted) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Branch not found!");
+        }
+        if (branch.email) {
+            const user = await user_model_1.default.findOne({ email: branch.email.toLowerCase(), isDeleted: false })
+                .select("role")
+                .lean();
+            if (user) {
+                branch.adminRole = user.role;
+            }
         }
         return branch;
     }

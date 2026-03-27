@@ -110,8 +110,9 @@ UserController.getUserById = (0, catchAsync_1.catchAsync)(async (req, res) => {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only access JUNIOR_ADMIN/HR profiles');
     }
     if (loggedInUser.role === 'JUNIOR_ADMIN') {
-        if (user.role !== 'EMPLOYEE') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only access EMPLOYEE profiles');
+        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
+        if (!allowedRoles.includes(user.role)) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only access JUNIOR_ADMIN/HR/EMPLOYEE profiles');
         }
         if (((_f = (_e = user.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only access employees from your branch');
@@ -165,7 +166,7 @@ UserController.getUserList = (0, catchAsync_1.catchAsync)(async (req, res) => {
     });
 });
 UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g, _h, _j, _k;
+    var _b, _c, _d, _e, _f, _g;
     const { id } = req.params;
     const payload = req.body;
     const loggedInUser = res.locals.user;
@@ -187,24 +188,17 @@ UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
         }
         payload.company = loggedInUser.company;
     }
-    else if (loggedInUser.role === 'BRANCH_ADMIN') {
-        if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR' && existingUser.role !== 'EMPLOYEE') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'BRANCH_ADMIN can only update JUNIOR_ADMIN, HR or EMPLOYEE users');
+    else if (loggedInUser.role === 'JUNIOR_ADMIN') {
+        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
+        if (!allowedRoles.includes(existingUser.role)) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only update JUNIOR_ADMIN/HR/EMPLOYEE users');
         }
         if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only update users from your branch');
-        }
-        payload.company = loggedInUser.company;
-        payload.branch = loggedInUser.branch;
-    }
-    else if (loggedInUser.role === 'JUNIOR_ADMIN') {
-        if (existingUser.role !== 'EMPLOYEE') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only update EMPLOYEE users');
-        }
-        if (((_j = (_h = existingUser.branch) === null || _h === void 0 ? void 0 : _h._id) === null || _j === void 0 ? void 0 : _j.toString()) !== ((_k = loggedInUser.branch) === null || _k === void 0 ? void 0 : _k.toString())) {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only update employees from your branch');
         }
-        payload.role = 'EMPLOYEE';
+        if (payload.role && !allowedRoles.includes(payload.role)) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only assign JUNIOR_ADMIN/HR/EMPLOYEE roles');
+        }
         payload.company = loggedInUser.company;
         payload.branch = loggedInUser.branch;
     }
@@ -216,8 +210,47 @@ UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
         data: updatedUser,
     });
 });
+UserController.resetUserPassword = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b, _c, _d, _e, _f, _g;
+    const { id } = req.params;
+    const { password, confirmPassword } = req.body;
+    const loggedInUser = res.locals.user;
+    if (!id) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'User ID is required');
+    }
+    if (password !== confirmPassword) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'Passwords do not match');
+    }
+    const userId = Array.isArray(id) ? id[0] : id;
+    const existingUser = await user_service_1.UserService.findUserById(userId);
+    if (loggedInUser.role !== 'SUPER_ADMIN' &&
+        ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot reset password for this user');
+    }
+    if (loggedInUser.role === 'ADMIN') {
+        if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR') {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only reset JUNIOR_ADMIN/HR passwords');
+        }
+    }
+    else if (loggedInUser.role === 'JUNIOR_ADMIN') {
+        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
+        if (!allowedRoles.includes(existingUser.role)) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only reset JUNIOR_ADMIN/HR/EMPLOYEE passwords');
+        }
+        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only reset passwords for your branch users');
+        }
+    }
+    await user_service_1.UserService.updateUser({ _id: userId }, { password });
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: 'Password reset successfully',
+        data: { _id: userId },
+    });
+});
 UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g, _h, _j, _k;
+    var _b, _c, _d, _e, _f, _g;
     const { id } = req.params;
     const loggedInUser = res.locals.user;
     if (!id) {
@@ -234,19 +267,12 @@ UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
         existingUser.role !== 'HR') {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only delete JUNIOR_ADMIN/HR profiles');
     }
-    else if (loggedInUser.role === 'BRANCH_ADMIN') {
-        if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR' && existingUser.role !== 'EMPLOYEE') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'BRANCH_ADMIN can only delete JUNIOR_ADMIN, HR or EMPLOYEE users');
+    if (loggedInUser.role === 'JUNIOR_ADMIN') {
+        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
+        if (!allowedRoles.includes(existingUser.role)) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only delete JUNIOR_ADMIN/HR/EMPLOYEE users');
         }
         if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only delete users from your branch');
-        }
-    }
-    else if (loggedInUser.role === 'JUNIOR_ADMIN') {
-        if (existingUser.role !== 'EMPLOYEE') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only delete EMPLOYEE users');
-        }
-        if (((_j = (_h = existingUser.branch) === null || _h === void 0 ? void 0 : _h._id) === null || _j === void 0 ? void 0 : _j.toString()) !== ((_k = loggedInUser.branch) === null || _k === void 0 ? void 0 : _k.toString())) {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only delete employees from your branch');
         }
     }
