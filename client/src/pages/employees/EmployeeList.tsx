@@ -771,23 +771,7 @@ const EmployeeList = () => {
               onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleSearch()}
             />
           </div>
-          {isBranchAdmin && (
-            <div className="w-full md:w-56">
-              <Select
-                label="Show"
-                options={[
-                  { value: 'EMPLOYEE', label: 'Employees' },
-                  { value: 'HR', label: 'HR' },
-                ]}
-                value={staffRoleFilter}
-                onChange={(e) => {
-                  const next = e.target.value === 'HR' ? 'HR' : 'EMPLOYEE';
-                  setStaffRoleFilter(next);
-                  setPagination((prev) => ({ ...prev, page: 1 }));
-                }}
-              />
-            </div>
-          )}
+
           <div className="flex flex-row gap-3">
             {!isBranchAdmin && (
               <Button
