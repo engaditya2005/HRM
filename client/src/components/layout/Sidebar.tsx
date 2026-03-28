@@ -62,7 +62,7 @@ const AppSidebar = () => {
       title: 'Scheduling',
       // Shifts & Roster: only for ADMIN and below (NOT SUPER_ADMIN)
       items: [
-        ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
+        ...(hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
           ? [
             { icon: Clock, label: 'Shifts', path: '/shifts' },
             { icon: CalendarDays, label: 'Company Roster', path: '/roster' },
@@ -74,11 +74,11 @@ const AppSidebar = () => {
       title: 'Organization',
       items: [
         ...(hasRole('SUPER_ADMIN') ? [{ icon: Building2, label: 'Companies', path: '/companies' }] : []),
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'HR')
+        ...(hasRole('SUPER_ADMIN', 'ADMIN')
           ? [{ icon: GitBranch, label: 'Branches', path: '/branches' }]
           : []),
         // Departments & Designations: NOT for SUPER_ADMIN
-        ...(hasRole('ADMIN', 'HR', 'BRANCH_ADMIN', 'JUNIOR_ADMIN')
+        ...(hasRole('HR', 'BRANCH_ADMIN', 'JUNIOR_ADMIN')
           ? [
             { icon: Briefcase, label: 'Departments', path: '/departments' },
             { icon: Award, label: 'Designations', path: '/designations' },

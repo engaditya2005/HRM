@@ -34,7 +34,7 @@ const STAFF_PERMISSION_OPTIONS = [
 const EmployeeList = () => {
   const navigate = useNavigate();
   const { hasRole, hasPermission } = useAuthStore();
-  const isBranchAdmin = hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN');
+  const isBranchAdmin = hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [staffUsers, setStaffUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -72,6 +72,7 @@ const EmployeeList = () => {
   const [resetShowConfirm, setResetShowConfirm] = useState(false);
   const [isManualCheckInLoading, setIsManualCheckInLoading] = useState(false);
   const [isManualCheckOutLoading, setIsManualCheckOutLoading] = useState(false);
+  const [showStaffPassword, setShowStaffPassword] = useState(false);
   const [staffForm, setStaffForm] = useState<{
     name: string;
     email: string;
@@ -737,7 +738,7 @@ const EmployeeList = () => {
           <Button variant="outline" className="w-full sm:w-auto" leftIcon={<Download className="w-4 h-4" />}>
             Export
           </Button>
-          {hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
+          {hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR') && (
             <Button
               className="w-full sm:w-auto"
               onClick={() => setShowCreateStaffModal(true)}
@@ -746,7 +747,7 @@ const EmployeeList = () => {
               Create Staff
             </Button>
           )}
-          {hasPermission('EMPLOYEE_CREATE') && (
+          {hasPermission('EMPLOYEE_CREATE') && !hasRole('HR') && (
             <Button
               className="w-full sm:w-auto"
               onClick={() => navigate('/employees/new')}
@@ -1028,13 +1029,24 @@ const EmployeeList = () => {
           <Input
             label="Phone"
             value={staffForm.phone}
+            autoComplete="off"
             onChange={(e) => setStaffForm((prev) => ({ ...prev, phone: e.target.value }))}
           />
           <Input
             label={staffEditingUser ? 'Password (optional)' : 'Password'}
-            type="password"
+            type={showStaffPassword ? 'text' : 'password'}
             value={staffForm.password}
+            autoComplete="new-password"
             onChange={(e) => setStaffForm((prev) => ({ ...prev, password: e.target.value }))}
+            rightIcon={(
+              <button
+                type="button"
+                onClick={() => setShowStaffPassword((prev) => !prev)}
+                className="text-slate-500 hover:text-primary transition-colors"
+              >
+                {showStaffPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
           />
           {staffEditingUser && (
             <div className="flex items-center justify-end">

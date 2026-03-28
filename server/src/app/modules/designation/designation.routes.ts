@@ -12,7 +12,7 @@ router.use(verifyToken);
 // Create designation
 router.post(
   "/",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       body: z.object({
@@ -65,7 +65,7 @@ router.get(
 // Update designation
 router.put(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -88,7 +88,7 @@ router.put(
 // Delete designation
 router.delete(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({

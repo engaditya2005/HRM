@@ -20,7 +20,7 @@ router.post(
 // Get users
 router.get(
   '/',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'),
   validateRequest(UserValidationsHRM.paginationValidationSchema),
   UserController.getUserList
 );
@@ -28,7 +28,7 @@ router.get(
 // Count users
 router.get(
   '/count',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'),
   validateRequest(
     z.object({
       query: z.object({
@@ -42,7 +42,7 @@ router.get(
 // Get user by ID
 router.get(
   '/:id',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'),
   validateRequest(
     z.object({
       params: z.object({
@@ -56,7 +56,7 @@ router.get(
 // Update user
 router.put(
   '/:id',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'),
   validateRequest(
     z.object({
       params: z.object({
@@ -71,7 +71,7 @@ router.put(
 // Reset user password
 router.put(
   '/:id/reset-password',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'),
   validateRequest(
     z.object({
       params: z.object({
@@ -91,7 +91,7 @@ router.put(
 // Delete user
 router.delete(
   '/:id',
-  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'),
   validateRequest(
     z.object({
       params: z.object({

@@ -157,7 +157,7 @@ const DepartmentList = () => {
       key: 'actions',
       header: 'Actions',
       render: (department: Department) =>
-        hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN') ? (
+        hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR') ? (
           <div className="flex items-center gap-2">
             <button
               onClick={(e) => {
@@ -196,7 +196,7 @@ const DepartmentList = () => {
             Manage organization departments
           </p>
         </div>
-        {hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN') && (
+        {hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR') && (
           <Button
             onClick={() => setFormModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}

@@ -25,7 +25,7 @@ const daysSchema = z.enum([
 // Create shift — open to all admin roles, no extra permission check needed
 router.post(
   "/",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       body: z.object({

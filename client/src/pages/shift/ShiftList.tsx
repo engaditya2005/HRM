@@ -217,7 +217,7 @@ const ShiftList = () => {
             key: 'actions',
             header: 'Actions',
             render: (s: Shift) =>
-                hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN') ? (
+                hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') ? (
                     <div className="flex items-center gap-2">
                         <button
                             onClick={() => openEdit(s)}
@@ -246,7 +246,7 @@ const ShiftList = () => {
                     <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Shift Management</h1>
                     <p className="text-slate-500 mt-1 text-sm">Manage work schedules and timings</p>
                 </div>
-                {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN') && (
+                {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
                     <Button onClick={openCreate} leftIcon={<Plus className="w-4 h-4" />}>
                         Create Shift
                     </Button>

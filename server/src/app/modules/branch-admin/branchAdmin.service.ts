@@ -44,11 +44,15 @@ const sanitizeUser = (user: IUser) => {
 
 export class BranchAdminService {
   static async createStaff(payload: ICreateStaffPayload, loggedInUser: IAuthUser) {
-    if (loggedInUser.role !== "BRANCH_ADMIN" && loggedInUser.role !== "JUNIOR_ADMIN") {
+    if (
+      loggedInUser.role !== "BRANCH_ADMIN" &&
+      loggedInUser.role !== "JUNIOR_ADMIN" &&
+      loggedInUser.role !== "HR"
+    ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
         "Permission Denied",
-        "Only BRANCH_ADMIN/JUNIOR_ADMIN can create staff"
+        "Only BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff"
       );
     }
 

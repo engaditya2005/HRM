@@ -10,7 +10,7 @@ router.use(verifyToken);
 
 router.post(
   "/create-staff",
-  authorizeRoles("BRANCH_ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(BranchAdminValidation.createStaffSchema),
   BranchAdminController.createStaff
 );
