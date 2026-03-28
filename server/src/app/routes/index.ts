@@ -19,6 +19,7 @@ import rosterRoutes from "../modules/roster/roster.routes";
 
 // Attendance & Leave
 import attendanceRoutes from "../modules/attendence/attendance.routes";
+import attendanceCronRoutes from "../modules/attendance/attendance.cron.routes";
 import leaveRoutes from "../modules/leave/leave.routes";
 
 // Payroll
@@ -68,6 +69,7 @@ router.use("/rosters", rosterRoutes);
 
 // Attendance Management
 router.use("/attendance", attendanceRoutes);
+router.use("/attendance", attendanceCronRoutes);
 
 // Leave Management
 router.use("/leaves", leaveRoutes);
