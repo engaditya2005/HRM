@@ -78,6 +78,16 @@ const Settings = () => {
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const isViewOnly = user?.role === 'ADMIN' || user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN' || user?.role === 'HR';
 
+  /* Resolve phone: user.phone first, then fallback to company/branch phone */
+  const resolvedPhone = (() => {
+    if (user?.phone) return user.phone;
+    if (user?.role === 'ADMIN' && typeof user.company === 'object' && user.company?.phone)
+      return user.company.phone;
+    if ((user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN') && typeof user.branch === 'object' && user.branch?.phone)
+      return user.branch.phone;
+    return '';
+  })();
+
   /* password visibility */
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -111,10 +121,24 @@ const Settings = () => {
     register: regProfile,
     handleSubmit: submitProfile,
     formState: { errors: profileErrors },
+    reset: resetProfile,
   } = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { name: user?.name || '', email: user?.email || '', phone: '' },
+    defaultValues: { name: user?.name || '', email: user?.email || '', phone: resolvedPhone },
   });
+
+  /* Sync profile form whenever user data changes (fixes phone not showing) */
+  useEffect(() => {
+    if (user) {
+      resetProfile({
+        name: user.name || '',
+        email: user.email || '',
+        phone: resolvedPhone,
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
 
   /* ── Password form ────────────── */
   const {
@@ -531,7 +555,7 @@ const Settings = () => {
                   options={[
                     { value: 'en', label: 'English' },
                     { value: 'hi', label: 'हिन्दी (Hindi)' },
-                    
+
                   ]}
                   value={appearance.language}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>

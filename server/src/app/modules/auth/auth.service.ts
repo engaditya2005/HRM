@@ -146,8 +146,8 @@ export class AuthService {
   static async getCurrentUser(userId: string) {
     const user = await UserModel.findById(userId)
       .select("-password -__v")
-      .populate("company", "name code")
-      .populate("branch", "name code")
+      .populate("company", "name code phone")
+      .populate("branch", "name code phone")
       .lean();
 
     if (!user || user.isDeleted) {

@@ -92,7 +92,10 @@ const AppSidebar = () => {
         ...(hasRole('SUPER_ADMIN', 'ADMIN')
           ? [{ icon: Users, label: 'Users', path: '/users' }]
           : []),
-        { icon: Settings, label: 'Settings', path: '/settings' },
+        // Settings: only for SUPER_ADMIN and EMPLOYEE
+        ...(hasRole('SUPER_ADMIN', 'EMPLOYEE')
+          ? [{ icon: Settings, label: 'Settings', path: '/settings' }]
+          : []),
       ],
     },
   ];

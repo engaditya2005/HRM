@@ -6,9 +6,10 @@ export interface User {
   _id: string;
   name: string;
   email: string;
+  phone?: string;
   role: 'SUPER_ADMIN' | 'ADMIN' | 'BRANCH_ADMIN' | 'JUNIOR_ADMIN' | 'HR' | 'MANAGER' | 'EMPLOYEE';
-  company?: string | { _id: string; name?: string };
-  branch?: string | { _id: string; name?: string };
+  company?: string | { _id: string; name?: string; phone?: string };
+  branch?: string | { _id: string; name?: string; phone?: string };
   permissions?: string[];
   isActive?: boolean;
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Calendar,
   Clock,
@@ -8,6 +8,8 @@ import {
   UserCheck,
   UserX,
   Coffee,
+  Search,
+  X,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -30,11 +32,13 @@ const AttendanceList = () => {
   const [checkOutLoading, setCheckOutLoading] = useState(false);
 
   const isEmployee = user?.role === 'EMPLOYEE';
+  const canSearchEmployee = hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR');
+  const [employeeSearch, setEmployeeSearch] = useState('');
 
   const fetchAttendances = useCallback(async () => {
     setIsLoading(true);
     try {
-      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN')) {
+      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')) {
         const params = new URLSearchParams({
           startDate: filters.startDate,
           endDate: filters.endDate,
@@ -55,6 +59,20 @@ const AttendanceList = () => {
       setIsLoading(false);
     }
   }, [filters.startDate, filters.endDate, filters.status, hasRole, isEmployee]);
+
+  /* Client-side filter by employee name / ID / email */
+  const filteredAttendances = useMemo(() => {
+    if (!employeeSearch.trim()) return attendances;
+    const q = employeeSearch.trim().toLowerCase();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return attendances.filter((a: any) => {
+      if (typeof a.employee !== 'object' || !a.employee) return false;
+      const fullName = `${a.employee.firstName || ''} ${a.employee.lastName || ''}`.toLowerCase();
+      const empId = (a.employee.employeeId || '').toLowerCase();
+      const email = (a.employee.email || '').toLowerCase();
+      return fullName.includes(q) || empId.includes(q) || email.includes(q);
+    });
+  }, [attendances, employeeSearch]);
 
   const fetchTodayAttendance = useCallback(async () => {
     if (!isEmployee) {
@@ -412,50 +430,85 @@ const AttendanceList = () => {
       </div>
 
       {/* Filters & Table (Admin Only) */}
-      {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN') && (
+      {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR') && (
         <>
           <Card className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
-            <div className="flex flex-col md:flex-row gap-4">
-              <Input
-                type="date"
-                label="Start Date"
-                value={filters.startDate}
-                onChange={(e) =>
-                  setFilters({ ...filters, startDate: e.target.value })
-                }
-              />
-              <Input
-                type="date"
-                label="End Date"
-                value={filters.endDate}
-                onChange={(e) =>
-                  setFilters({ ...filters, endDate: e.target.value })
-                }
-              />
-              <Select
-                label="Status"
-                options={[
-                  { value: 'Present', label: 'Present' },
-                  { value: 'Absent', label: 'Absent' },
-                  { value: 'Half-Day', label: 'Half-Day' },
-                  { value: 'Late', label: 'Late' },
-                  { value: 'On-Leave', label: 'On Leave' },
-                ]}
-                placeholder="All Statuses"
-                value={filters.status}
-                onChange={(e) =>
-                  setFilters({ ...filters, status: e.target.value })
-                }
-              />
-              <div className="flex items-end">
-                <Button onClick={fetchAttendances}>Apply Filters</Button>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col md:flex-row gap-4">
+                <Input
+                  type="date"
+                  label="Start Date"
+                  value={filters.startDate}
+                  onChange={(e) =>
+                    setFilters({ ...filters, startDate: e.target.value })
+                  }
+                />
+                <Input
+                  type="date"
+                  label="End Date"
+                  value={filters.endDate}
+                  onChange={(e) =>
+                    setFilters({ ...filters, endDate: e.target.value })
+                  }
+                />
+                <Select
+                  label="Status"
+                  options={[
+                    { value: 'Present', label: 'Present' },
+                    { value: 'Absent', label: 'Absent' },
+                    { value: 'Half-Day', label: 'Half-Day' },
+                    { value: 'Late', label: 'Late' },
+                    { value: 'On-Leave', label: 'On Leave' },
+                  ]}
+                  placeholder="All Statuses"
+                  value={filters.status}
+                  onChange={(e) =>
+                    setFilters({ ...filters, status: e.target.value })
+                  }
+                />
+                <div className="flex items-end">
+                  <Button onClick={fetchAttendances}>Apply Filters</Button>
+                </div>
               </div>
+
+              {/* Employee Search — only for Branch Admin & HR */}
+              {canSearchEmployee && (
+                <div className="relative">
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    Search Employee
+                  </label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={employeeSearch}
+                      onChange={(e) => setEmployeeSearch(e.target.value)}
+                      placeholder="Search by Name, Employee ID or Email..."
+                      className="w-full pl-9 pr-9 py-2 text-sm rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
+                    />
+                    {employeeSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setEmployeeSearch('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {employeeSearch && (
+                    <p className="mt-1 text-xs text-teal-600 dark:text-teal-400">
+                      Showing {filteredAttendances.length} of {attendances.length} records
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </Card>
 
           <div className="animate-fadeIn" style={{ animationDelay: '500ms' }}>
             <Table
-              data={attendances}
+              data={canSearchEmployee ? filteredAttendances : attendances}
               columns={columns}
               isLoading={isLoading}
               emptyMessage="No attendance records found"
