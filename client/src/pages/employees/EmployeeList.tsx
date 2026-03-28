@@ -40,7 +40,7 @@ const EmployeeList = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [staffRoleFilter, setStaffRoleFilter] = useState<'EMPLOYEE' | 'HR'>('EMPLOYEE');
+  const [staffRoleFilter, _setStaffRoleFilter] = useState<'EMPLOYEE' | 'HR'>('EMPLOYEE');
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; employee: Employee | null }>({
     open: false,
     employee: null,
