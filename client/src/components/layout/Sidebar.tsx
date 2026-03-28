@@ -38,7 +38,8 @@ const AppSidebar = () => {
     {
       title: 'Workforce',
       items: [
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
+        // Employees: only for ADMIN and below (NOT SUPER_ADMIN)
+        ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
           ? [{ icon: Users, label: 'Employees', path: '/employees' }]
           : []),
         ...(hasRole('EMPLOYEE')
@@ -47,15 +48,21 @@ const AppSidebar = () => {
               { icon: CalendarDays, label: 'My Roster', path: '/my-roster' },
             ]
           : []),
-        { icon: UserCheck, label: 'Attendance', path: '/attendance' },
-        { icon: CalendarOff, label: 'Leave', path: '/leave' },
+        // Attendance & Leave: only for ADMIN and below (NOT SUPER_ADMIN)
+        ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR', 'EMPLOYEE')
+          ? [
+              { icon: UserCheck, label: 'Attendance', path: '/attendance' },
+              { icon: CalendarOff, label: 'Leave', path: '/leave' },
+            ]
+          : []),
         // { icon: Wallet, label: 'Payroll', path: '/payroll' },
       ],
     },
     {
       title: 'Scheduling',
+      // Shifts & Roster: only for ADMIN and below (NOT SUPER_ADMIN)
       items: [
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
+        ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
           ? [
             { icon: Clock, label: 'Shifts', path: '/shifts' },
             { icon: CalendarDays, label: 'Company Roster', path: '/roster' },
@@ -70,7 +77,8 @@ const AppSidebar = () => {
         ...(hasRole('SUPER_ADMIN', 'ADMIN', 'HR')
           ? [{ icon: GitBranch, label: 'Branches', path: '/branches' }]
           : []),
-        ...(hasRole('SUPER_ADMIN', 'ADMIN', 'HR', 'BRANCH_ADMIN', 'JUNIOR_ADMIN')
+        // Departments & Designations: NOT for SUPER_ADMIN
+        ...(hasRole('ADMIN', 'HR', 'BRANCH_ADMIN', 'JUNIOR_ADMIN')
           ? [
             { icon: Briefcase, label: 'Departments', path: '/departments' },
             { icon: Award, label: 'Designations', path: '/designations' },
@@ -88,6 +96,7 @@ const AppSidebar = () => {
       ],
     },
   ];
+
 
   return (
     <Sidebar variant="inset">
