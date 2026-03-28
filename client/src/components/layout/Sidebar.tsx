@@ -103,17 +103,14 @@ const AppSidebar = () => {
 
   return (
     <Sidebar variant="inset">
-      <SidebarHeader>
-        <div className="flex items-center gap-3 px-2 py-1">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center shadow-lg shadow-teal-500/30 shrink-0">
-            <Users className="w-5 h-5 text-white" />
-          </div>
-          <div className="flex flex-col leading-none">
-            <span className="text-lg font-bold tracking-tight">
-              HRM<span className="text-teal-500">Pro</span>
-            </span>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Dashboard</span>
-          </div>
+      <SidebarHeader className="border-b border-sidebar-border/60 px-3 py-3">
+        <div className="flex w-full min-h-10 items-center justify-start group-data-[collapsible=icon]:justify-center">
+          <img
+            src="/logo01.PNG"
+            alt="FligoHR"
+            draggable={false}
+            className="h-10 w-full max-h-10 max-w-full object-contain object-left select-none group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:max-h-8 group-data-[collapsible=icon]:max-w-8"
+          />
         </div>
       </SidebarHeader>
 

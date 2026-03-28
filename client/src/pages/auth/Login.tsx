@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Mail, Lock, Users, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
@@ -56,15 +56,19 @@ const Login = () => {
       </div>
 
       <div className="w-full max-w-md relative z-10">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 shadow-lg shadow-teal-500/25 mb-4">
-            <Users className="w-8 h-8 text-white" />
+        {/* Brand — compact centered wordmark */}
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-2 inline-flex items-center justify-center rounded-xl bg-white/95 px-4 py-2 shadow-sm shadow-black/15 ring-1 ring-black/5">
+            <img
+              src="/logo01.PNG"
+              alt="FligoHR"
+              draggable={false}
+              className="h-9 w-auto max-h-9 max-w-[min(100%,200px)] object-contain object-center select-none sm:h-10 sm:max-h-10 sm:max-w-[220px]"
+            />
           </div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">
-            HRM<span className="text-teal-400">Pro</span>
-          </h1>
-          <p className="text-slate-400 mt-1.5 text-sm">Human Resource Management</p>
+          <p className="text-xs font-medium tracking-wide text-slate-400">
+            Human Resource Management
+          </p>
         </div>
 
         <Card className="border-slate-800 bg-slate-900/80 backdrop-blur shadow-2xl">
