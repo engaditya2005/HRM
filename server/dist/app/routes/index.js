@@ -19,7 +19,9 @@ const shift_routes_1 = __importDefault(require("../modules/shift/shift.routes"))
 const roster_routes_1 = __importDefault(require("../modules/roster/roster.routes"));
 // Attendance & Leave
 const attendance_routes_1 = __importDefault(require("../modules/attendence/attendance.routes"));
+const attendance_cron_routes_1 = __importDefault(require("../modules/attendance/attendance.cron.routes"));
 const leave_routes_1 = __importDefault(require("../modules/leave/leave.routes"));
+const leaveType_routes_1 = __importDefault(require("../modules/leave/leaveType.routes"));
 // Payroll
 const payroll_routes_1 = __importDefault(require("../modules/payroll/payroll.routes"));
 // Dashboard
@@ -55,8 +57,10 @@ router.use("/shifts", shift_routes_1.default);
 router.use("/rosters", roster_routes_1.default);
 // Attendance Management
 router.use("/attendance", attendance_routes_1.default);
+router.use("/attendance", attendance_cron_routes_1.default);
 // Leave Management
 router.use("/leaves", leave_routes_1.default);
+router.use("/leave-types", leaveType_routes_1.default);
 // Payroll Management
 router.use("/payroll", payroll_routes_1.default);
 // Dashboard

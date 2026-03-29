@@ -52,10 +52,15 @@ const leaveSchema = new mongoose_1.Schema({
         type: mongoose_1.Schema.Types.ObjectId,
         ref: "Branch",
     },
+    // Dynamic leave type reference
     leaveType: {
-        type: String,
-        enum: ["Casual", "Sick", "Earned", "Unpaid", "Maternity", "Paternity", "Compensatory", "Other"],
+        type: mongoose_1.Schema.Types.ObjectId,
+        ref: "LeaveType",
         required: [true, "Leave type is required"],
+    },
+    leaveTypeName: {
+        type: String,
+        trim: true,
     },
     startDate: {
         type: Date,
@@ -97,6 +102,7 @@ const leaveSchema = new mongoose_1.Schema({
     },
     approvedAt: Date,
     rejectionReason: String,
+    approvalComment: String,
     // Cancellation
     cancelledBy: {
         type: mongoose_1.Schema.Types.ObjectId,
@@ -118,5 +124,6 @@ const leaveSchema = new mongoose_1.Schema({
 leaveSchema.index({ employee: 1, startDate: 1 });
 leaveSchema.index({ company: 1, status: 1 });
 leaveSchema.index({ status: 1 });
+leaveSchema.index({ leaveType: 1 });
 const Leave = mongoose_1.default.model("Leave", leaveSchema);
 exports.default = Leave;

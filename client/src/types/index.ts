@@ -143,11 +143,39 @@ export interface Attendance {
   createdAt: string;
 }
 
-// Leave types
+// Leave Type (admin-created)
+export interface LeaveType {
+  _id: string;
+  company: string | Company;
+  name: string;
+  code: string;
+  totalLeaves: number;
+  description?: string;
+  applicableBranches: (string | Branch)[];
+  isAllBranches: boolean;
+  status: 'Active' | 'Inactive';
+  createdAt: string;
+}
+
+// Employee Leave Balance
+export interface EmployeeLeaveBalance {
+  _id: string;
+  employee: string | Employee;
+  company: string | Company;
+  branch?: string | Branch;
+  leaveType: LeaveType;
+  year: number;
+  totalLeaves: number;
+  usedLeaves: number;
+  remainingLeaves: number;
+}
+
+// Leave Application
 export interface Leave {
   _id: string;
   employee: Employee;
-  leaveType: 'Casual' | 'Sick' | 'Earned' | 'Unpaid' | 'Maternity' | 'Paternity' | 'Compensatory' | 'Other';
+  leaveType: LeaveType | string;
+  leaveTypeName?: string;
   startDate: string;
   endDate: string;
   totalDays: number;
@@ -155,6 +183,7 @@ export interface Leave {
   status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
   approvedBy?: string;
   rejectionReason?: string;
+  approvalComment?: string;
   isHalfDay?: boolean;
   halfDayType?: 'First-Half' | 'Second-Half';
   createdAt: string;

@@ -13,6 +13,7 @@ import {
   UserCircle2,
   Clock,
   CalendarDays,
+  Tag,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import {
@@ -54,6 +55,10 @@ const AppSidebar = () => {
               { icon: UserCheck, label: 'Attendance', path: '/attendance' },
               { icon: CalendarOff, label: 'Leave', path: '/leave' },
             ]
+          : []),
+        // Leave Types: only Company Admin can manage
+        ...(hasRole('ADMIN', 'SUPER_ADMIN')
+          ? [{ icon: Tag, label: 'Leave Types', path: '/leave-types' }]
           : []),
         // { icon: Wallet, label: 'Payroll', path: '/payroll' },
       ],

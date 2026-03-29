@@ -16,8 +16,10 @@ const sanitizeUser = (user) => {
 };
 class BranchAdminService {
     static async createStaff(payload, loggedInUser) {
-        if (loggedInUser.role !== "BRANCH_ADMIN" && loggedInUser.role !== "JUNIOR_ADMIN") {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Permission Denied", "Only BRANCH_ADMIN/JUNIOR_ADMIN can create staff");
+        if (loggedInUser.role !== "BRANCH_ADMIN" &&
+            loggedInUser.role !== "JUNIOR_ADMIN" &&
+            loggedInUser.role !== "HR") {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Permission Denied", "Only BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff");
         }
         if (!loggedInUser.company || !loggedInUser.branch) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Logged in branch admin must belong to a company and branch");

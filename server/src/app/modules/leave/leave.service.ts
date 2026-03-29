@@ -1,4 +1,6 @@
 import Leave, { ILeave } from "./leave.model";
+import LeaveType from "./leaveType.model";
+import EmployeeLeaveBalance from "./employeeLeaveBalance.model";
 import Employee from "../employee/employee.model";
 import Attendance from "../attendence/attendance.model";
 import { Types } from "mongoose";
@@ -10,7 +12,15 @@ export class LeaveService {
           APPLY LEAVE
      ============================= */
   static async applyLeave(
-    payload: Partial<ILeave>,
+    payload: {
+      leaveType: string;
+      startDate: string | Date;
+      endDate: string | Date;
+      reason: string;
+      isHalfDay?: boolean;
+      halfDayType?: "First-Half" | "Second-Half";
+      attachments?: string[];
+    },
     employeeId: Types.ObjectId,
     createdBy: Types.ObjectId
   ) {
@@ -23,8 +33,24 @@ export class LeaveService {
       );
     }
 
-    const startDate = new Date(payload.startDate as Date);
-    const endDate = new Date(payload.endDate as Date);
+    // Validate leave type exists and is active
+    const leaveType = await LeaveType.findOne({
+      _id: payload.leaveType,
+      company: employee.company,
+      status: "Active",
+      isDeleted: false,
+    });
+
+    if (!leaveType) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Invalid or inactive leave type!"
+      );
+    }
+
+    const startDate = new Date(payload.startDate);
+    const endDate = new Date(payload.endDate);
 
     if (startDate > endDate) {
       throw new AppError(
@@ -42,29 +68,35 @@ export class LeaveService {
       totalDays = 0.5;
     }
 
-    // Check leave balance
-    const leaveType = payload.leaveType?.toLowerCase() as keyof typeof employee.leaveBalance;
-    if (
-      employee.leaveBalance &&
-      leaveType &&
-      employee.leaveBalance[leaveType] !== undefined
-    ) {
-      if (employee.leaveBalance[leaveType] < totalDays) {
-        throw new AppError(
-          HttpStatusCode.BadRequest,
-          "Request Failed",
-          `Insufficient ${payload.leaveType} leave balance! Available: ${employee.leaveBalance[leaveType]} days`
-        );
-      }
+    // Check leave balance from EmployeeLeaveBalance
+    const year = startDate.getFullYear();
+    const leaveBalance = await EmployeeLeaveBalance.findOne({
+      employee: employeeId,
+      leaveType: payload.leaveType,
+      year,
+    });
+
+    if (!leaveBalance) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `No leave balance found for '${leaveType.name}'. Please contact your admin.`
+      );
+    }
+
+    if (leaveBalance.remainingLeaves < totalDays) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `Insufficient '${leaveType.name}' balance! Available: ${leaveBalance.remainingLeaves} days, Requested: ${totalDays} days`
+      );
     }
 
     // Check for overlapping leaves
     const overlappingLeave = await Leave.findOne({
       employee: employeeId,
       status: { $in: ["Pending", "Approved"] },
-      $or: [
-        { startDate: { $lte: endDate }, endDate: { $gte: startDate } },
-      ],
+      $or: [{ startDate: { $lte: endDate }, endDate: { $gte: startDate } }],
     });
 
     if (overlappingLeave) {
@@ -76,11 +108,18 @@ export class LeaveService {
     }
 
     const leave = await Leave.create({
-      ...payload,
       employee: employeeId,
       company: employee.company,
       branch: employee.branch,
+      leaveType: leaveType._id,
+      leaveTypeName: leaveType.name,
+      startDate,
+      endDate,
       totalDays,
+      isHalfDay: payload.isHalfDay || false,
+      halfDayType: payload.halfDayType,
+      reason: payload.reason,
+      attachments: payload.attachments,
       createdBy,
     });
 
@@ -102,6 +141,7 @@ export class LeaveService {
       .select("-__v")
       .populate("employee", "employeeId firstName lastName email")
       .populate("company", "name code")
+      .populate("leaveType", "name code")
       .populate("approvedBy", "name email")
       .limit(limit)
       .skip(skip)
@@ -126,6 +166,7 @@ export class LeaveService {
       .select("-__v")
       .populate("employee", "employeeId firstName lastName email")
       .populate("company", "name code")
+      .populate("leaveType", "name code totalLeaves")
       .populate("approvedBy", "name email")
       .lean();
 
@@ -145,7 +186,8 @@ export class LeaveService {
      ============================= */
   static async approveLeave(
     _id: Types.ObjectId,
-    approvedBy: Types.ObjectId
+    approvedBy: Types.ObjectId,
+    approvalComment?: string
   ) {
     const leave = await Leave.findById(_id);
 
@@ -165,21 +207,32 @@ export class LeaveService {
       );
     }
 
-    // Deduct from leave balance
-    const employee = await Employee.findById(leave.employee);
-    if (employee && employee.leaveBalance) {
-      const leaveType = leave.leaveType.toLowerCase() as keyof typeof employee.leaveBalance;
-      if (employee.leaveBalance[leaveType] !== undefined) {
-        employee.leaveBalance[leaveType] -= leave.totalDays;
-        await employee.save();
-      }
+    // Deduct from EmployeeLeaveBalance
+    const year = new Date(leave.startDate).getFullYear();
+    const balanceDoc = await EmployeeLeaveBalance.findOne({
+      employee: leave.employee,
+      leaveType: leave.leaveType,
+      year,
+    });
+
+    if (balanceDoc) {
+      balanceDoc.usedLeaves = (balanceDoc.usedLeaves || 0) + leave.totalDays;
+      balanceDoc.remainingLeaves = Math.max(
+        0,
+        balanceDoc.totalLeaves - balanceDoc.usedLeaves
+      );
+      await balanceDoc.save();
     }
 
     // Mark attendance as on-leave for the leave days
     const startDate = new Date(leave.startDate);
     const endDate = new Date(leave.endDate);
-    
-    for (let date = new Date(startDate); date <= endDate; date.setDate(date.getDate() + 1)) {
+
+    for (
+      let date = new Date(startDate);
+      date <= endDate;
+      date.setDate(date.getDate() + 1)
+    ) {
       const dateOnly = new Date(date);
       dateOnly.setHours(0, 0, 0, 0);
 
@@ -200,6 +253,7 @@ export class LeaveService {
     leave.status = "Approved";
     leave.approvedBy = approvedBy;
     leave.approvedAt = new Date();
+    if (approvalComment) leave.approvalComment = approvalComment;
     await leave.save();
 
     return leave;
@@ -268,19 +322,29 @@ export class LeaveService {
 
     // If was approved, restore leave balance
     if (leave.status === "Approved") {
-      const employee = await Employee.findById(leave.employee);
-      if (employee && employee.leaveBalance) {
-        const leaveType = leave.leaveType.toLowerCase() as keyof typeof employee.leaveBalance;
-        if (employee.leaveBalance[leaveType] !== undefined) {
-          employee.leaveBalance[leaveType] += leave.totalDays;
-          await employee.save();
-        }
+      const year = new Date(leave.startDate).getFullYear();
+      const balanceDoc = await EmployeeLeaveBalance.findOne({
+        employee: leave.employee,
+        leaveType: leave.leaveType,
+        year,
+      });
+
+      if (balanceDoc) {
+        balanceDoc.usedLeaves = Math.max(
+          0,
+          (balanceDoc.usedLeaves || 0) - leave.totalDays
+        );
+        balanceDoc.remainingLeaves = Math.max(
+          0,
+          balanceDoc.totalLeaves - balanceDoc.usedLeaves
+        );
+        await balanceDoc.save();
       }
 
       // Remove attendance entries
       const startDate = new Date(leave.startDate);
       const endDate = new Date(leave.endDate);
-      
+
       await Attendance.deleteMany({
         employee: leave.employee,
         date: { $gte: startDate, $lte: endDate },
@@ -315,6 +379,7 @@ export class LeaveService {
 
     const leaves = await Leave.find(filter)
       .select("-__v")
+      .populate("leaveType", "name code")
       .sort({ startDate: -1 })
       .lean();
 
@@ -322,31 +387,31 @@ export class LeaveService {
   }
 
   /* =============================
-          GET LEAVE BALANCE
+          GET LEAVE BALANCE (new)
      ============================= */
-  static async getLeaveBalance(employeeId: Types.ObjectId) {
-    const employee = await Employee.findById(employeeId).lean();
+  static async getLeaveBalance(
+    employeeId: Types.ObjectId,
+    year?: number
+  ) {
+    const targetYear = year || new Date().getFullYear();
 
-    if (!employee) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "Employee not found!"
-      );
-    }
+    const balances = await EmployeeLeaveBalance.find({
+      employee: employeeId,
+      year: targetYear,
+    })
+      .populate("leaveType", "name code totalLeaves description")
+      .lean();
 
-    return employee.leaveBalance || {
-      casual: 12,
-      sick: 12,
-      earned: 15,
-      unpaid: 0,
-    };
+    return balances;
   }
 
   /* =============================
           GET PENDING LEAVES COUNT
      ============================= */
-  static async getPendingLeavesCount(companyId: Types.ObjectId, branchId?: Types.ObjectId) {
+  static async getPendingLeavesCount(
+    companyId: Types.ObjectId,
+    branchId?: Types.ObjectId
+  ) {
     const filter: Record<string, any> = {
       company: companyId,
       status: "Pending",
@@ -384,4 +449,3 @@ export class LeaveService {
     return { total, pending, approved, rejected, year: currentYear };
   }
 }
-

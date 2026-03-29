@@ -14,28 +14,28 @@ router.use(jwtAuth_middleware_1.verifyToken);
 // Create user
 router.post('/', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'), (0, auth_middleware_1.validateRequest)(user_validation_1.UserValidationsHRM.createUserValidationSchema), user_controller_1.UserController.createUser);
 // Get users
-router.get('/', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'), (0, auth_middleware_1.validateRequest)(user_validation_1.UserValidationsHRM.paginationValidationSchema), user_controller_1.UserController.getUserList);
+router.get('/', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'), (0, auth_middleware_1.validateRequest)(user_validation_1.UserValidationsHRM.paginationValidationSchema), user_controller_1.UserController.getUserList);
 // Count users
-router.get('/count', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get('/count', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     query: zod_1.z.object({
         role: zod_1.z.string().optional(),
     }),
 })), user_controller_1.UserController.countUsers);
 // Get user by ID
-router.get('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().min(1, 'User ID is required'),
     }),
 })), user_controller_1.UserController.getUserById);
 // Update user
-router.put('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.put('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().min(1, 'User ID is required'),
     }),
     body: user_validation_1.UserValidationsHRM.updateUserProfileValidationSchema.shape.body,
 })), user_controller_1.UserController.updateUser);
 // Reset user password
-router.put('/:id/reset-password', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.put('/:id/reset-password', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().min(1, 'User ID is required'),
     }),
@@ -47,7 +47,7 @@ router.put('/:id/reset-password', (0, jwtAuth_middleware_1.authorizeRoles)('SUPE
         .refine((data) => data.password === data.confirmPassword, { message: "Passwords don't match" }),
 })), user_controller_1.UserController.resetUserPassword);
 // Delete user
-router.delete('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.delete('/:id', (0, jwtAuth_middleware_1.authorizeRoles)('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR'), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().min(1, 'User ID is required'),
     }),

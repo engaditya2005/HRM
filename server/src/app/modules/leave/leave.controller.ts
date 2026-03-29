@@ -118,6 +118,7 @@ export class LeaveController {
      ============================= */
   static getMyLeaveBalance = catchAsync(async (req, res) => {
     const loggedInUser = res.locals.user;
+    const { year } = req.query;
 
     const employee = await Employee.findOne({ user: loggedInUser._id });
     if (!employee) {
@@ -128,7 +129,10 @@ export class LeaveController {
       );
     }
 
-    const balance = await LeaveService.getLeaveBalance(employee._id);
+    const balance = await LeaveService.getLeaveBalance(
+      employee._id,
+      year ? Number(year) : undefined
+    );
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -150,7 +154,7 @@ export class LeaveController {
     // Tenant isolation
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
-      leave.company?._id?.toString() !== loggedInUser.company?.toString()
+      (leave as any).company?._id?.toString() !== loggedInUser.company?.toString()
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
@@ -163,7 +167,7 @@ export class LeaveController {
       (loggedInUser.role === "JUNIOR_ADMIN" ||
         loggedInUser.role === "BRANCH_ADMIN" ||
         (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-      leave.branch?._id?.toString() !== loggedInUser.branch?.toString()
+      (leave as any).branch?._id?.toString() !== loggedInUser.branch?.toString()
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
@@ -185,6 +189,7 @@ export class LeaveController {
      ============================= */
   static approveLeave = catchAsync(async (req, res) => {
     const { id } = req.params;
+    const { comment } = req.body;
     const loggedInUser = res.locals.user;
 
     const existingLeave = await LeaveService.getLeaveById(id as any);
@@ -192,7 +197,7 @@ export class LeaveController {
     // Tenant isolation
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
-      existingLeave.company?._id?.toString() !== loggedInUser.company?.toString()
+      (existingLeave as any).company?._id?.toString() !== loggedInUser.company?.toString()
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
@@ -201,7 +206,11 @@ export class LeaveController {
       );
     }
 
-    const leave = await LeaveService.approveLeave(id as any, loggedInUser._id);
+    const leave = await LeaveService.approveLeave(
+      id as any,
+      loggedInUser._id,
+      comment
+    );
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -219,12 +228,20 @@ export class LeaveController {
     const { rejectionReason } = req.body;
     const loggedInUser = res.locals.user;
 
+    if (!rejectionReason || rejectionReason.trim().length < 5) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Rejection reason is required (min 5 characters)"
+      );
+    }
+
     const existingLeave = await LeaveService.getLeaveById(id as any);
 
     // Tenant isolation
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
-      existingLeave.company?._id?.toString() !== loggedInUser.company?.toString()
+      (existingLeave as any).company?._id?.toString() !== loggedInUser.company?.toString()
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
@@ -260,7 +277,8 @@ export class LeaveController {
     // Check if user owns this leave or is admin
     const employee = await Employee.findOne({ user: loggedInUser._id });
     const isOwner =
-      employee && existingLeave.employee?._id?.toString() === employee._id.toString();
+      employee &&
+      (existingLeave as any).employee?._id?.toString() === employee._id.toString();
 
     if (
       !isOwner &&
@@ -362,4 +380,3 @@ export class LeaveController {
     });
   });
 }
-

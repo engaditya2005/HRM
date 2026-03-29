@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { LeaveController } from "./leave.controller";
-import { verifyToken, authorizeRoles, checkPermission } from "../../middleware/jwtAuth.middleware";
+import { verifyToken, authorizeRoles } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
 import { z } from "zod";
 import mongoose from "mongoose";
@@ -19,19 +19,12 @@ router.post(
   validateRequest(
     z.object({
       body: z.object({
-        leaveType: z.enum([
-          "Casual",
-          "Sick",
-          "Earned",
-          "Unpaid",
-          "Maternity",
-          "Paternity",
-          "Compensatory",
-          "Other",
-        ]),
+        leaveType: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid leave type ID",
+        }),
         startDate: z.string(),
         endDate: z.string(),
-        reason: z.string().min(10).max(1000),
+        reason: z.string().min(5).max(1000),
         isHalfDay: z.boolean().optional(),
         halfDayType: z.enum(["First-Half", "Second-Half"]).optional(),
         attachments: z.array(z.string()).optional(),
@@ -116,6 +109,9 @@ router.patch(
           message: "Invalid leave ID",
         }),
       }),
+      body: z.object({
+        comment: z.string().optional(),
+      }),
     })
   ),
   LeaveController.approveLeave
@@ -133,7 +129,7 @@ router.patch(
         }),
       }),
       body: z.object({
-        rejectionReason: z.string().min(10),
+        rejectionReason: z.string().min(5),
       }),
     })
   ),
@@ -141,4 +137,3 @@ router.patch(
 );
 
 export default router;
-

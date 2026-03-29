@@ -126,8 +126,8 @@ class AuthService {
     static async getCurrentUser(userId) {
         const user = await user_model_1.default.findById(userId)
             .select("-password -__v")
-            .populate("company", "name code")
-            .populate("branch", "name code")
+            .populate("company", "name code phone")
+            .populate("branch", "name code phone")
             .lean();
         if (!user || user.isDeleted) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "User Error", "User not found!");

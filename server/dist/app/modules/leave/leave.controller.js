@@ -96,11 +96,12 @@ LeaveController.getMyLeaves = (0, catchAsync_1.catchAsync)(async (req, res) => {
    ============================= */
 LeaveController.getMyLeaveBalance = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const loggedInUser = res.locals.user;
+    const { year } = req.query;
     const employee = await employee_model_1.default.findOne({ user: loggedInUser._id });
     if (!employee) {
         throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee profile not found!");
     }
-    const balance = await leave_service_1.LeaveService.getLeaveBalance(employee._id);
+    const balance = await leave_service_1.LeaveService.getLeaveBalance(employee._id, year ? Number(year) : undefined);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -140,6 +141,7 @@ LeaveController.getLeaveById = (0, catchAsync_1.catchAsync)(async (req, res) => 
 LeaveController.approveLeave = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c, _d;
     const { id } = req.params;
+    const { comment } = req.body;
     const loggedInUser = res.locals.user;
     const existingLeave = await leave_service_1.LeaveService.getLeaveById(id);
     // Tenant isolation
@@ -147,7 +149,7 @@ LeaveController.approveLeave = (0, catchAsync_1.catchAsync)(async (req, res) => 
         ((_c = (_b = existingLeave.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
-    const leave = await leave_service_1.LeaveService.approveLeave(id, loggedInUser._id);
+    const leave = await leave_service_1.LeaveService.approveLeave(id, loggedInUser._id, comment);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -163,6 +165,9 @@ LeaveController.rejectLeave = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const { id } = req.params;
     const { rejectionReason } = req.body;
     const loggedInUser = res.locals.user;
+    if (!rejectionReason || rejectionReason.trim().length < 5) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Rejection reason is required (min 5 characters)");
+    }
     const existingLeave = await leave_service_1.LeaveService.getLeaveById(id);
     // Tenant isolation
     if (loggedInUser.role !== "SUPER_ADMIN" &&
@@ -188,7 +193,8 @@ LeaveController.cancelLeave = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const existingLeave = await leave_service_1.LeaveService.getLeaveById(id);
     // Check if user owns this leave or is admin
     const employee = await employee_model_1.default.findOne({ user: loggedInUser._id });
-    const isOwner = employee && ((_c = (_b = existingLeave.employee) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) === employee._id.toString();
+    const isOwner = employee &&
+        ((_c = (_b = existingLeave.employee) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) === employee._id.toString();
     if (!isOwner &&
         loggedInUser.role !== "SUPER_ADMIN" &&
         loggedInUser.role !== "ADMIN") {

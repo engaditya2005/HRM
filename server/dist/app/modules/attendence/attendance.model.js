@@ -138,7 +138,7 @@ const attendanceSchema = new mongoose_1.Schema({
     createdBy: {
         type: mongoose_1.Schema.Types.ObjectId,
         ref: "User",
-        required: true,
+        required: false,
     },
 }, {
     timestamps: true,

@@ -5,6 +5,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LeaveService = void 0;
 const leave_model_1 = __importDefault(require("./leave.model"));
+const leaveType_model_1 = __importDefault(require("./leaveType.model"));
+const employeeLeaveBalance_model_1 = __importDefault(require("./employeeLeaveBalance.model"));
 const employee_model_1 = __importDefault(require("../employee/employee.model"));
 const attendance_model_1 = __importDefault(require("../attendence/attendance.model"));
 const axios_1 = require("axios");
@@ -14,10 +16,19 @@ class LeaveService {
             APPLY LEAVE
        ============================= */
     static async applyLeave(payload, employeeId, createdBy) {
-        var _a;
         const employee = await employee_model_1.default.findById(employeeId);
         if (!employee) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+        }
+        // Validate leave type exists and is active
+        const leaveType = await leaveType_model_1.default.findOne({
+            _id: payload.leaveType,
+            company: employee.company,
+            status: "Active",
+            isDeleted: false,
+        });
+        if (!leaveType) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Invalid or inactive leave type!");
         }
         const startDate = new Date(payload.startDate);
         const endDate = new Date(payload.endDate);
@@ -30,32 +41,41 @@ class LeaveService {
         if (payload.isHalfDay) {
             totalDays = 0.5;
         }
-        // Check leave balance
-        const leaveType = (_a = payload.leaveType) === null || _a === void 0 ? void 0 : _a.toLowerCase();
-        if (employee.leaveBalance &&
-            leaveType &&
-            employee.leaveBalance[leaveType] !== undefined) {
-            if (employee.leaveBalance[leaveType] < totalDays) {
-                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Insufficient ${payload.leaveType} leave balance! Available: ${employee.leaveBalance[leaveType]} days`);
-            }
+        // Check leave balance from EmployeeLeaveBalance
+        const year = startDate.getFullYear();
+        const leaveBalance = await employeeLeaveBalance_model_1.default.findOne({
+            employee: employeeId,
+            leaveType: payload.leaveType,
+            year,
+        });
+        if (!leaveBalance) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `No leave balance found for '${leaveType.name}'. Please contact your admin.`);
+        }
+        if (leaveBalance.remainingLeaves < totalDays) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Insufficient '${leaveType.name}' balance! Available: ${leaveBalance.remainingLeaves} days, Requested: ${totalDays} days`);
         }
         // Check for overlapping leaves
         const overlappingLeave = await leave_model_1.default.findOne({
             employee: employeeId,
             status: { $in: ["Pending", "Approved"] },
-            $or: [
-                { startDate: { $lte: endDate }, endDate: { $gte: startDate } },
-            ],
+            $or: [{ startDate: { $lte: endDate }, endDate: { $gte: startDate } }],
         });
         if (overlappingLeave) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "You already have a leave request for these dates!");
         }
         const leave = await leave_model_1.default.create({
-            ...payload,
             employee: employeeId,
             company: employee.company,
             branch: employee.branch,
+            leaveType: leaveType._id,
+            leaveTypeName: leaveType.name,
+            startDate,
+            endDate,
             totalDays,
+            isHalfDay: payload.isHalfDay || false,
+            halfDayType: payload.halfDayType,
+            reason: payload.reason,
+            attachments: payload.attachments,
             createdBy,
         });
         return leave;
@@ -71,6 +91,7 @@ class LeaveService {
             .select("-__v")
             .populate("employee", "employeeId firstName lastName email")
             .populate("company", "name code")
+            .populate("leaveType", "name code")
             .populate("approvedBy", "name email")
             .limit(limit)
             .skip(skip)
@@ -92,6 +113,7 @@ class LeaveService {
             .select("-__v")
             .populate("employee", "employeeId firstName lastName email")
             .populate("company", "name code")
+            .populate("leaveType", "name code totalLeaves")
             .populate("approvedBy", "name email")
             .lean();
         if (!leave) {
@@ -102,7 +124,7 @@ class LeaveService {
     /* =============================
             APPROVE LEAVE
        ============================= */
-    static async approveLeave(_id, approvedBy) {
+    static async approveLeave(_id, approvedBy, approvalComment) {
         const leave = await leave_model_1.default.findById(_id);
         if (!leave) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Leave not found!");
@@ -110,14 +132,17 @@ class LeaveService {
         if (leave.status !== "Pending") {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Leave is already ${leave.status.toLowerCase()}!`);
         }
-        // Deduct from leave balance
-        const employee = await employee_model_1.default.findById(leave.employee);
-        if (employee && employee.leaveBalance) {
-            const leaveType = leave.leaveType.toLowerCase();
-            if (employee.leaveBalance[leaveType] !== undefined) {
-                employee.leaveBalance[leaveType] -= leave.totalDays;
-                await employee.save();
-            }
+        // Deduct from EmployeeLeaveBalance
+        const year = new Date(leave.startDate).getFullYear();
+        const balanceDoc = await employeeLeaveBalance_model_1.default.findOne({
+            employee: leave.employee,
+            leaveType: leave.leaveType,
+            year,
+        });
+        if (balanceDoc) {
+            balanceDoc.usedLeaves = (balanceDoc.usedLeaves || 0) + leave.totalDays;
+            balanceDoc.remainingLeaves = Math.max(0, balanceDoc.totalLeaves - balanceDoc.usedLeaves);
+            await balanceDoc.save();
         }
         // Mark attendance as on-leave for the leave days
         const startDate = new Date(leave.startDate);
@@ -137,6 +162,8 @@ class LeaveService {
         leave.status = "Approved";
         leave.approvedBy = approvedBy;
         leave.approvedAt = new Date();
+        if (approvalComment)
+            leave.approvalComment = approvalComment;
         await leave.save();
         return leave;
     }
@@ -171,13 +198,16 @@ class LeaveService {
         }
         // If was approved, restore leave balance
         if (leave.status === "Approved") {
-            const employee = await employee_model_1.default.findById(leave.employee);
-            if (employee && employee.leaveBalance) {
-                const leaveType = leave.leaveType.toLowerCase();
-                if (employee.leaveBalance[leaveType] !== undefined) {
-                    employee.leaveBalance[leaveType] += leave.totalDays;
-                    await employee.save();
-                }
+            const year = new Date(leave.startDate).getFullYear();
+            const balanceDoc = await employeeLeaveBalance_model_1.default.findOne({
+                employee: leave.employee,
+                leaveType: leave.leaveType,
+                year,
+            });
+            if (balanceDoc) {
+                balanceDoc.usedLeaves = Math.max(0, (balanceDoc.usedLeaves || 0) - leave.totalDays);
+                balanceDoc.remainingLeaves = Math.max(0, balanceDoc.totalLeaves - balanceDoc.usedLeaves);
+                await balanceDoc.save();
             }
             // Remove attendance entries
             const startDate = new Date(leave.startDate);
@@ -208,24 +238,23 @@ class LeaveService {
         }
         const leaves = await leave_model_1.default.find(filter)
             .select("-__v")
+            .populate("leaveType", "name code")
             .sort({ startDate: -1 })
             .lean();
         return leaves;
     }
     /* =============================
-            GET LEAVE BALANCE
+            GET LEAVE BALANCE (new)
        ============================= */
-    static async getLeaveBalance(employeeId) {
-        const employee = await employee_model_1.default.findById(employeeId).lean();
-        if (!employee) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
-        }
-        return employee.leaveBalance || {
-            casual: 12,
-            sick: 12,
-            earned: 15,
-            unpaid: 0,
-        };
+    static async getLeaveBalance(employeeId, year) {
+        const targetYear = year || new Date().getFullYear();
+        const balances = await employeeLeaveBalance_model_1.default.find({
+            employee: employeeId,
+            year: targetYear,
+        })
+            .populate("leaveType", "name code totalLeaves description")
+            .lean();
+        return balances;
     }
     /* =============================
             GET PENDING LEAVES COUNT

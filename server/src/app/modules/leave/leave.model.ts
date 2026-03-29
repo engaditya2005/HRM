@@ -8,29 +8,32 @@ export interface ILeave extends Document {
   employee: mongoose.Types.ObjectId;
   company: mongoose.Types.ObjectId;
   branch?: mongoose.Types.ObjectId;
-  
-  leaveType: "Casual" | "Sick" | "Earned" | "Unpaid" | "Maternity" | "Paternity" | "Compensatory" | "Other";
-  
+
+  // Reference to dynamic LeaveType created by admin
+  leaveType: mongoose.Types.ObjectId;
+  leaveTypeName?: string; // denormalized for display
+
   startDate: Date;
   endDate: Date;
   totalDays: number;
   isHalfDay: boolean;
   halfDayType?: "First-Half" | "Second-Half";
-  
+
   reason: string;
   attachments?: string[];
-  
+
   // Approval
   status: "Pending" | "Approved" | "Rejected" | "Cancelled";
   approvedBy?: mongoose.Types.ObjectId;
   approvedAt?: Date;
   rejectionReason?: string;
-  
+  approvalComment?: string;
+
   // If cancelled
   cancelledBy?: mongoose.Types.ObjectId;
   cancelledAt?: Date;
   cancellationReason?: string;
-  
+
   createdBy: mongoose.Types.ObjectId;
 }
 
@@ -54,13 +57,18 @@ const leaveSchema = new Schema<ILeave>(
       type: Schema.Types.ObjectId,
       ref: "Branch",
     },
-    
+
+    // Dynamic leave type reference
     leaveType: {
-      type: String,
-      enum: ["Casual", "Sick", "Earned", "Unpaid", "Maternity", "Paternity", "Compensatory", "Other"],
+      type: Schema.Types.ObjectId,
+      ref: "LeaveType",
       required: [true, "Leave type is required"],
     },
-    
+    leaveTypeName: {
+      type: String,
+      trim: true,
+    },
+
     startDate: {
       type: Date,
       required: [true, "Start date is required"],
@@ -82,7 +90,7 @@ const leaveSchema = new Schema<ILeave>(
       type: String,
       enum: ["First-Half", "Second-Half"],
     },
-    
+
     reason: {
       type: String,
       required: [true, "Reason is required"],
@@ -90,7 +98,7 @@ const leaveSchema = new Schema<ILeave>(
       maxlength: 1000,
     },
     attachments: [String],
-    
+
     // Approval
     status: {
       type: String,
@@ -103,7 +111,8 @@ const leaveSchema = new Schema<ILeave>(
     },
     approvedAt: Date,
     rejectionReason: String,
-    
+    approvalComment: String,
+
     // Cancellation
     cancelledBy: {
       type: Schema.Types.ObjectId,
@@ -111,7 +120,7 @@ const leaveSchema = new Schema<ILeave>(
     },
     cancelledAt: Date,
     cancellationReason: String,
-    
+
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: "User",
@@ -130,8 +139,8 @@ const leaveSchema = new Schema<ILeave>(
 leaveSchema.index({ employee: 1, startDate: 1 });
 leaveSchema.index({ company: 1, status: 1 });
 leaveSchema.index({ status: 1 });
+leaveSchema.index({ leaveType: 1 });
 
 const Leave = mongoose.model<ILeave>("Leave", leaveSchema);
 
 export default Leave;
-

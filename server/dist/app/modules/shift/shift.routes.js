@@ -21,7 +21,7 @@ const daysSchema = zod_1.z.enum([
     "Saturday",
 ]);
 // Create shift — open to all admin roles, no extra permission check needed
-router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     body: zod_1.z.object({
         company: zod_1.z.string().optional(),
         branch: zod_1.z.string().optional(),
