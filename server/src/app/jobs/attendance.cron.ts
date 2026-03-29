@@ -64,25 +64,33 @@ export async function runAttendanceCheck(daysAgo = 1): Promise<{ markedCount: nu
   let markedCount = 0;
 
   for (const emp of activeEmployees) {
+    // Check if employee already has attendance for this day
+    const existingAttendance = await Attendance.findOne({
+      employee: emp._id,
+      date: { $gte: startOfDay, $lte: endOfDay },
+    });
+
+    if (existingAttendance) continue; // Already has a record — skip
+
+    // Check if a roster entry exists for this day
     const rosterEntry = await Roster.findOne({
       employee: emp._id,
       rosterDate: { $gte: startOfDay, $lte: endOfDay },
       isDeleted: false,
     });
 
-    if (!rosterEntry) continue;
-
-    const existingAttendance = await Attendance.findOne({
-      employee: emp._id,
-      date: { $gte: startOfDay, $lte: endOfDay },
-    });
-
-    if (existingAttendance) continue;
-
     let missingStatus: "Absent" | "Week-Off" | "Holiday" | "On-Leave" = "Absent";
-    if (rosterEntry.status === "Week-Off") missingStatus = "Week-Off";
-    else if (rosterEntry.status === "Holiday") missingStatus = "Holiday";
-    else if (rosterEntry.status === "On-Leave") missingStatus = "On-Leave";
+
+    if (rosterEntry) {
+      // Employee has a roster → use roster status (Week-Off / Holiday / On-Leave / Absent)
+      if (rosterEntry.status === "Week-Off") missingStatus = "Week-Off";
+      else if (rosterEntry.status === "Holiday") missingStatus = "Holiday";
+      else if (rosterEntry.status === "On-Leave") missingStatus = "On-Leave";
+      // else: "Scheduled" with no check-in → Absent (default)
+    }
+    // If NO roster entry exists → employee has no shift/roster assigned.
+    // They still need to check-in; if they didn't, mark Absent.
+    // (missingStatus is already "Absent" → falls through)
 
     await Attendance.create({
       employee: emp._id,

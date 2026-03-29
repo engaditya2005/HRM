@@ -99,9 +99,6 @@ export class AttendanceService {
     const now = new Date();
     const timeZone = getDefaultTimeZone();
     const nowLocal = getNowInTimeZone(timeZone);
-    let officeStartHour = 9;   // default 9:00 AM
-    let officeStartMinute = 0;
-    let gracePeriod = 0;
 
     const rosterForToday = await Roster.findOne({
       employee: employeeId,
@@ -129,20 +126,22 @@ export class AttendanceService {
       }).lean();
     }
 
+    // Only compute "Late" when an actual shift with a start time is configured.
+    // Roster-less / shift-less employees get a simple "Present" — no late penalty.
+    let isLate = false;
+    let lateMinutes = 0;
+
     if (shift && shift.startTime) {
       const [h, m] = shift.startTime.split(":").map(Number);
-      officeStartHour = h;
-      officeStartMinute = m;
-      gracePeriod = shift.gracePeriodMinutes || 0;
+      const gracePeriod = shift.gracePeriodMinutes || 0;
+      const officeStartTime = getStartOfDayInTimeZone(now, timeZone);
+      officeStartTime.setHours(h, m + gracePeriod, 0, 0);
+
+      isLate = nowLocal > officeStartTime;
+      lateMinutes = isLate
+        ? Math.floor((nowLocal.getTime() - officeStartTime.getTime()) / 60000)
+        : 0;
     }
-
-    const officeStartTime = getStartOfDayInTimeZone(now, timeZone);
-    officeStartTime.setHours(officeStartHour, officeStartMinute + gracePeriod, 0, 0);
-
-    const isLate = nowLocal > officeStartTime;
-    const lateMinutes = isLate
-      ? Math.floor((nowLocal.getTime() - officeStartTime.getTime()) / 60000)
-      : 0;
 
     const attendanceData = {
       employee: employeeId,

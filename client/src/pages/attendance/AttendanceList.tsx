@@ -180,15 +180,18 @@ const AttendanceList = () => {
   };
 
   const exportToCSV = () => {
-    if (!attendances || attendances.length === 0) {
+    // If a search is active → export only filtered records; otherwise export all
+    const sourceRecords = employeeSearch.trim() ? filteredAttendances : attendances;
+
+    if (!sourceRecords || sourceRecords.length === 0) {
       toast.error('No attendance records to export');
       return;
     }
 
     const headers = ['Employee Name', 'Employee Code', 'Date', 'Check In', 'Check Out', 'Working Hours', 'Status'];
-    
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const csvContent = attendances.map((record: any) => {
+    const toRow = (record: any) => {
       const empName = typeof record.employee === 'object' ? `${record.employee.firstName} ${record.employee.lastName}` : 'Unknown';
       const empCode = typeof record.employee === 'object' ? record.employee.employeeId : '-';
       const date = record.date ? format(new Date(record.date), 'dd MMM yyyy') : '-';
@@ -196,17 +199,45 @@ const AttendanceList = () => {
       const checkOut = record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : '-';
       const hours = record.workingHours ? record.workingHours.toFixed(2) : '-';
       const status = record.status;
-      
       return [empName, empCode, date, checkIn, checkOut, hours, status].map(field => `"${field}"`).join(',');
-    });
+    };
 
-    const csvData = [headers.join(','), ...csvContent].join('\n');
+    let csvRows: string[];
+
+    if (employeeSearch.trim()) {
+      // Individual employee export — just map rows directly
+      csvRows = sourceRecords.map(toRow);
+    } else {
+      // Bulk export — group by employee so all rows of one person appear together
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const grouped = new Map<string, any[]>();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      sourceRecords.forEach((record: any) => {
+        const key = typeof record.employee === 'object'
+          ? (record.employee._id || record.employee.employeeId || 'unknown')
+          : 'unknown';
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key)!.push(record);
+      });
+      csvRows = [];
+      grouped.forEach((records) => {
+        records.forEach(record => csvRows.push(toRow(record)));
+      });
+    }
+
+    const fileName = employeeSearch.trim()
+      ? `attendance_${filteredAttendances[0] && typeof (filteredAttendances[0] as any).employee === 'object'
+          ? `${(filteredAttendances[0] as any).employee.firstName}_${(filteredAttendances[0] as any).employee.lastName}`
+          : 'employee'}_${filters.startDate}_to_${filters.endDate}.csv`
+      : `attendance_report_${filters.startDate}_to_${filters.endDate}.csv`;
+
+    const csvData = [headers.join(','), ...csvRows].join('\n');
     const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    
+
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `attendance_report_${filters.startDate}_to_${filters.endDate}.csv`);
+    link.setAttribute('download', fileName);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
