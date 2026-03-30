@@ -57,7 +57,7 @@ const AppSidebar = () => {
             ]
           : []),
         // Leave Types: only Company Admin can manage
-        ...(hasRole('ADMIN', 'SUPER_ADMIN')
+        ...(hasRole('ADMIN')
           ? [{ icon: Tag, label: 'Leave Types', path: '/leave-types' }]
           : []),
         // { icon: Wallet, label: 'Payroll', path: '/payroll' },
