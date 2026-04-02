@@ -66,7 +66,8 @@ export class AttendanceService {
       const branch = await Branch.findById(employee.branch).lean();
 
       // Only enforce geofence for real-time check-in methods
-      const enforceGeofence = payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile";
+      const isRealTimeMethod = payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile";
+      const enforceGeofence = employee.geofenceEnabled && isRealTimeMethod;
 
       if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
         console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkInMethod}, Payload Location:`, payload.checkInLocation);
@@ -208,7 +209,8 @@ export class AttendanceService {
     if (empRecord?.branch) {
       const branch = await Branch.findById(empRecord.branch).lean();
 
-      const enforceGeofence = payload.checkOutMethod === "Web" || payload.checkOutMethod === "Mobile";
+      const isRealTimeMethod = payload.checkOutMethod === "Web" || payload.checkOutMethod === "Mobile";
+      const enforceGeofence = empRecord?.geofenceEnabled && isRealTimeMethod;
 
       if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
         console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkOutMethod}, Payload Location:`, payload.checkOutLocation);

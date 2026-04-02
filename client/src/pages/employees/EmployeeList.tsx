@@ -34,7 +34,7 @@ const STAFF_PERMISSION_OPTIONS = [
 const EmployeeList = () => {
   const navigate = useNavigate();
   const { hasRole, hasPermission } = useAuthStore();
-  const isBranchAdmin = hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR');
+  const isBranchAdmin = hasRole('ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [staffUsers, setStaffUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -83,6 +83,7 @@ const EmployeeList = () => {
     designation: string;
     joiningDate: string;
     employmentType: EmploymentType;
+    geofenceEnabled: boolean;
   }>({
     name: '',
     email: '',
@@ -93,6 +94,7 @@ const EmployeeList = () => {
     designation: '',
     joiningDate: '',
     employmentType: EMPLOYMENT_TYPES[0],
+    geofenceEnabled: true,
   });
   const [departmentOptions, setDepartmentOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [designationOptions, setDesignationOptions] = useState<Array<{ value: string; label: string }>>([]);
@@ -208,6 +210,7 @@ const EmployeeList = () => {
       designation: '',
       joiningDate: '',
       employmentType: EMPLOYMENT_TYPES[0],
+      geofenceEnabled: true,
     });
   };
 
@@ -418,6 +421,10 @@ const EmployeeList = () => {
         employeeData && typeof employeeData === 'object'
           ? ((employeeData as Employee).employmentType as EmploymentType) || EMPLOYMENT_TYPES[0]
           : EMPLOYMENT_TYPES[0],
+      geofenceEnabled:
+        employeeData && typeof employeeData === 'object'
+          ? (employeeData as any).geofenceEnabled ?? true
+          : true,
     });
     setShowCreateStaffModal(true);
   };
@@ -479,6 +486,7 @@ const EmployeeList = () => {
           joiningDate: staffForm.joiningDate || undefined,
           basicSalary: 0,
           employmentType: staffForm.employmentType,
+          geofenceEnabled: staffForm.geofenceEnabled,
         };
       }
     }
@@ -497,6 +505,7 @@ const EmployeeList = () => {
               designation: staffForm.designation || undefined,
               joiningDate: staffForm.joiningDate || undefined,
               employmentType: staffForm.employmentType,
+              geofenceEnabled: staffForm.geofenceEnabled,
             });
           }
         }
@@ -738,7 +747,7 @@ const EmployeeList = () => {
           <Button variant="outline" className="w-full sm:w-auto" leftIcon={<Download className="w-4 h-4" />}>
             Export
           </Button>
-          {hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR') && (
+          {hasRole('ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR') && (
             <Button
               className="w-full sm:w-auto"
               onClick={() => setShowCreateStaffModal(true)}
@@ -747,7 +756,7 @@ const EmployeeList = () => {
               Create Staff
             </Button>
           )}
-          {hasPermission('EMPLOYEE_CREATE') && !hasRole('HR') && (
+          {/* {hasPermission('EMPLOYEE_CREATE') && !hasRole('HR') && (
             <Button
               className="w-full sm:w-auto"
               onClick={() => navigate('/employees/new')}
@@ -755,7 +764,7 @@ const EmployeeList = () => {
             >
               Add Employee
             </Button>
-          )}
+          )} */}
         </div>
       </div>
 
@@ -1104,6 +1113,18 @@ const EmployeeList = () => {
                 value={staffForm.employmentType}
                 onChange={(e) => setStaffForm((prev) => ({ ...prev, employmentType: e.target.value as EmploymentType }))}
               />
+              <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Location Binded Attendance</p>
+                  <p className="text-xs text-slate-500">Radius check for check-in/out</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={staffForm.geofenceEnabled}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, geofenceEnabled: e.target.checked }))}
+                  className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
+                />
+              </div>
             </div>
           )}
 

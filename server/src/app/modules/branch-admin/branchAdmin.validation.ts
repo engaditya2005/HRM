@@ -30,6 +30,7 @@ const employeeProfileSchema = z
     }),
     basicSalary: z.number().nonnegative(),
     employmentType: z.enum(EMPLOYMENT_TYPES),
+    geofenceEnabled: z.boolean().optional(),
   })
   .strict();
 
@@ -41,7 +42,7 @@ const createStaffSchema = z
         email: z.string().email().trim(),
         phone: z.string().min(7).max(20).trim(),
         password: z.string().min(6).max(100),
-        role: z.enum(["HR", "JUNIOR_ADMIN", "EMPLOYEE"]),
+        role: z.enum(["HR", "JUNIOR_ADMIN", "EMPLOYEE", "ADMIN"]),
         permissions: z.array(z.string().min(1)).optional(),
         employee: employeeProfileSchema.optional(),
       })

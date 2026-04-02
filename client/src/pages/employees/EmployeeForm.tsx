@@ -3,13 +3,15 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, Save, User } from 'lucide-react';
+import { ArrowLeft, Save, User, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Input, Select } from '../../components/ui';
+// test change
 import api from '../../lib/api';
 
 const employeeSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters'),
+  geofenceEnabled: z.boolean().optional(),
   lastName: z.string().min(2, 'Last name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   phone: z.string().min(10, 'Phone number must be at least 10 digits'),
@@ -46,6 +48,7 @@ const EmployeeFormPage = () => {
     defaultValues: {
       employmentType: 'Full-Time',
       gender: 'Male',
+      geofenceEnabled: true,
     },
   });
 
@@ -100,6 +103,7 @@ const EmployeeFormPage = () => {
             department: employee.department?._id || employee.department,
             designation: employee.designation?._id || employee.designation,
             branch: employee.branch?._id || employee.branch,
+            geofenceEnabled: employee.geofenceEnabled ?? true,
           });
         } catch {
           toast.error('Failed to fetch employee details');
@@ -291,6 +295,44 @@ const EmployeeFormPage = () => {
               disabled={isViewMode}
               {...register('basicSalary')}
             />
+          </div>
+        </Card>
+
+        {/* Attendance Settings */}
+        <Card className="animate-fadeIn" style={{ animationDelay: '250ms' }}>
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center text-orange-500">
+              <MapPin className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                Attendance Settings
+              </h2>
+              <p className="text-sm text-slate-500 font-medium">
+                Configure location-based attendance settings
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700">
+              <div className="flex-1">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Location Binded Attendance
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  When enabled, employee can only mark attendance within the branch radius.
+                </p>
+              </div>
+              <div className="flex items-center h-5">
+                <input
+                  id="geofenceEnabled"
+                  type="checkbox"
+                  className="w-5 h-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
+                  disabled={isViewMode}
+                  {...register('geofenceEnabled')}
+                />
+              </div>
+            </div>
           </div>
         </Card>
 

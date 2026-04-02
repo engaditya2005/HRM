@@ -196,6 +196,13 @@ export class AttendanceController {
       } else {
         filter.employee = { $in: [] };
       }
+    } else if (loggedInUser.role === "ADMIN") {
+      // If branch is provided, filter by it. If not, only show company-level (no branch)
+      if (branch) {
+        filter.branch = branch;
+      } else {
+        filter.branch = { $in: [null, undefined] };
+      }
     } else if (branch) {
       filter.branch = branch;
     }

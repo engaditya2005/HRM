@@ -5,7 +5,7 @@ import User, { IUser } from "../user/user.model";
 import Employee from "../employee/employee.model";
 import { EmployeeService } from "../employee/employee.service";
 
-type CreateStaffRole = "HR" | "JUNIOR_ADMIN" | "EMPLOYEE";
+type CreateStaffRole = "HR" | "JUNIOR_ADMIN" | "EMPLOYEE" | "ADMIN";
 
 interface IEmployeePayload {
   firstName: string;
@@ -17,6 +17,7 @@ interface IEmployeePayload {
   joiningDate: string;
   basicSalary: number;
   employmentType: "Full-Time" | "Part-Time" | "Contract" | "Intern" | "Probation";
+  geofenceEnabled?: boolean;
 }
 
 interface ICreateStaffPayload {
@@ -47,20 +48,29 @@ export class BranchAdminService {
     if (
       loggedInUser.role !== "BRANCH_ADMIN" &&
       loggedInUser.role !== "JUNIOR_ADMIN" &&
-      loggedInUser.role !== "HR"
+      loggedInUser.role !== "HR" &&
+      loggedInUser.role !== "ADMIN"
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
         "Permission Denied",
-        "Only BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff"
+        "Only ADMIN/BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff"
       );
     }
 
-    if (!loggedInUser.company || !loggedInUser.branch) {
+    if (!loggedInUser.company) {
       throw new AppError(
         HttpStatusCode.BadRequest,
         "Request Failed",
-        "Logged in branch admin must belong to a company and branch"
+        "Logged in admin must belong to a company"
+      );
+    }
+
+    if (loggedInUser.role !== "ADMIN" && !loggedInUser.branch) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Staff creation requires a branch for this role"
       );
     }
 
@@ -150,6 +160,7 @@ export class BranchAdminService {
         joiningDate: new Date(payload.employee.joiningDate),
         basicSalary: payload.employee.basicSalary,
         employmentType: payload.employee.employmentType,
+        geofenceEnabled: payload.employee.geofenceEnabled,
         company: loggedInUser.company,
         branch: loggedInUser.branch,
         user: createdUser._id,

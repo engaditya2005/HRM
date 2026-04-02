@@ -225,7 +225,13 @@ export class UserController {
     }
 
     if (loggedInUser.role === 'ADMIN') {
-      filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
+      filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
+      const branchQuery = req.query.branch;
+      if (branchQuery) {
+        filter.branch = branchQuery;
+      } else {
+        filter.branch = { $in: [null, undefined] };
+      }
     } else if (
       loggedInUser.role === 'JUNIOR_ADMIN' ||
       loggedInUser.role === 'BRANCH_ADMIN' ||
@@ -495,7 +501,13 @@ export class UserController {
     }
 
     if (loggedInUser.role === 'ADMIN') {
-      filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
+      filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
+      const branchQuery = req.query.branch;
+      if (branchQuery) {
+        filter.branch = branchQuery;
+      } else {
+        filter.branch = { $in: [null, undefined] };
+      }
     } else if (
       loggedInUser.role === 'JUNIOR_ADMIN' ||
       loggedInUser.role === 'BRANCH_ADMIN' ||

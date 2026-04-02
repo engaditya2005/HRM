@@ -10,6 +10,7 @@ import {
   Coffee,
   Search,
   X,
+  MapPin,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -197,9 +198,9 @@ const AttendanceList = () => {
       const date = record.date ? format(new Date(record.date), 'dd MMM yyyy') : '-';
       const checkIn = record.checkIn ? format(new Date(record.checkIn), 'hh:mm a') : '-';
       const checkOut = record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : '-';
-      const hours = record.workingHours ? record.workingHours.toFixed(2) : '-';
+      const hours = (record.totalHours !== undefined ? record.totalHours : record.workingHours) || 0;
       const status = record.status;
-      return [empName, empCode, date, checkIn, checkOut, hours, status].map(field => `"${field}"`).join(',');
+      return [empName, empCode, date, checkIn, checkOut, hours.toFixed(2), status].map(field => `"${field}"`).join(',');
     };
 
     let csvRows: string[];
@@ -304,12 +305,38 @@ const AttendanceList = () => {
     {
       key: 'workingHours',
       header: 'Working Hours',
+      render: (attendance: Attendance) => {
+        const hours = attendance.totalHours !== undefined ? attendance.totalHours : attendance.workingHours;
+        return (
+          <span className="text-slate-700 dark:text-slate-300 font-medium">
+            {attendance.checkOut && hours !== undefined
+              ? `${hours.toFixed(1)} hrs`
+              : '-'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'location',
+      header: 'Location',
       render: (attendance: Attendance) => (
-        <span className="text-slate-700 dark:text-slate-300 font-medium">
-          {attendance.workingHours
-            ? `${attendance.workingHours.toFixed(1)} hrs`
-            : '-'}
-        </span>
+        <div className="flex flex-col gap-1 text-[10px] sm:text-xs">
+          {attendance.checkInLocation && (
+            <div className="flex items-center gap-1 text-green-600 font-medium">
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span className="truncate">In: {attendance.checkInLocation.latitude.toFixed(4)}, {attendance.checkInLocation.longitude.toFixed(4)}</span>
+            </div>
+          )}
+          {attendance.checkOutLocation && (
+            <div className="flex items-center gap-1 text-rose-600 font-medium">
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span className="truncate">Out: {attendance.checkOutLocation.latitude.toFixed(4)}, {attendance.checkOutLocation.longitude.toFixed(4)}</span>
+            </div>
+          )}
+          {!attendance.checkInLocation && !attendance.checkOutLocation && (
+            <span className="text-slate-400">-</span>
+          )}
+        </div>
       ),
     },
     {
