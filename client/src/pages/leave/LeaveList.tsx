@@ -36,6 +36,7 @@ const LeaveList = () => {
   const [leaveBalance, setLeaveBalance] = useState<EmployeeLeaveBalance[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [applyModal, setApplyModal] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('Pending');
   const [comment, setComment] = useState('');
   const [actionModal, setActionModal] = useState<{
     open: boolean;
@@ -464,16 +465,31 @@ const LeaveList = () => {
       {/* All Leaves (Admin Only) */}
       {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR') && (
         <Card className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              All Leave Requests
-            </h3>
-            <Badge variant="warning">
-              {leaves.filter((l) => l.status === 'Pending').length} Pending
-            </Badge>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                All Leave Requests
+              </h3>
+              <Badge variant="warning">
+                {leaves.filter((l) => l.status === 'Pending').length} Pending
+              </Badge>
+            </div>
+            <div className="w-full md:w-64">
+              <Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                options={[
+                  { value: 'All', label: 'All Status' },
+                  { value: 'Pending', label: 'Pending' },
+                  { value: 'Approved', label: 'Approved' },
+                  { value: 'Rejected', label: 'Rejected' },
+                  { value: 'Cancelled', label: 'Cancelled' },
+                ]}
+              />
+            </div>
           </div>
           <Table
-            data={leaves}
+            data={statusFilter === 'All' ? leaves : leaves.filter((l) => l.status === statusFilter)}
             columns={columns}
             isLoading={isLoading}
             emptyMessage="No leave requests found"

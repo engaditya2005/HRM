@@ -18,7 +18,7 @@ import { useAuthStore } from '../../store/authStore';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEK_OFF_SHIFT_VALUE = '__WEEK_OFF__';
-const WEEK_OFF_SHIFT_LABEL = 'Weekly Off (12:00 am to 12:00 pm)';
+const WEEK_OFF_SHIFT_LABEL = 'Weekly Off';
 
 const STATUS_STYLES: Record<string, string> = {
     Scheduled: 'bg-emerald-500/15 border border-emerald-400/30 text-emerald-600 dark:text-emerald-400',
