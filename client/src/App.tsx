@@ -21,6 +21,7 @@ import DesignationList from './pages/organization/DesignationList';
 import CompanyList from './pages/organization/CompanyList';
 import BranchList from './pages/organization/BranchList';
 import UserList from './pages/users/UserList';
+import AdminAccountList from './pages/users/AdminAccountList';
 import Settings from './pages/settings/Settings';
 import { useAuthStore } from './store/authStore';
 
@@ -190,6 +191,15 @@ function App() {
               element={
                 <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN']}>
                   <UserList />
+                </RoleRoute>
+              }
+            />
+
+            <Route
+              path="admin-accounts"
+              element={
+                <RoleRoute roles={['ADMIN', 'BRANCH_ADMIN', 'HR']}>
+                  <AdminAccountList />
                 </RoleRoute>
               }
             />

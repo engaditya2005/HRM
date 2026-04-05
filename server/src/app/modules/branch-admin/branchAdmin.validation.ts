@@ -42,9 +42,13 @@ const createStaffSchema = z
         email: z.string().email().trim(),
         phone: z.string().min(7).max(20).trim(),
         password: z.string().min(6).max(100),
-        role: z.enum(["HR", "JUNIOR_ADMIN", "EMPLOYEE", "ADMIN"]),
+        role: z.enum(["HR", "JUNIOR_ADMIN", "EMPLOYEE", "ADMIN", "MANAGER"]),
         permissions: z.array(z.string().min(1)).optional(),
         employee: employeeProfileSchema.optional(),
+        accessibleDepartments: z.array(z.string()).optional(),
+        allDepartmentsAccess: z.boolean().optional(),
+        company: z.string().optional().nullable(),
+        branch: z.string().optional().nullable(),
       })
       .strict()
       .superRefine((data, ctx) => {

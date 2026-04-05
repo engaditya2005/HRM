@@ -5,7 +5,7 @@ import User, { IUser } from "../user/user.model";
 import Employee from "../employee/employee.model";
 import { EmployeeService } from "../employee/employee.service";
 
-type CreateStaffRole = "HR" | "JUNIOR_ADMIN" | "EMPLOYEE" | "ADMIN";
+type CreateStaffRole = "HR" | "JUNIOR_ADMIN" | "EMPLOYEE" | "ADMIN" | "MANAGER";
 
 interface IEmployeePayload {
   firstName: string;
@@ -28,6 +28,8 @@ interface ICreateStaffPayload {
   role: CreateStaffRole;
   permissions?: string[];
   employee?: IEmployeePayload;
+  accessibleDepartments?: string[];
+  allDepartmentsAccess?: boolean;
 }
 
 interface IAuthUser {
@@ -97,8 +99,10 @@ export class BranchAdminService {
         password: payload.password,
         role: payload.role,
         permissions: sanitizedPermissions,
-        company: loggedInUser.company,
-        branch: loggedInUser.branch,
+        company: (payload as any).company || loggedInUser.company,
+        branch: (payload as any).branch || loggedInUser.branch,
+        accessibleDepartments: (payload as any).accessibleDepartments || [],
+        allDepartmentsAccess: (payload as any).allDepartmentsAccess ?? true,
       });
 
       return {

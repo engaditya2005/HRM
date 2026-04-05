@@ -95,6 +95,17 @@ const userSchema = new mongoose_1.Schema({
         type: [String],
         default: [],
     },
+    // ✅ New Field for Department Based Access
+    accessibleDepartments: [
+        {
+            type: mongoose_1.Schema.Types.ObjectId,
+            ref: "Department",
+        },
+    ],
+    allDepartmentsAccess: {
+        type: Boolean,
+        default: true,
+    },
     isActive: {
         type: Boolean,
         default: true,

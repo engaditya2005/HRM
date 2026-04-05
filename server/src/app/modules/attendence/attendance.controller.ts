@@ -179,23 +179,7 @@ export class AttendanceController {
       (loggedInUser.role === "HR" && loggedInUser.branch)
     ) {
       filter.branch = loggedInUser.branch;
-
-      // Fallback: if legacy attendance records don't store branch,
-      // filter via employees belonging to this branch.
-      const branchEmployees = await Employee.find({
-        company: loggedInUser.company,
-        branch: loggedInUser.branch,
-        isDeleted: false,
-      })
-        .select("_id")
-        .lean();
-
-      const employeeIds = branchEmployees.map((e) => e._id);
-      if (employeeIds.length) {
-        filter.employee = { $in: employeeIds };
-      } else {
-        filter.employee = { $in: [] };
-      }
+      if (employee) filter.employee = employee;
     } else if (loggedInUser.role === "ADMIN") {
       // If branch is provided, filter by it. If not, only show company-level (no branch)
       if (branch) {
@@ -203,18 +187,67 @@ export class AttendanceController {
       } else {
         filter.branch = { $in: [null, undefined] };
       }
-    } else if (branch) {
-      filter.branch = branch;
+      if (employee) filter.employee = employee;
+    } else {
+      if (branch) filter.branch = branch;
+      if (employee) filter.employee = employee;
+    }
+
+    // Role-based department restriction for sub-accounts
+    if (!loggedInUser.allDepartmentsAccess && loggedInUser.accessibleDepartments?.length > 0) {
+      const deptEmployees = await Employee.find({
+        company: loggedInUser.company,
+        department: { $in: loggedInUser.accessibleDepartments },
+        isDeleted: false,
+      })
+        .select("_id")
+        .lean();
+
+      const empIds = deptEmployees.map((e) => e._id);
+      if (employee) {
+        if (!empIds.map((id) => id.toString()).includes(employee.toString())) {
+          filter.employee = { $in: [] };
+        } else {
+          filter.employee = employee;
+        }
+      } else {
+        filter.employee = { $in: empIds };
+      }
     }
 
     if (status) filter.status = status;
 
-    const timeZone = getDefaultTimeZone();
-    const [sy, sm, sd] = String(startDate).split("-").map(Number);
-    const [ey, em, ed] = String(endDate).split("-").map(Number);
+    const parseDate = (dateStr: string) => {
+      const parts = dateStr.split("-");
+      if (parts.length === 3) {
+        // Handle YYYY-MM-DD
+        if (parts[0].length === 4) return { y: Number(parts[0]), m: Number(parts[1]), d: Number(parts[2]) };
+        // Handle DD-MM-YYYY
+        if (parts[2].length === 4) return { y: Number(parts[2]), m: Number(parts[1]), d: Number(parts[0]) };
+      }
+      return { y: 0, m: 0, d: 0 };
+    };
 
-    const start = zonedDateTimeToUtc(sy, sm, sd, 0, 0, 0, 0, timeZone);
-    const end = zonedDateTimeToUtc(ey, em, ed, 23, 59, 59, 999, timeZone);
+    const sDate = parseDate(String(startDate));
+    const eDate = parseDate(String(endDate));
+
+    const timeZone = getDefaultTimeZone();
+    const start = zonedDateTimeToUtc(sDate.y, sDate.m, sDate.d, 0, 0, 0, 0, timeZone);
+    const end = zonedDateTimeToUtc(eDate.y, eDate.m, eDate.d, 23, 59, 59, 999, timeZone);
+
+    // Ensure branch and company are properly typed as ObjectIds
+    if (filter.branch && typeof filter.branch === 'string') {
+        filter.branch = new Employee.db.base.Types.ObjectId(filter.branch);
+    }
+    if (filter.company && typeof filter.company === 'string') {
+        filter.company = new Employee.db.base.Types.ObjectId(filter.company);
+    }
+    if (filter.employee && typeof filter.employee === 'string') {
+        filter.employee = new Employee.db.base.Types.ObjectId(filter.employee);
+    }
+
+    console.log("[Attendance DEBUG] Final Filter:", JSON.stringify(filter, null, 2));
+    console.log("[Attendance DEBUG] UTC Range:", start.toISOString(), "to", end.toISOString());
 
     const result = await AttendanceService.getAttendanceByDateRange(filter, start, end, {
       page: Number(page) || 1,
@@ -225,6 +258,20 @@ export class AttendanceController {
       statusCode: httpStatus.OK,
       success: true,
       message: "Attendance fetched successfully",
+      data: result,
+    });
+  });
+
+  static triggerAttendanceCheck = catchAsync(async (req, res) => {
+    const { daysAgo } = req.query;
+    const { runAttendanceCheck } = require("../../jobs/attendance.cron");
+    
+    const result = await runAttendanceCheck(Number(daysAgo) || 1);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: `Attendance check completed. ${result.markedCount} absent records created.`,
       data: result,
     });
   });

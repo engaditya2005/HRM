@@ -34,6 +34,7 @@ const employeeProfileSchema = zod_1.z
     }),
     basicSalary: zod_1.z.number().nonnegative(),
     employmentType: zod_1.z.enum(EMPLOYMENT_TYPES),
+    geofenceEnabled: zod_1.z.boolean().optional(),
 })
     .strict();
 const createStaffSchema = zod_1.z
@@ -44,9 +45,13 @@ const createStaffSchema = zod_1.z
         email: zod_1.z.string().email().trim(),
         phone: zod_1.z.string().min(7).max(20).trim(),
         password: zod_1.z.string().min(6).max(100),
-        role: zod_1.z.enum(["HR", "JUNIOR_ADMIN", "EMPLOYEE"]),
+        role: zod_1.z.enum(["HR", "JUNIOR_ADMIN", "EMPLOYEE", "ADMIN", "MANAGER"]),
         permissions: zod_1.z.array(zod_1.z.string().min(1)).optional(),
         employee: employeeProfileSchema.optional(),
+        accessibleDepartments: zod_1.z.array(zod_1.z.string()).optional(),
+        allDepartmentsAccess: zod_1.z.boolean().optional(),
+        company: zod_1.z.string().optional().nullable(),
+        branch: zod_1.z.string().optional().nullable(),
     })
         .strict()
         .superRefine((data, ctx) => {

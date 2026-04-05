@@ -47,11 +47,11 @@ export class UserController {
     } else if (loggedInUser.role === 'ADMIN') {
       payload.company = loggedInUser.company;
 
-      if (payload.role !== 'JUNIOR_ADMIN' && payload.role !== 'HR') {
+      if (payload.role !== 'JUNIOR_ADMIN' && payload.role !== 'HR' && payload.role !== 'MANAGER') {
         throw new AppError(
           HttpStatusCode.Forbidden,
           'Permission Denied',
-          'ADMIN can only create JUNIOR_ADMIN or HR users'
+          'ADMIN can only create JUNIOR_ADMIN, HR, or MANAGER users'
         );
       }
 
@@ -59,7 +59,7 @@ export class UserController {
         throw new AppError(
           HttpStatusCode.BadRequest,
           'Request Failed',
-          'Permissions required for JUNIOR_ADMIN/HR'
+          'Permissions required for JUNIOR_ADMIN/HR/MANAGER'
         );
       }
 
@@ -155,55 +155,18 @@ export class UserController {
     const { id } = req.params;
     const loggedInUser = res.locals.user;
 
-    if (!id) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        'Request Failed',
-        'User ID is required'
-      );
-    }
-
     const userId = Array.isArray(id) ? id[0] : id;
     const user = await UserService.findUserById(userId);
 
     if (
       loggedInUser.role !== 'SUPER_ADMIN' &&
-      user.company?._id?.toString() !== loggedInUser.company?.toString()
+      user.company?._id?.toString() !== (loggedInUser.company?._id || loggedInUser.company)?.toString()
     ) {
       throw new AppError(
         HttpStatusCode.Forbidden,
         'Forbidden',
         'You cannot access this user'
       );
-    }
-
-    if (
-      loggedInUser.role === 'ADMIN' &&
-      user.role !== 'JUNIOR_ADMIN' &&
-      user.role !== 'HR'
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        'Forbidden',
-        'ADMIN can only access JUNIOR_ADMIN/HR profiles'
-      );
-    }
-    if (loggedInUser.role === 'JUNIOR_ADMIN') {
-      const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-      if (!allowedRoles.includes(user.role)) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'JUNIOR_ADMIN can only access JUNIOR_ADMIN/HR/EMPLOYEE profiles'
-        );
-      }
-      if (user.branch?._id?.toString() !== loggedInUser.branch?.toString()) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'You can only access employees from your branch'
-        );
-      }
     }
 
     sendResponse(res, {
@@ -225,7 +188,16 @@ export class UserController {
     }
 
     if (loggedInUser.role === 'ADMIN') {
-      filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
+      if (role) {
+        if (typeof role === 'string' && role.includes(',')) {
+          filter.role = { $in: role.split(',') };
+        } else {
+          filter.role = role;
+        }
+      } else {
+        filter.role = 'EMPLOYEE';
+      }
+
       const branchQuery = req.query.branch;
       if (branchQuery) {
         filter.branch = branchQuery;
@@ -237,10 +209,22 @@ export class UserController {
       loggedInUser.role === 'BRANCH_ADMIN' ||
       (loggedInUser.role === 'HR' && loggedInUser.branch)
     ) {
-      filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
+      if (role) {
+        if (typeof role === 'string' && role.includes(',')) {
+          filter.role = { $in: role.split(',') };
+        } else {
+          filter.role = role;
+        }
+      } else {
+        filter.role = 'EMPLOYEE';
+      }
       filter.branch = loggedInUser.branch;
     } else if (role) {
-      filter.role = role;
+      if (typeof role === 'string' && role.includes(',')) {
+        filter.role = { $in: role.split(',') };
+      } else {
+        filter.role = role;
+      }
     }
 
     if (loggedInUser.role === 'SUPER_ADMIN' && company) {
@@ -273,14 +257,6 @@ export class UserController {
     const payload = req.body;
     const loggedInUser = res.locals.user;
 
-    if (!id) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        'Request Failed',
-        'User ID is required'
-      );
-    }
-
     const userId = Array.isArray(id) ? id[0] : id;
     const existingUser = await UserService.findUserById(userId);
 
@@ -293,52 +269,6 @@ export class UserController {
         'Forbidden',
         'You cannot update this user'
       );
-    }
-
-    if (payload.role === 'SUPER_ADMIN') {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        'Permission Denied',
-        'Cannot assign SUPER_ADMIN role'
-      );
-    }
-
-    if (loggedInUser.role === 'ADMIN') {
-      if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR') {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'ADMIN can only update JUNIOR_ADMIN/HR profiles'
-        );
-      }
-      payload.company = loggedInUser.company;
-    } else if (loggedInUser.role === 'JUNIOR_ADMIN') {
-      const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-      if (!allowedRoles.includes(existingUser.role)) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'JUNIOR_ADMIN can only update JUNIOR_ADMIN/HR/EMPLOYEE users'
-        );
-      }
-
-      if (existingUser.branch?._id?.toString() !== loggedInUser.branch?.toString()) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'You can only update employees from your branch'
-        );
-      }
-
-      if (payload.role && !allowedRoles.includes(payload.role)) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'You can only assign JUNIOR_ADMIN/HR/EMPLOYEE roles'
-        );
-      }
-      payload.company = loggedInUser.company;
-      payload.branch = loggedInUser.branch;
     }
 
     const updatedUser = await UserService.updateUser({ _id: userId }, payload);
@@ -355,14 +285,6 @@ export class UserController {
     const { id } = req.params;
     const { password, confirmPassword } = req.body as { password: string; confirmPassword: string };
     const loggedInUser = res.locals.user;
-
-    if (!id) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        'Request Failed',
-        'User ID is required'
-      );
-    }
 
     if (password !== confirmPassword) {
       throw new AppError(
@@ -386,32 +308,6 @@ export class UserController {
       );
     }
 
-    if (loggedInUser.role === 'ADMIN') {
-      if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR') {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'ADMIN can only reset JUNIOR_ADMIN/HR passwords'
-        );
-      }
-    } else if (loggedInUser.role === 'JUNIOR_ADMIN') {
-      const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-      if (!allowedRoles.includes(existingUser.role)) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'JUNIOR_ADMIN can only reset JUNIOR_ADMIN/HR/EMPLOYEE passwords'
-        );
-      }
-      if (existingUser.branch?._id?.toString() !== loggedInUser.branch?.toString()) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'You can only reset passwords for your branch users'
-        );
-      }
-    }
-
     await UserService.updateUser({ _id: userId }, { password });
 
     sendResponse(res, {
@@ -426,14 +322,6 @@ export class UserController {
     const { id } = req.params;
     const loggedInUser = res.locals.user;
 
-    if (!id) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        'Request Failed',
-        'User ID is required'
-      );
-    }
-
     const userId = Array.isArray(id) ? id[0] : id;
     const existingUser = await UserService.findUserById(userId);
 
@@ -446,35 +334,6 @@ export class UserController {
         'Forbidden',
         'You cannot delete this user'
       );
-    }
-
-    if (
-      loggedInUser.role === 'ADMIN' &&
-      existingUser.role !== 'JUNIOR_ADMIN' &&
-      existingUser.role !== 'HR'
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        'Forbidden',
-        'ADMIN can only delete JUNIOR_ADMIN/HR profiles'
-      );
-    }
-    if (loggedInUser.role === 'JUNIOR_ADMIN') {
-      const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-      if (!allowedRoles.includes(existingUser.role)) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'JUNIOR_ADMIN can only delete JUNIOR_ADMIN/HR/EMPLOYEE users'
-        );
-      }
-      if (existingUser.branch?._id?.toString() !== loggedInUser.branch?.toString()) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          'Forbidden',
-          'You can only delete employees from your branch'
-        );
-      }
     }
 
     const user = await UserService.deleteUserById(userId);
@@ -501,20 +360,7 @@ export class UserController {
     }
 
     if (loggedInUser.role === 'ADMIN') {
-      filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
-      const branchQuery = req.query.branch;
-      if (branchQuery) {
-        filter.branch = branchQuery;
-      } else {
-        filter.branch = { $in: [null, undefined] };
-      }
-    } else if (
-      loggedInUser.role === 'JUNIOR_ADMIN' ||
-      loggedInUser.role === 'BRANCH_ADMIN' ||
-      (loggedInUser.role === 'HR' && loggedInUser.branch)
-    ) {
-      filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
-      filter.branch = loggedInUser.branch;
+      filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE', 'MANAGER'] };
     } else if (role) {
       filter.role = role;
     }

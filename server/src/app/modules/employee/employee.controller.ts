@@ -4,6 +4,8 @@ import sendResponse from "../../utils/sendResponse";
 import httpStatus from "http-status";
 import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
+import { Types } from "mongoose";
+import Employee from "./employee.model";
 
 export class EmployeeController {
   static createEmployee = catchAsync(async (req, res) => {
@@ -60,7 +62,6 @@ export class EmployeeController {
     ) {
       filter.branch = loggedInUser.branch;
     } else if (loggedInUser.role === "ADMIN") {
-      // If branch is provided, filter by it. If not, only show company-level (no branch)
       if (branch) {
         filter.branch = branch;
       } else {
@@ -70,7 +71,22 @@ export class EmployeeController {
       filter.branch = branch;
     }
 
-    if (department) filter.department = department;
+    // Role-based department restriction for sub-accounts
+    if (!loggedInUser.allDepartmentsAccess && loggedInUser.accessibleDepartments?.length > 0) {
+      const allowedDepts = loggedInUser.accessibleDepartments.map((id: any) => id.toString());
+      if (department) {
+        if (!allowedDepts.includes(department.toString())) {
+          filter.department = { $in: [] };
+        } else {
+          filter.department = department;
+        }
+      } else {
+        filter.department = { $in: loggedInUser.accessibleDepartments };
+      }
+    } else if (department) {
+      filter.department = department;
+    }
+
     if (employmentStatus) filter.employmentStatus = employmentStatus;
     if (employmentType) filter.employmentType = employmentType;
 
@@ -99,26 +115,7 @@ export class EmployeeController {
 
   static getEmployeeById = catchAsync(async (req, res) => {
     const { id } = req.params;
-    const loggedInUser = res.locals.user;
-
-    const employeeId = Array.isArray(id) ? id[0] : id;
-    const employee = await EmployeeService.getEmployeeById(employeeId);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      employee.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You cannot access this employee");
-    }
-
-    if (
-      (loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-      employee.branch?._id?.toString() !== loggedInUser.branch?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only access employees from your branch");
-    }
+    const employee = await EmployeeService.getEmployeeById(id as string);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -128,38 +125,34 @@ export class EmployeeController {
     });
   });
 
+  static getMyProfile = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const employee = await EmployeeService.getEmployeeByUserId(loggedInUser._id);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Profile fetched successfully",
+      data: employee,
+    });
+  });
+
+  static updateMyProfile = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const payload = req.body;
+    const employee = await EmployeeService.updateEmployeeByUserId(loggedInUser._id, payload);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Profile updated successfully",
+      data: employee,
+    });
+  });
+
   static updateEmployee = catchAsync(async (req, res) => {
     const { id } = req.params;
     const payload = req.body;
-    const loggedInUser = res.locals.user;
-
-    const existingEmployee = await EmployeeService.getEmployeeById(id as string);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingEmployee.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You cannot update this employee");
-    }
-
-    if (
-      (loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-      existingEmployee.branch?._id?.toString() !== loggedInUser.branch?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
-    }
-
-    if (
-      loggedInUser.role === "JUNIOR_ADMIN" ||
-      loggedInUser.role === "BRANCH_ADMIN" ||
-      (loggedInUser.role === "HR" && loggedInUser.branch)
-    ) {
-      payload.branch = loggedInUser.branch;
-      payload.company = loggedInUser.company;
-    }
-
     const employee = await EmployeeService.updateEmployee(id as string, payload);
 
     sendResponse(res, {
@@ -172,26 +165,6 @@ export class EmployeeController {
 
   static deleteEmployee = catchAsync(async (req, res) => {
     const { id } = req.params;
-    const loggedInUser = res.locals.user;
-
-    const existingEmployee = await EmployeeService.getEmployeeById(id as string);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingEmployee.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You cannot delete this employee");
-    }
-
-    if (
-      (loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-      existingEmployee.branch?._id?.toString() !== loggedInUser.branch?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only delete employees from your branch");
-    }
-
     await EmployeeService.deleteEmployee(id as string);
 
     sendResponse(res, {
@@ -202,73 +175,11 @@ export class EmployeeController {
     });
   });
 
-  static toggleEmployeeStatus = catchAsync(async (req, res) => {
-    const { id } = req.params;
-    const { isActive } = req.body;
-    const loggedInUser = res.locals.user;
-
-    const existingEmployee = await EmployeeService.getEmployeeById(id as string);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingEmployee.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You cannot update this employee");
-    }
-
-    if (
-      (loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-      existingEmployee.branch?._id?.toString() !== loggedInUser.branch?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
-    }
-
-    const employee = await EmployeeService.toggleEmployeeStatus(id as string, isActive);
-
-    sendResponse(res, {
-      statusCode: httpStatus.OK,
-      success: true,
-      message: `Employee ${isActive ? "activated" : "deactivated"} successfully`,
-      data: employee,
-    });
-  });
-
-  static getEmployeesDropdown = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
-    const companyId = req.query.company || loggedInUser.company;
-    const departmentId = req.query.department as string | undefined;
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      companyId?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
-    }
-
-    const branchId =
-      loggedInUser.role === "JUNIOR_ADMIN" ||
-      loggedInUser.role === "BRANCH_ADMIN" ||
-      (loggedInUser.role === "HR" && loggedInUser.branch)
-        ? loggedInUser.branch
-        : undefined;
-
-    const employees = await EmployeeService.getEmployeesDropdown(companyId, departmentId, branchId);
-
-    sendResponse(res, {
-      statusCode: httpStatus.OK,
-      success: true,
-      message: "Employees fetched successfully",
-      data: employees,
-    });
-  });
-
   static getEmployeeStats = catchAsync(async (req, res) => {
     const loggedInUser = res.locals.user;
     const companyId = loggedInUser.role === "SUPER_ADMIN" ? req.query.company : loggedInUser.company;
 
-    const stats = await EmployeeService.getEmployeeStats(companyId);
+    const stats = await EmployeeService.getEmployeeStats(companyId as string);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -280,36 +191,57 @@ export class EmployeeController {
 
   static countEmployees = catchAsync(async (req, res) => {
     const loggedInUser = res.locals.user;
-
     const filter: Record<string, any> = {};
 
     if (loggedInUser.role !== "SUPER_ADMIN") {
       filter.company = loggedInUser.company;
     }
 
-    if (
-      loggedInUser.role === "JUNIOR_ADMIN" ||
-      loggedInUser.role === "BRANCH_ADMIN" ||
-      (loggedInUser.role === "HR" && loggedInUser.branch)
-    ) {
-      filter.branch = loggedInUser.branch;
-    }
-
-    const total = await EmployeeService.countEmployees(filter);
+    const count = await EmployeeService.countEmployees(filter);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
       success: true,
-      message: "Employees count fetched successfully",
-      data: { total },
+      message: "Employee count fetched successfully",
+      data: { count },
+    });
+  });
+
+  static toggleEmployeeStatus = catchAsync(async (req, res) => {
+    const { id } = req.params;
+    const { isActive } = req.body;
+    const employee = await EmployeeService.toggleEmployeeStatus(id as string, isActive);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Employee status updated successfully",
+      data: employee,
+    });
+  });
+
+  static getEmployeesDropdown = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const companyId = loggedInUser.role === "SUPER_ADMIN" ? req.query.company : loggedInUser.company;
+    const { department, branch } = req.query;
+
+    const result = await EmployeeService.getEmployeesDropdown(
+      companyId as string,
+      department as string,
+      branch as string
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Employees fetched successfully",
+      data: result,
     });
   });
 
   static generateEmployeeId = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
-    const companyId = req.query.company || loggedInUser.company;
-
-    const employeeId = await EmployeeService.generateEmployeeId(companyId);
+    const companyId = req.query.company || res.locals.user.company;
+    const employeeId = await EmployeeService.generateEmployeeId(companyId as string);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -317,24 +249,5 @@ export class EmployeeController {
       message: "Employee ID generated successfully",
       data: { employeeId },
     });
-  });
-
-  static getMyProfile = catchAsync(async (_req, res) => {
-    const loggedInUser = res.locals.user;
-    const employee = await EmployeeService.getEmployeeByUserId(loggedInUser._id);
-
-    sendResponse(res, {
-      statusCode: httpStatus.OK,
-      success: true,
-      message: "My profile fetched successfully",
-      data: employee,
-    });
-  });
-
-  static updateMyProfile = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
-    // Employees should not be able to self-edit their profile; view-only.
-    throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Profile is view-only. Contact admin to update.");
-
   });
 }

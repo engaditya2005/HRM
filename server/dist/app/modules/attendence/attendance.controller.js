@@ -124,6 +124,7 @@ AttendanceController.getTodayAttendance = (0, catchAsync_1.catchAsync)(async (re
     });
 });
 AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b;
     const { startDate, endDate, page, limit, employee, branch, status } = req.query;
     const loggedInUser = res.locals.user;
     const filter = {};
@@ -136,33 +137,79 @@ AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(asy
         loggedInUser.role === "BRANCH_ADMIN" ||
         (loggedInUser.role === "HR" && loggedInUser.branch)) {
         filter.branch = loggedInUser.branch;
-        // Fallback: if legacy attendance records don't store branch,
-        // filter via employees belonging to this branch.
-        const branchEmployees = await employee_model_1.default.find({
+        if (employee)
+            filter.employee = employee;
+    }
+    else if (loggedInUser.role === "ADMIN") {
+        // If branch is provided, filter by it. If not, only show company-level (no branch)
+        if (branch) {
+            filter.branch = branch;
+        }
+        else {
+            filter.branch = { $in: [null, undefined] };
+        }
+        if (employee)
+            filter.employee = employee;
+    }
+    else {
+        if (branch)
+            filter.branch = branch;
+        if (employee)
+            filter.employee = employee;
+    }
+    // Role-based department restriction for sub-accounts
+    if (!loggedInUser.allDepartmentsAccess && ((_b = loggedInUser.accessibleDepartments) === null || _b === void 0 ? void 0 : _b.length) > 0) {
+        const deptEmployees = await employee_model_1.default.find({
             company: loggedInUser.company,
-            branch: loggedInUser.branch,
+            department: { $in: loggedInUser.accessibleDepartments },
             isDeleted: false,
         })
             .select("_id")
             .lean();
-        const employeeIds = branchEmployees.map((e) => e._id);
-        if (employeeIds.length) {
-            filter.employee = { $in: employeeIds };
+        const empIds = deptEmployees.map((e) => e._id);
+        if (employee) {
+            if (!empIds.map((id) => id.toString()).includes(employee.toString())) {
+                filter.employee = { $in: [] };
+            }
+            else {
+                filter.employee = employee;
+            }
         }
         else {
-            filter.employee = { $in: [] };
+            filter.employee = { $in: empIds };
         }
-    }
-    else if (branch) {
-        filter.branch = branch;
     }
     if (status)
         filter.status = status;
+    const parseDate = (dateStr) => {
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+            // Handle YYYY-MM-DD
+            if (parts[0].length === 4)
+                return { y: Number(parts[0]), m: Number(parts[1]), d: Number(parts[2]) };
+            // Handle DD-MM-YYYY
+            if (parts[2].length === 4)
+                return { y: Number(parts[2]), m: Number(parts[1]), d: Number(parts[0]) };
+        }
+        return { y: 0, m: 0, d: 0 };
+    };
+    const sDate = parseDate(String(startDate));
+    const eDate = parseDate(String(endDate));
     const timeZone = (0, timezone_1.getDefaultTimeZone)();
-    const [sy, sm, sd] = String(startDate).split("-").map(Number);
-    const [ey, em, ed] = String(endDate).split("-").map(Number);
-    const start = zonedDateTimeToUtc(sy, sm, sd, 0, 0, 0, 0, timeZone);
-    const end = zonedDateTimeToUtc(ey, em, ed, 23, 59, 59, 999, timeZone);
+    const start = zonedDateTimeToUtc(sDate.y, sDate.m, sDate.d, 0, 0, 0, 0, timeZone);
+    const end = zonedDateTimeToUtc(eDate.y, eDate.m, eDate.d, 23, 59, 59, 999, timeZone);
+    // Ensure branch and company are properly typed as ObjectIds
+    if (filter.branch && typeof filter.branch === 'string') {
+        filter.branch = new employee_model_1.default.db.base.Types.ObjectId(filter.branch);
+    }
+    if (filter.company && typeof filter.company === 'string') {
+        filter.company = new employee_model_1.default.db.base.Types.ObjectId(filter.company);
+    }
+    if (filter.employee && typeof filter.employee === 'string') {
+        filter.employee = new employee_model_1.default.db.base.Types.ObjectId(filter.employee);
+    }
+    console.log("[Attendance DEBUG] Final Filter:", JSON.stringify(filter, null, 2));
+    console.log("[Attendance DEBUG] UTC Range:", start.toISOString(), "to", end.toISOString());
     const result = await attendance_service_1.AttendanceService.getAttendanceByDateRange(filter, start, end, {
         page: Number(page) || 1,
         limit: Number(limit) || 31,
@@ -171,6 +218,17 @@ AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(asy
         statusCode: http_status_1.default.OK,
         success: true,
         message: "Attendance fetched successfully",
+        data: result,
+    });
+});
+AttendanceController.triggerAttendanceCheck = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const { daysAgo } = req.query;
+    const { runAttendanceCheck } = require("../../jobs/attendance.cron");
+    const result = await runAttendanceCheck(Number(daysAgo) || 1);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: `Attendance check completed. ${result.markedCount} absent records created.`,
         data: result,
     });
 });

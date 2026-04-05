@@ -96,6 +96,7 @@ export async function runAttendanceCheck(daysAgo = 1): Promise<{ markedCount: nu
       employee: emp._id,
       company: emp.company,
       branch: emp.branch,
+      department: emp.department,
       date: startOfDay,
       status: missingStatus,
       checkInMethod: "Manual",

@@ -121,6 +121,10 @@ class LeaveTypeService {
             UPDATE LEAVE TYPE
        ============================= */
     static async updateLeaveType(_id, payload) {
+        const existingLeaveType = await leaveType_model_1.default.findById(_id);
+        if (!existingLeaveType) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Leave type not found!");
+        }
         const leaveType = await leaveType_model_1.default.findByIdAndUpdate(_id, {
             ...payload,
             ...(payload.code ? { code: payload.code.toUpperCase() } : {}),
@@ -128,20 +132,18 @@ class LeaveTypeService {
         if (!leaveType) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Leave type not found!");
         }
-        // If totalLeaves changed, we should update all employee balances (increase only)
-        if (payload.totalLeaves !== undefined) {
+        // Only sync balances if totalLeaves actually changed
+        if (payload.totalLeaves !== undefined && payload.totalLeaves !== existingLeaveType.totalLeaves) {
             const year = new Date().getFullYear();
-            // Update totalLeaves and recalculate remainingLeaves (remaining = total - used)
-            await employeeLeaveBalance_model_1.default.updateMany({ leaveType: _id, year }, [
-                {
-                    $set: {
-                        totalLeaves: payload.totalLeaves,
-                        remainingLeaves: {
-                            $max: [0, { $subtract: [payload.totalLeaves, "$usedLeaves"] }],
-                        },
-                    },
-                },
-            ]);
+            // Fetch and update each balance to avoid pipeline update errors in some environments
+            // and to ensure all hooks/logic are applied correctly.
+            const balances = await employeeLeaveBalance_model_1.default.find({ leaveType: _id, year });
+            for (const balance of balances) {
+                balance.totalLeaves = payload.totalLeaves;
+                // recalculate remaining based on known used
+                balance.remainingLeaves = Math.max(0, payload.totalLeaves - (balance.usedLeaves || 0));
+                await balance.save();
+            }
         }
         return leaveType;
     }

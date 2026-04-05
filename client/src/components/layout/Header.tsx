@@ -50,7 +50,7 @@ const AppHeader = () => {
       <div className="flex items-center gap-2 flex-1">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 h-4" />
- 
+
         {dashboardTitle && (
           <div className="flex flex-col min-w-0 max-w-[260px] leading-tight">
             <div className="flex items-center gap-2 min-w-0">
@@ -62,7 +62,7 @@ const AppHeader = () => {
               )}
             </div>
             <p className="text-xs text-slate-500 truncate">
-               {user?.name}
+              {user?.name}
               {user?.email ? ` • ${user.email}` : ''}
             </p>
           </div>
@@ -151,6 +151,12 @@ const AppHeader = () => {
               >
                 <ArrowLeft className="w-4 h-4" />
                 Switch Back to {originalUser?.name}
+              </DropdownMenuItem>
+            )}
+            {(user?.role === 'ADMIN' || user?.role === 'BRANCH_ADMIN' || user?.role === 'HR') && (
+              <DropdownMenuItem onClick={() => navigate('/admin-accounts')}>
+                <Users className="w-4 h-4" />
+                Admin Accounts
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => navigate('/settings')}>

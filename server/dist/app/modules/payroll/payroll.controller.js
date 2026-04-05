@@ -69,6 +69,7 @@ PayrollController.bulkGeneratePayroll = (0, catchAsync_1.catchAsync)(async (req,
         GET ALL PAYROLLS
    ============================= */
 PayrollController.getAllPayrolls = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b;
     const { page, limit, month, year, paymentStatus, employee } = req.query;
     const loggedInUser = res.locals.user;
     const filter = {};
@@ -81,14 +82,37 @@ PayrollController.getAllPayrolls = (0, catchAsync_1.catchAsync)(async (req, res)
         (loggedInUser.role === "HR" && loggedInUser.branch)) {
         filter.branch = loggedInUser.branch;
     }
+    // Role-based department restriction for sub-accounts
+    if (!loggedInUser.allDepartmentsAccess && ((_b = loggedInUser.accessibleDepartments) === null || _b === void 0 ? void 0 : _b.length) > 0) {
+        const deptEmployees = await employee_model_1.default.find({
+            company: loggedInUser.company,
+            department: { $in: loggedInUser.accessibleDepartments },
+            isDeleted: false,
+        })
+            .select("_id")
+            .lean();
+        const empIds = deptEmployees.map((e) => e._id);
+        if (employee) {
+            if (!empIds.map((id) => id.toString()).includes(employee.toString())) {
+                filter.employee = { $in: [] };
+            }
+            else {
+                filter.employee = employee;
+            }
+        }
+        else {
+            filter.employee = { $in: empIds };
+        }
+    }
+    else if (employee) {
+        filter.employee = employee;
+    }
     if (month)
         filter.month = Number(month);
     if (year)
         filter.year = Number(year);
     if (paymentStatus)
         filter.paymentStatus = paymentStatus;
-    if (employee)
-        filter.employee = employee;
     const result = await payroll_service_1.PayrollService.getAllPayrolls(filter, {
         page: Number(page) || 1,
         limit: Number(limit) || 10,

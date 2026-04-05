@@ -140,7 +140,7 @@ const UserList = () => {
       const query = hasRole('SUPER_ADMIN')
         ? '?role=ADMIN'
         : hasRole('ADMIN')
-          ? '?role=JUNIOR_ADMIN'
+          ? ''
           : '';
       const response = await api.get(`/users${query}`);
       setUsers(response.data.data.users || []);

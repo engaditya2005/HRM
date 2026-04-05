@@ -199,5 +199,11 @@ router.patch(
   AttendanceController.regularizeAttendance
 );
 
-export default router;
+// Manual trigger for attendance cron check (for testing/recovery)
+router.get(
+  "/trigger-check",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN"),
+  AttendanceController.triggerAttendanceCheck
+);
 
+export default router;

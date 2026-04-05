@@ -116,4 +116,6 @@ router.patch("/:id/regularize", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_
         regularizationReason: zod_1.z.string(),
     }),
 })), attendance_controller_1.AttendanceController.regularizeAttendance);
+// Manual trigger for attendance cron check (for testing/recovery)
+router.get("/trigger-check", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN"), attendance_controller_1.AttendanceController.triggerAttendanceCheck);
 exports.default = router;

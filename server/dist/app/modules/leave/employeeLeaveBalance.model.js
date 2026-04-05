@@ -87,10 +87,5 @@ const employeeLeaveBalanceSchema = new mongoose_1.Schema({
 employeeLeaveBalanceSchema.index({ employee: 1, leaveType: 1, year: 1 }, { unique: true });
 employeeLeaveBalanceSchema.index({ company: 1, year: 1 });
 employeeLeaveBalanceSchema.index({ branch: 1 });
-// Pre-save: keep remainingLeaves in sync
-employeeLeaveBalanceSchema.pre("save", function (next) {
-    this.remainingLeaves = this.totalLeaves - this.usedLeaves;
-    next();
-});
 const EmployeeLeaveBalance = mongoose_1.default.model("EmployeeLeaveBalance", employeeLeaveBalanceSchema);
 exports.default = EmployeeLeaveBalance;

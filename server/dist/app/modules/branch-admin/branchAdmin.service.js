@@ -16,13 +16,18 @@ const sanitizeUser = (user) => {
 };
 class BranchAdminService {
     static async createStaff(payload, loggedInUser) {
+        var _a;
         if (loggedInUser.role !== "BRANCH_ADMIN" &&
             loggedInUser.role !== "JUNIOR_ADMIN" &&
-            loggedInUser.role !== "HR") {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Permission Denied", "Only BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff");
+            loggedInUser.role !== "HR" &&
+            loggedInUser.role !== "ADMIN") {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Permission Denied", "Only ADMIN/BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff");
         }
-        if (!loggedInUser.company || !loggedInUser.branch) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Logged in branch admin must belong to a company and branch");
+        if (!loggedInUser.company) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Logged in admin must belong to a company");
+        }
+        if (loggedInUser.role !== "ADMIN" && !loggedInUser.branch) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Staff creation requires a branch for this role");
         }
         const normalizedEmail = payload.email.toLowerCase();
         const existingUser = await user_model_1.default.findOne({ email: normalizedEmail, isDeleted: false })
@@ -40,8 +45,10 @@ class BranchAdminService {
                 password: payload.password,
                 role: payload.role,
                 permissions: sanitizedPermissions,
-                company: loggedInUser.company,
-                branch: loggedInUser.branch,
+                company: payload.company || loggedInUser.company,
+                branch: payload.branch || loggedInUser.branch,
+                accessibleDepartments: payload.accessibleDepartments || [],
+                allDepartmentsAccess: (_a = payload.allDepartmentsAccess) !== null && _a !== void 0 ? _a : true,
             });
             return {
                 user: sanitizeUser(user),
@@ -88,6 +95,7 @@ class BranchAdminService {
                 joiningDate: new Date(payload.employee.joiningDate),
                 basicSalary: payload.employee.basicSalary,
                 employmentType: payload.employee.employmentType,
+                geofenceEnabled: payload.employee.geofenceEnabled,
                 company: loggedInUser.company,
                 branch: loggedInUser.branch,
                 user: createdUser._id,

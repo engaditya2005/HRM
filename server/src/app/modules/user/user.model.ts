@@ -26,6 +26,8 @@ export interface IUser extends Document {
   employee?: mongoose.Types.ObjectId;
 
   permissions: string[]; // ✅ Dynamic module permissions (for Junior Admin)
+  accessibleDepartments: mongoose.Types.ObjectId[]; // New: for department-based sub-accounts
+  allDepartmentsAccess: boolean; // New: toggle for all departments
 
   isActive: boolean;
   isDeleted: boolean;
@@ -99,6 +101,19 @@ const userSchema = new Schema<IUser>(
     permissions: {
       type: [String],
       default: [],
+    },
+
+    // ✅ New Field for Department Based Access
+    accessibleDepartments: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Department",
+      },
+    ],
+
+    allDepartmentsAccess: {
+      type: Boolean,
+      default: true,
     },
 
     isActive: {

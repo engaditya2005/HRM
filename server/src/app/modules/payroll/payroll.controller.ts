@@ -113,10 +113,33 @@ export class PayrollController {
       filter.branch = loggedInUser.branch;
     }
 
+    // Role-based department restriction for sub-accounts
+    if (!loggedInUser.allDepartmentsAccess && loggedInUser.accessibleDepartments?.length > 0) {
+      const deptEmployees = await Employee.find({
+        company: loggedInUser.company,
+        department: { $in: loggedInUser.accessibleDepartments },
+        isDeleted: false,
+      })
+        .select("_id")
+        .lean();
+
+      const empIds = deptEmployees.map((e) => e._id);
+      if (employee) {
+        if (!empIds.map((id) => id.toString()).includes(employee.toString())) {
+          filter.employee = { $in: [] };
+        } else {
+          filter.employee = employee;
+        }
+      } else {
+        filter.employee = { $in: empIds };
+      }
+    } else if (employee) {
+      filter.employee = employee;
+    }
+
     if (month) filter.month = Number(month);
     if (year) filter.year = Number(year);
     if (paymentStatus) filter.paymentStatus = paymentStatus;
-    if (employee) filter.employee = employee;
 
     const result = await PayrollService.getAllPayrolls(filter, {
       page: Number(page) || 1,
@@ -321,6 +344,7 @@ export class PayrollController {
       data: summary,
     });
   });
+
   /* =============================
           DOWNLOAD PAYSLIP (PDF)
      ============================= */
@@ -345,4 +369,3 @@ export class PayrollController {
     generatePayslipPDF(payroll, res);
   });
 }
-

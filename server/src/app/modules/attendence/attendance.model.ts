@@ -8,6 +8,7 @@ export interface IAttendance extends Document {
   employee: mongoose.Types.ObjectId;
   company: mongoose.Types.ObjectId;
   branch?: mongoose.Types.ObjectId;
+  department?: mongoose.Types.ObjectId;
   date: Date;
   
   // Check In Details
@@ -75,6 +76,10 @@ const attendanceSchema = new Schema<IAttendance>(
     branch: {
       type: Schema.Types.ObjectId,
       ref: "Branch",
+    },
+    department: {
+      type: Schema.Types.ObjectId,
+      ref: "Department",
     },
     date: {
       type: Date,

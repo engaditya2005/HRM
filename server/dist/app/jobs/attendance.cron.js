@@ -89,6 +89,7 @@ async function runAttendanceCheck(daysAgo = 1) {
             employee: emp._id,
             company: emp.company,
             branch: emp.branch,
+            department: emp.department,
             date: startOfDay,
             status: missingStatus,
             checkInMethod: "Manual",

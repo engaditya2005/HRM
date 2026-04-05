@@ -7,5 +7,5 @@ const branchAdmin_validation_1 = require("./branchAdmin.validation");
 const branchAdmin_controller_1 = require("./branchAdmin.controller");
 const router = (0, express_1.Router)();
 router.use(jwtAuth_middleware_1.verifyToken);
-router.post("/create-staff", (0, jwtAuth_middleware_1.authorizeRoles)("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(branchAdmin_validation_1.BranchAdminValidation.createStaffSchema), branchAdmin_controller_1.BranchAdminController.createStaff);
+router.post("/create-staff", (0, jwtAuth_middleware_1.authorizeRoles)("ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"), (0, auth_middleware_1.validateRequest)(branchAdmin_validation_1.BranchAdminValidation.createStaffSchema), branchAdmin_controller_1.BranchAdminController.createStaff);
 exports.default = router;

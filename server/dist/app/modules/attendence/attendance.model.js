@@ -52,6 +52,10 @@ const attendanceSchema = new mongoose_1.Schema({
         type: mongoose_1.Schema.Types.ObjectId,
         ref: "Branch",
     },
+    department: {
+        type: mongoose_1.Schema.Types.ObjectId,
+        ref: "Department",
+    },
     date: {
         type: Date,
         required: [true, "Date is required"],

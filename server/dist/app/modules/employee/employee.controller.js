@@ -9,8 +9,6 @@ const catchAsync_1 = require("../../utils/catchAsync");
 const employee_service_1 = require("./employee.service");
 const sendResponse_1 = __importDefault(require("../../utils/sendResponse"));
 const http_status_1 = __importDefault(require("http-status"));
-const AppError_1 = __importDefault(require("../../errors/AppError"));
-const axios_1 = require("axios");
 class EmployeeController {
 }
 exports.EmployeeController = EmployeeController;
@@ -36,6 +34,7 @@ EmployeeController.createEmployee = (0, catchAsync_1.catchAsync)(async (req, res
     });
 });
 EmployeeController.getAllEmployees = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b;
     const { page, limit, search, company, branch, department, employmentStatus, employmentType, } = req.query;
     const loggedInUser = res.locals.user;
     const filter = {};
@@ -50,11 +49,35 @@ EmployeeController.getAllEmployees = (0, catchAsync_1.catchAsync)(async (req, re
         (loggedInUser.role === "HR" && loggedInUser.branch)) {
         filter.branch = loggedInUser.branch;
     }
+    else if (loggedInUser.role === "ADMIN") {
+        if (branch) {
+            filter.branch = branch;
+        }
+        else {
+            filter.branch = { $in: [null, undefined] };
+        }
+    }
     else if (branch) {
         filter.branch = branch;
     }
-    if (department)
+    // Role-based department restriction for sub-accounts
+    if (!loggedInUser.allDepartmentsAccess && ((_b = loggedInUser.accessibleDepartments) === null || _b === void 0 ? void 0 : _b.length) > 0) {
+        const allowedDepts = loggedInUser.accessibleDepartments.map((id) => id.toString());
+        if (department) {
+            if (!allowedDepts.includes(department.toString())) {
+                filter.department = { $in: [] };
+            }
+            else {
+                filter.department = department;
+            }
+        }
+        else {
+            filter.department = { $in: loggedInUser.accessibleDepartments };
+        }
+    }
+    else if (department) {
         filter.department = department;
+    }
     if (employmentStatus)
         filter.employmentStatus = employmentStatus;
     if (employmentType)
@@ -80,21 +103,8 @@ EmployeeController.getAllEmployees = (0, catchAsync_1.catchAsync)(async (req, re
     });
 });
 EmployeeController.getEmployeeById = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
     const { id } = req.params;
-    const loggedInUser = res.locals.user;
-    const employeeId = Array.isArray(id) ? id[0] : id;
-    const employee = await employee_service_1.EmployeeService.getEmployeeById(employeeId);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = employee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot access this employee");
-    }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-        ((_f = (_e = employee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only access employees from your branch");
-    }
+    const employee = await employee_service_1.EmployeeService.getEmployeeById(id);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -102,28 +112,30 @@ EmployeeController.getEmployeeById = (0, catchAsync_1.catchAsync)(async (req, re
         data: employee,
     });
 });
+EmployeeController.getMyProfile = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const employee = await employee_service_1.EmployeeService.getEmployeeByUserId(loggedInUser._id);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Profile fetched successfully",
+        data: employee,
+    });
+});
+EmployeeController.updateMyProfile = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const payload = req.body;
+    const employee = await employee_service_1.EmployeeService.updateEmployeeByUserId(loggedInUser._id, payload);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Profile updated successfully",
+        data: employee,
+    });
+});
 EmployeeController.updateEmployee = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
     const { id } = req.params;
     const payload = req.body;
-    const loggedInUser = res.locals.user;
-    const existingEmployee = await employee_service_1.EmployeeService.getEmployeeById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = existingEmployee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot update this employee");
-    }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-        ((_f = (_e = existingEmployee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
-    }
-    if (loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) {
-        payload.branch = loggedInUser.branch;
-        payload.company = loggedInUser.company;
-    }
     const employee = await employee_service_1.EmployeeService.updateEmployee(id, payload);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -133,72 +145,13 @@ EmployeeController.updateEmployee = (0, catchAsync_1.catchAsync)(async (req, res
     });
 });
 EmployeeController.deleteEmployee = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
     const { id } = req.params;
-    const loggedInUser = res.locals.user;
-    const existingEmployee = await employee_service_1.EmployeeService.getEmployeeById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = existingEmployee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot delete this employee");
-    }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-        ((_f = (_e = existingEmployee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only delete employees from your branch");
-    }
     await employee_service_1.EmployeeService.deleteEmployee(id);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
         message: "Employee deleted successfully",
         data: null,
-    });
-});
-EmployeeController.toggleEmployeeStatus = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
-    const { id } = req.params;
-    const { isActive } = req.body;
-    const loggedInUser = res.locals.user;
-    const existingEmployee = await employee_service_1.EmployeeService.getEmployeeById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = existingEmployee.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot update this employee");
-    }
-    if ((loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) &&
-        ((_f = (_e = existingEmployee.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You can only update employees from your branch");
-    }
-    const employee = await employee_service_1.EmployeeService.toggleEmployeeStatus(id, isActive);
-    (0, sendResponse_1.default)(res, {
-        statusCode: http_status_1.default.OK,
-        success: true,
-        message: `Employee ${isActive ? "activated" : "deactivated"} successfully`,
-        data: employee,
-    });
-});
-EmployeeController.getEmployeesDropdown = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b;
-    const loggedInUser = res.locals.user;
-    const companyId = req.query.company || loggedInUser.company;
-    const departmentId = req.query.department;
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        (companyId === null || companyId === void 0 ? void 0 : companyId.toString()) !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
-    }
-    const branchId = loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)
-        ? loggedInUser.branch
-        : undefined;
-    const employees = await employee_service_1.EmployeeService.getEmployeesDropdown(companyId, departmentId, branchId);
-    (0, sendResponse_1.default)(res, {
-        statusCode: http_status_1.default.OK,
-        success: true,
-        message: "Employees fetched successfully",
-        data: employees,
     });
 });
 EmployeeController.getEmployeeStats = (0, catchAsync_1.catchAsync)(async (req, res) => {
@@ -218,22 +171,39 @@ EmployeeController.countEmployees = (0, catchAsync_1.catchAsync)(async (req, res
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
     }
-    if (loggedInUser.role === "JUNIOR_ADMIN" ||
-        loggedInUser.role === "BRANCH_ADMIN" ||
-        (loggedInUser.role === "HR" && loggedInUser.branch)) {
-        filter.branch = loggedInUser.branch;
-    }
-    const total = await employee_service_1.EmployeeService.countEmployees(filter);
+    const count = await employee_service_1.EmployeeService.countEmployees(filter);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
-        message: "Employees count fetched successfully",
-        data: { total },
+        message: "Employee count fetched successfully",
+        data: { count },
+    });
+});
+EmployeeController.toggleEmployeeStatus = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const { id } = req.params;
+    const { isActive } = req.body;
+    const employee = await employee_service_1.EmployeeService.toggleEmployeeStatus(id, isActive);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Employee status updated successfully",
+        data: employee,
+    });
+});
+EmployeeController.getEmployeesDropdown = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const companyId = loggedInUser.role === "SUPER_ADMIN" ? req.query.company : loggedInUser.company;
+    const { department, branch } = req.query;
+    const result = await employee_service_1.EmployeeService.getEmployeesDropdown(companyId, department, branch);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Employees fetched successfully",
+        data: result,
     });
 });
 EmployeeController.generateEmployeeId = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    const loggedInUser = res.locals.user;
-    const companyId = req.query.company || loggedInUser.company;
+    const companyId = req.query.company || res.locals.user.company;
     const employeeId = await employee_service_1.EmployeeService.generateEmployeeId(companyId);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -241,19 +211,4 @@ EmployeeController.generateEmployeeId = (0, catchAsync_1.catchAsync)(async (req,
         message: "Employee ID generated successfully",
         data: { employeeId },
     });
-});
-EmployeeController.getMyProfile = (0, catchAsync_1.catchAsync)(async (_req, res) => {
-    const loggedInUser = res.locals.user;
-    const employee = await employee_service_1.EmployeeService.getEmployeeByUserId(loggedInUser._id);
-    (0, sendResponse_1.default)(res, {
-        statusCode: http_status_1.default.OK,
-        success: true,
-        message: "My profile fetched successfully",
-        data: employee,
-    });
-});
-EmployeeController.updateMyProfile = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    const loggedInUser = res.locals.user;
-    // Employees should not be able to self-edit their profile; view-only.
-    throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Profile is view-only. Contact admin to update.");
 });

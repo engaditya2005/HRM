@@ -37,11 +37,11 @@ UserController.createUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     }
     else if (loggedInUser.role === 'ADMIN') {
         payload.company = loggedInUser.company;
-        if (payload.role !== 'JUNIOR_ADMIN' && payload.role !== 'HR') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Permission Denied', 'ADMIN can only create JUNIOR_ADMIN or HR users');
+        if (payload.role !== 'JUNIOR_ADMIN' && payload.role !== 'HR' && payload.role !== 'MANAGER') {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Permission Denied', 'ADMIN can only create JUNIOR_ADMIN, HR, or MANAGER users');
         }
         if (!payload.permissions || payload.permissions.length === 0) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'Permissions required for JUNIOR_ADMIN/HR');
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'Permissions required for JUNIOR_ADMIN/HR/MANAGER');
         }
         if (payload.branch) {
             const branch = await branch_model_1.default.findById(payload.branch).lean();
@@ -92,31 +92,14 @@ UserController.createUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     });
 });
 UserController.getUserById = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
+    var _b, _c, _d, _e;
     const { id } = req.params;
     const loggedInUser = res.locals.user;
-    if (!id) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'User ID is required');
-    }
     const userId = Array.isArray(id) ? id[0] : id;
     const user = await user_service_1.UserService.findUserById(userId);
     if (loggedInUser.role !== 'SUPER_ADMIN' &&
-        ((_c = (_b = user.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
+        ((_c = (_b = user.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_e = (((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d._id) || loggedInUser.company)) === null || _e === void 0 ? void 0 : _e.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot access this user');
-    }
-    if (loggedInUser.role === 'ADMIN' &&
-        user.role !== 'JUNIOR_ADMIN' &&
-        user.role !== 'HR') {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only access JUNIOR_ADMIN/HR profiles');
-    }
-    if (loggedInUser.role === 'JUNIOR_ADMIN') {
-        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-        if (!allowedRoles.includes(user.role)) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only access JUNIOR_ADMIN/HR/EMPLOYEE profiles');
-        }
-        if (((_f = (_e = user.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only access employees from your branch');
-        }
     }
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -133,16 +116,48 @@ UserController.getUserList = (0, catchAsync_1.catchAsync)(async (req, res) => {
         filter.company = loggedInUser.company;
     }
     if (loggedInUser.role === 'ADMIN') {
-        filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
+        if (role) {
+            if (typeof role === 'string' && role.includes(',')) {
+                filter.role = { $in: role.split(',') };
+            }
+            else {
+                filter.role = role;
+            }
+        }
+        else {
+            filter.role = 'EMPLOYEE';
+        }
+        const branchQuery = req.query.branch;
+        if (branchQuery) {
+            filter.branch = branchQuery;
+        }
+        else {
+            filter.branch = { $in: [null, undefined] };
+        }
     }
     else if (loggedInUser.role === 'JUNIOR_ADMIN' ||
         loggedInUser.role === 'BRANCH_ADMIN' ||
         (loggedInUser.role === 'HR' && loggedInUser.branch)) {
-        filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
+        if (role) {
+            if (typeof role === 'string' && role.includes(',')) {
+                filter.role = { $in: role.split(',') };
+            }
+            else {
+                filter.role = role;
+            }
+        }
+        else {
+            filter.role = 'EMPLOYEE';
+        }
         filter.branch = loggedInUser.branch;
     }
     else if (role) {
-        filter.role = role;
+        if (typeof role === 'string' && role.includes(',')) {
+            filter.role = { $in: role.split(',') };
+        }
+        else {
+            filter.role = role;
+        }
     }
     if (loggedInUser.role === 'SUPER_ADMIN' && company) {
         filter.company = company;
@@ -166,41 +181,15 @@ UserController.getUserList = (0, catchAsync_1.catchAsync)(async (req, res) => {
     });
 });
 UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
+    var _b, _c, _d;
     const { id } = req.params;
     const payload = req.body;
     const loggedInUser = res.locals.user;
-    if (!id) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'User ID is required');
-    }
     const userId = Array.isArray(id) ? id[0] : id;
     const existingUser = await user_service_1.UserService.findUserById(userId);
     if (loggedInUser.role !== 'SUPER_ADMIN' &&
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot update this user');
-    }
-    if (payload.role === 'SUPER_ADMIN') {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Permission Denied', 'Cannot assign SUPER_ADMIN role');
-    }
-    if (loggedInUser.role === 'ADMIN') {
-        if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only update JUNIOR_ADMIN/HR profiles');
-        }
-        payload.company = loggedInUser.company;
-    }
-    else if (loggedInUser.role === 'JUNIOR_ADMIN') {
-        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-        if (!allowedRoles.includes(existingUser.role)) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only update JUNIOR_ADMIN/HR/EMPLOYEE users');
-        }
-        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only update employees from your branch');
-        }
-        if (payload.role && !allowedRoles.includes(payload.role)) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only assign JUNIOR_ADMIN/HR/EMPLOYEE roles');
-        }
-        payload.company = loggedInUser.company;
-        payload.branch = loggedInUser.branch;
     }
     const updatedUser = await user_service_1.UserService.updateUser({ _id: userId }, payload);
     (0, sendResponse_1.default)(res, {
@@ -211,13 +200,10 @@ UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     });
 });
 UserController.resetUserPassword = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
+    var _b, _c, _d;
     const { id } = req.params;
     const { password, confirmPassword } = req.body;
     const loggedInUser = res.locals.user;
-    if (!id) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'User ID is required');
-    }
     if (password !== confirmPassword) {
         throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'Passwords do not match');
     }
@@ -226,20 +212,6 @@ UserController.resetUserPassword = (0, catchAsync_1.catchAsync)(async (req, res)
     if (loggedInUser.role !== 'SUPER_ADMIN' &&
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot reset password for this user');
-    }
-    if (loggedInUser.role === 'ADMIN') {
-        if (existingUser.role !== 'JUNIOR_ADMIN' && existingUser.role !== 'HR') {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only reset JUNIOR_ADMIN/HR passwords');
-        }
-    }
-    else if (loggedInUser.role === 'JUNIOR_ADMIN') {
-        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-        if (!allowedRoles.includes(existingUser.role)) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only reset JUNIOR_ADMIN/HR/EMPLOYEE passwords');
-        }
-        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only reset passwords for your branch users');
-        }
     }
     await user_service_1.UserService.updateUser({ _id: userId }, { password });
     (0, sendResponse_1.default)(res, {
@@ -250,31 +222,14 @@ UserController.resetUserPassword = (0, catchAsync_1.catchAsync)(async (req, res)
     });
 });
 UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e, _f, _g;
+    var _b, _c, _d;
     const { id } = req.params;
     const loggedInUser = res.locals.user;
-    if (!id) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'User ID is required');
-    }
     const userId = Array.isArray(id) ? id[0] : id;
     const existingUser = await user_service_1.UserService.findUserById(userId);
     if (loggedInUser.role !== 'SUPER_ADMIN' &&
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot delete this user');
-    }
-    if (loggedInUser.role === 'ADMIN' &&
-        existingUser.role !== 'JUNIOR_ADMIN' &&
-        existingUser.role !== 'HR') {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'ADMIN can only delete JUNIOR_ADMIN/HR profiles');
-    }
-    if (loggedInUser.role === 'JUNIOR_ADMIN') {
-        const allowedRoles = ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'];
-        if (!allowedRoles.includes(existingUser.role)) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'JUNIOR_ADMIN can only delete JUNIOR_ADMIN/HR/EMPLOYEE users');
-        }
-        if (((_f = (_e = existingUser.branch) === null || _e === void 0 ? void 0 : _e._id) === null || _f === void 0 ? void 0 : _f.toString()) !== ((_g = loggedInUser.branch) === null || _g === void 0 ? void 0 : _g.toString())) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You can only delete employees from your branch');
-        }
     }
     const user = await user_service_1.UserService.deleteUserById(userId);
     if (existingUser.role === 'EMPLOYEE') {
@@ -295,13 +250,7 @@ UserController.countUsers = (0, catchAsync_1.catchAsync)(async (req, res) => {
         filter.company = loggedInUser.company;
     }
     if (loggedInUser.role === 'ADMIN') {
-        filter.role = { $in: ['JUNIOR_ADMIN', 'HR'] };
-    }
-    else if (loggedInUser.role === 'JUNIOR_ADMIN' ||
-        loggedInUser.role === 'BRANCH_ADMIN' ||
-        (loggedInUser.role === 'HR' && loggedInUser.branch)) {
-        filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE'] };
-        filter.branch = loggedInUser.branch;
+        filter.role = { $in: ['JUNIOR_ADMIN', 'HR', 'EMPLOYEE', 'MANAGER'] };
     }
     else if (role) {
         filter.role = role;
