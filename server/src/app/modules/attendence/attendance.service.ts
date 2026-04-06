@@ -148,6 +148,7 @@ export class AttendanceService {
       employee: employeeId,
       company: employee.company,
       branch: employee.branch,
+      department: employee.department,
       date: today,
       checkIn: now,
       checkInLocation: payload.checkInLocation,
@@ -366,6 +367,7 @@ export class AttendanceService {
       .populate("employee", "employeeId firstName lastName email")
       .populate("company", "name code")
       .populate("branch", "name code")
+      .populate("department", "name code")
       .limit(limit)
       .skip(skip)
       .sort({ date: -1 })
@@ -561,4 +563,3 @@ export class AttendanceService {
     return { present, absent, late, onLeave, date: targetDate };
   }
 }
-

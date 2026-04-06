@@ -162,7 +162,7 @@ export class AttendanceController {
   });
 
   static getAttendanceByDateRange = catchAsync(async (req, res) => {
-    const { startDate, endDate, page, limit, employee, branch, status } = req.query;
+    const { startDate, endDate, page, limit, employee, branch, status, department } = req.query;
     const loggedInUser = res.locals.user;
 
     const filter: Record<string, any> = {};
@@ -216,6 +216,7 @@ export class AttendanceController {
     }
 
     if (status) filter.status = status;
+    if (department) filter.department = department;
 
     const parseDate = (dateStr: string) => {
       const parts = dateStr.split("-");
@@ -244,6 +245,9 @@ export class AttendanceController {
     }
     if (filter.employee && typeof filter.employee === 'string') {
         filter.employee = new Employee.db.base.Types.ObjectId(filter.employee);
+    }
+    if (filter.department && typeof filter.department === 'string') {
+        filter.department = new Employee.db.base.Types.ObjectId(filter.department);
     }
 
     console.log("[Attendance DEBUG] Final Filter:", JSON.stringify(filter, null, 2));

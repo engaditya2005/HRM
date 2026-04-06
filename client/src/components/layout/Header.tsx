@@ -75,6 +75,7 @@ const AppHeader = () => {
             <button
               onClick={() => {
                 switchBack();
+                navigate('/');
                 toast.success('Switched back to your account');
               }}
               className="text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors"
@@ -145,6 +146,7 @@ const AppHeader = () => {
               <DropdownMenuItem
                 onClick={() => {
                   switchBack();
+                  navigate('/');
                   toast.success('Switched back to your account');
                 }}
                 className="text-amber-500"

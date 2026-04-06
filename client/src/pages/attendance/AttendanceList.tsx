@@ -28,7 +28,9 @@ const AttendanceList = () => {
     startDate: format(new Date(), 'yyyy-MM-dd'),
     endDate: format(new Date(), 'yyyy-MM-dd'),
     status: '',
+    department: '',
   });
+  const [departments, setDepartments] = useState<any[]>([]);
   const [checkInLoading, setCheckInLoading] = useState(false);
   const [checkOutLoading, setCheckOutLoading] = useState(false);
 
@@ -44,6 +46,7 @@ const AttendanceList = () => {
           startDate: filters.startDate,
           endDate: filters.endDate,
           ...(filters.status && { status: filters.status }),
+          ...(filters.department && { department: filters.department }),
         });
         const response = await api.get(`/attendance?${params}`);
         setAttendances(response.data.data.attendances || response.data.data.data || response.data.data || []);
@@ -59,7 +62,21 @@ const AttendanceList = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [filters.startDate, filters.endDate, filters.status, hasRole, isEmployee]);
+  }, [filters.startDate, filters.endDate, filters.status, filters.department, hasRole, isEmployee]);
+
+  const fetchDepartments = useCallback(async () => {
+    try {
+      const response = await api.get('/departments');
+      const payload = response.data?.data;
+      if (Array.isArray(payload?.departments)) {
+        setDepartments(payload.departments);
+      } else if (Array.isArray(payload)) {
+        setDepartments(payload);
+      }
+    } catch (error) {
+      console.error('Failed to fetch departments:', error);
+    }
+  }, []);
 
   /* Client-side filter by employee name / ID / email */
   const filteredAttendances = useMemo(() => {
@@ -91,7 +108,10 @@ const AttendanceList = () => {
   useEffect(() => {
     fetchAttendances();
     fetchTodayAttendance();
-  }, [fetchAttendances, fetchTodayAttendance]);
+    if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')) {
+      fetchDepartments();
+    }
+  }, [fetchAttendances, fetchTodayAttendance, fetchDepartments, hasRole]);
 
   /* ── helper: get current GPS position ── */
   const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> =>
@@ -189,18 +209,19 @@ const AttendanceList = () => {
       return;
     }
 
-    const headers = ['Employee Name', 'Employee Code', 'Date', 'Check In', 'Check Out', 'Working Hours', 'Status'];
+    const headers = ['Employee Name', 'Employee Code', 'Department', 'Date', 'Check In', 'Check Out', 'Working Hours', 'Status'];
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const toRow = (record: any) => {
       const empName = typeof record.employee === 'object' ? `${record.employee.firstName} ${record.employee.lastName}` : 'Unknown';
       const empCode = typeof record.employee === 'object' ? record.employee.employeeId : '-';
+      const deptName = typeof record.department === 'object' ? record.department.name : (record.employee?.department?.name || '-');
       const date = record.date ? format(new Date(record.date), 'dd MMM yyyy') : '-';
       const checkIn = record.checkIn ? format(new Date(record.checkIn), 'hh:mm a') : '-';
       const checkOut = record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : '-';
       const hours = (record.totalHours !== undefined ? record.totalHours : record.workingHours) || 0;
       const status = record.status;
-      return [empName, empCode, date, checkIn, checkOut, hours.toFixed(2), status].map(field => `"${field}"`).join(',');
+      return [empName, empCode, deptName, date, checkIn, checkOut, hours.toFixed(2), status].map(field => `"${field}"`).join(',');
     };
 
     let csvRows: string[];
@@ -522,6 +543,18 @@ const AttendanceList = () => {
                   value={filters.status}
                   onChange={(e) =>
                     setFilters({ ...filters, status: e.target.value })
+                  }
+                />
+                <Select
+                  label="Department"
+                  options={departments.map((d) => ({
+                    value: d._id,
+                    label: d.name,
+                  }))}
+                  placeholder="All Departments"
+                  value={filters.department}
+                  onChange={(e) =>
+                    setFilters({ ...filters, department: e.target.value })
                   }
                 />
                 <div className="flex items-end">
