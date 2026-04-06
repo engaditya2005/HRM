@@ -4,6 +4,10 @@ import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
 import { UserService } from "../user/user.service";
+import Branch from "../branch/branch.model";
+import Department from "../department/department.model";
+import Designation from "../designation/designation.model";
+import Employee from "../employee/employee.model";
 
 type CreateCompanyPayload = Partial<ICompany> & {
   adminName: string;
@@ -278,6 +282,15 @@ export class CompanyService {
       );
     }
 
+    // Cascade delete related entities
+    await Promise.all([
+      Branch.updateMany({ company: _id }, { isDeleted: true }),
+      User.updateMany({ company: _id }, { isDeleted: true }),
+      Department.updateMany({ company: _id }, { isDeleted: true }),
+      Designation.updateMany({ company: _id }, { isDeleted: true }),
+      Employee.updateMany({ company: _id }, { isDeleted: true }),
+    ]);
+
     return company;
   }
 
@@ -314,4 +327,3 @@ export class CompanyService {
     return await Company.countDocuments({ ...filter, isDeleted: false });
   }
 }
-
