@@ -28,7 +28,7 @@ interface AuthState {
   hasPermission: (permission: string) => boolean;
   hasRole: (...roles: string[]) => boolean;
   switchToUser: (userId: string) => Promise<void>;
-  switchBack: () => void;
+  switchBack: () => Promise<void>;
   clearAuth: () => void;
   _refreshPromise?: Promise<boolean> | null;
 }
@@ -183,23 +183,33 @@ export const useAuthStore = create<AuthState>()(
       },
 
       switchBack: async () => {
-        const { originalUser } = get();
-        if (!originalUser) return;
+        const { isSwitched, isLoading } = get();
+        if (!isSwitched || isLoading) return;
 
-        // Restore original access token
-        const originalAccessToken = sessionStorage.getItem('originalAccessToken');
-        if (originalAccessToken) {
-          sessionStorage.setItem('accessToken', originalAccessToken);
-        } else {
-          sessionStorage.removeItem('accessToken');
+        set({ isLoading: true });
+        try {
+          const response = await api.post('/auth/switch-back');
+          const originalUser = response.data?.data?.user as User | undefined;
+          const accessToken = response.data?.data?.accessToken as string | undefined;
+
+          if (!originalUser || !accessToken) {
+            throw new Error('Failed to restore original session');
+          }
+
+          // Set original access token
+          sessionStorage.setItem('accessToken', accessToken);
+          sessionStorage.removeItem('originalAccessToken');
+
+          set({
+            user: originalUser,
+            originalUser: null,
+            isSwitched: false,
+            isLoading: false,
+          });
+        } catch (error) {
+          set({ isLoading: false });
+          throw error;
         }
-        sessionStorage.removeItem('originalAccessToken');
-
-        set({
-          user: originalUser,
-          originalUser: null,
-          isSwitched: false,
-        });
       },
     }),
     {

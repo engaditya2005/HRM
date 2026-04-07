@@ -1,9 +1,11 @@
 import Branch, { IBranch } from "./branch.model";
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
 import User from "../user/user.model";
 import { UserService } from "../user/user.service";
+import Employee from "../employee/employee.model";
+import Department from "../department/department.model";
 
 export class BranchService {
   /* =============================
@@ -194,22 +196,55 @@ export class BranchService {
           DELETE BRANCH (SOFT)
      ============================= */
   static async deleteBranch(_id: string | Types.ObjectId) {
-    const branch = await Branch.findByIdAndUpdate(
-      _id,
-      { isDeleted: true },
-      { new: true }
-    ).lean();
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-    if (!branch) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "Branch not found!"
+    try {
+      const branch = await Branch.findByIdAndUpdate(
+        _id,
+        { isDeleted: true },
+        { new: true, session }
+      ).lean();
+
+      if (!branch) {
+        throw new AppError(
+          HttpStatusCode.NotFound,
+          "Request Failed",
+          "Branch not found!"
+        );
+      }
+
+      // Soft delete all users in this branch
+      await User.updateMany(
+        { branch: _id, isDeleted: false },
+        { isDeleted: true },
+        { session }
       );
-    }
 
-    return branch;
+      // Soft delete all employees in this branch
+      await Employee.updateMany(
+        { branch: _id, isDeleted: false },
+        { isDeleted: true },
+        { session }
+      );
+
+      // Soft delete all departments in this branch
+      await Department.updateMany(
+        { branch: _id, isDeleted: false },
+        { isDeleted: true },
+        { session }
+      );
+
+      await session.commitTransaction();
+      return branch;
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
   }
+
 
   /* =============================
           TOGGLE BRANCH STATUS

@@ -125,7 +125,7 @@ AttendanceController.getTodayAttendance = (0, catchAsync_1.catchAsync)(async (re
 });
 AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b;
-    const { startDate, endDate, page, limit, employee, branch, status } = req.query;
+    const { startDate, endDate, page, limit, employee, branch, status, department } = req.query;
     const loggedInUser = res.locals.user;
     const filter = {};
     if (loggedInUser.role !== "SUPER_ADMIN") {
@@ -181,6 +181,8 @@ AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(asy
     }
     if (status)
         filter.status = status;
+    if (department)
+        filter.department = department;
     const parseDate = (dateStr) => {
         const parts = dateStr.split("-");
         if (parts.length === 3) {
@@ -207,6 +209,9 @@ AttendanceController.getAttendanceByDateRange = (0, catchAsync_1.catchAsync)(asy
     }
     if (filter.employee && typeof filter.employee === 'string') {
         filter.employee = new employee_model_1.default.db.base.Types.ObjectId(filter.employee);
+    }
+    if (filter.department && typeof filter.department === 'string') {
+        filter.department = new employee_model_1.default.db.base.Types.ObjectId(filter.department);
     }
     console.log("[Attendance DEBUG] Final Filter:", JSON.stringify(filter, null, 2));
     console.log("[Attendance DEBUG] UTC Range:", start.toISOString(), "to", end.toISOString());

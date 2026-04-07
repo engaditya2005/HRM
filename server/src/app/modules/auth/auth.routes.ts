@@ -67,4 +67,11 @@ router.post(
   AuthController.switchUser
 );
 
+router.post(
+  "/switch-back",
+  verifyToken,
+  AuthController.switchBack
+);
+
+
 export default router;

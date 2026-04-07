@@ -37,12 +37,14 @@ const getStatusBadge = (status: string) => {
 const formatTime = (value?: string | Date | null) => (value ? format(new Date(value), 'hh:mm a') : '-');
 
 const Dashboard = () => {
-  const { hasRole } = useAuthStore();
+  const { hasRole, user } = useAuthStore();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const userRole = user?.role;
 
   useEffect(() => {
     const fetchDashboard = async () => {
+      setData(null); // Clear old data to prevent stale UI
       setLoading(true);
       try {
         const endpoint = hasRole('SUPER_ADMIN')
@@ -65,7 +67,7 @@ const Dashboard = () => {
     };
 
     fetchDashboard();
-  }, [hasRole]);
+  }, [hasRole, userRole]);
 
   const stats = useMemo(() => data?.stats || {}, [data]);
 
@@ -180,7 +182,7 @@ const Dashboard = () => {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {Array.isArray(data.recentCompanyAdmins) && (
+        {hasRole('SUPER_ADMIN') && Array.isArray(data.recentCompanyAdmins) && (
           <Card>
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Recent Company Admins</h3>
             <div className="space-y-3">
@@ -199,7 +201,7 @@ const Dashboard = () => {
           </Card>
         )}
 
-        {Array.isArray(data.recentBranchAdmins) && (
+        {hasRole('SUPER_ADMIN', 'ADMIN') && Array.isArray(data.recentBranchAdmins) && (
           <Card>
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Recent Branch Admins</h3>
             <div className="space-y-3">

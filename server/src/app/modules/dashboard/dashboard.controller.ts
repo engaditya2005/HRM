@@ -14,20 +14,42 @@ import User from "../user/user.model";
 
 export class DashboardController {
   static getSuperAdminDashboard = catchAsync(async (_req, res) => {
+    // Fetch all active company IDs first
+    const activeCompanies = await Company.find({ isDeleted: false }).select("_id").lean();
+    const activeCompanyIds = activeCompanies.map(c => c._id);
+
     const [
-      totalCompanies,
-      activeCompanies,
-      totalEmployees,
+      totalCompaniesCount,
+      activeCompaniesCount,
       totalBranches,
       totalCompanyAdmins,
-      totalBranchAdmins,
     ] = await Promise.all([
       Company.countDocuments({ isDeleted: false }),
       Company.countDocuments({ isDeleted: false, isActive: true }),
-      Employee.countDocuments({ isDeleted: false }),
-      Branch.countDocuments({ isDeleted: false }),
-      User.countDocuments({ role: "ADMIN", isDeleted: false }),
-      User.countDocuments({ role: "JUNIOR_ADMIN", isDeleted: false }),
+      Branch.countDocuments({ isDeleted: false, company: { $in: activeCompanyIds } }),
+      User.countDocuments({ role: "ADMIN", isDeleted: false, company: { $in: activeCompanyIds } }),
+    ]);
+
+    // For better accuracy, we should check if branch is not deleted for branch-related stats
+    const activeBranches = await Branch.find({ isDeleted: false, company: { $in: activeCompanyIds } }).select("_id").lean();
+    const activeBranchIds = activeBranches.map(b => b._id);
+
+    const [realTotalBranchAdmins, realTotalEmployees] = await Promise.all([
+      User.countDocuments({ 
+        role: "JUNIOR_ADMIN", 
+        isDeleted: false,
+        company: { $in: activeCompanyIds },
+        branch: { $in: activeBranchIds }
+      }),
+      Employee.countDocuments({ 
+        isDeleted: false,
+        company: { $in: activeCompanyIds },
+        $or: [
+          { branch: { $exists: false } },
+          { branch: null },
+          { branch: { $in: activeBranchIds } }
+        ]
+      })
     ]);
 
     const [recentCompanies, recentCompanyAdmins, recentBranchAdmins] = await Promise.all([
@@ -36,13 +58,18 @@ export class DashboardController {
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      User.find({ role: "ADMIN", isDeleted: false })
+      User.find({ role: "ADMIN", isDeleted: false, company: { $in: activeCompanyIds } })
         .select("name email company isActive createdAt")
         .populate("company", "name code")
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      User.find({ role: "JUNIOR_ADMIN", isDeleted: false })
+      User.find({ 
+        role: "JUNIOR_ADMIN", 
+        isDeleted: false,
+        company: { $in: activeCompanyIds },
+        branch: { $in: activeBranchIds }
+      })
         .select("name email company branch isActive createdAt")
         .populate("company", "name code")
         .populate("branch", "name code")
@@ -57,18 +84,19 @@ export class DashboardController {
       message: "Super Admin dashboard data fetched successfully",
       data: {
         stats: {
-          totalCompanies,
-          activeCompanies,
-          totalEmployees,
+          totalCompanies: totalCompaniesCount,
+          activeCompanies: activeCompaniesCount,
+          totalEmployees: realTotalEmployees,
           totalBranches,
           totalCompanyAdmins,
-          totalBranchAdmins,
+          totalBranchAdmins: realTotalBranchAdmins,
         },
         recentCompanies,
         recentCompanyAdmins,
         recentBranchAdmins,
       },
     });
+
   });
 
   static getAdminDashboard = catchAsync(async (req, res) => {
@@ -148,10 +176,57 @@ export class DashboardController {
       ]),
     ]);
 
+    // Filter admins and employees by active branches
+    const activeBranches = await Branch.find({ company: companyId, isDeleted: false }).select("_id").lean();
+    const activeBranchIds = activeBranches.map(b => b._id);
+
+    const [realTotalBranchAdmins, realTotalEmployees, realActiveEmployees, realTotalDepartments] = await Promise.all([
+      User.countDocuments({ 
+        company: companyId, 
+        role: "JUNIOR_ADMIN", 
+        isDeleted: false,
+        branch: { $in: activeBranchIds }
+      }),
+      Employee.countDocuments({ 
+        company: companyId, 
+        isDeleted: false,
+        $or: [
+          { branch: { $exists: false } },
+          { branch: null },
+          { branch: { $in: activeBranchIds } }
+        ]
+      }),
+      Employee.countDocuments({ 
+        company: companyId, 
+        isDeleted: false,
+        isActive: true,
+        employmentStatus: "Active",
+        $or: [
+          { branch: { $exists: false } },
+          { branch: null },
+          { branch: { $in: activeBranchIds } }
+        ]
+      }),
+      Department.countDocuments({ 
+        company: companyId, 
+        isDeleted: false,
+        $or: [
+          { branch: { $exists: false } },
+          { branch: null },
+          { branch: { $in: activeBranchIds } }
+        ]
+      })
+    ]);
+
     const [recentEmployees, pendingLeaveRequests, recentBranchAdmins] = await Promise.all([
       Employee.find({
         company: companyId,
         isDeleted: false,
+        $or: [
+          { branch: { $exists: false } },
+          { branch: null },
+          { branch: { $in: activeBranchIds } }
+        ]
       })
         .select("employeeId firstName lastName email joiningDate department")
         .populate("department", "name")
@@ -161,13 +236,23 @@ export class DashboardController {
       Leave.find({
         company: companyId,
         status: "Pending",
+        $or: [
+          { branch: { $exists: false } },
+          { branch: null },
+          { branch: { $in: activeBranchIds } }
+        ]
       })
         .select("leaveType startDate endDate totalDays reason")
         .populate("employee", "firstName lastName employeeId")
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      User.find({ company: companyId, role: "JUNIOR_ADMIN", isDeleted: false })
+      User.find({ 
+        company: companyId, 
+        role: "JUNIOR_ADMIN", 
+        isDeleted: false,
+        branch: { $in: activeBranchIds }
+      })
         .select("name email branch isActive createdAt")
         .populate("branch", "name code")
         .sort({ createdAt: -1 })
@@ -181,11 +266,11 @@ export class DashboardController {
       message: "Admin dashboard data fetched successfully",
       data: {
         stats: {
-          totalEmployees,
-          activeEmployees,
+          totalEmployees: realTotalEmployees,
+          activeEmployees: realActiveEmployees,
           totalBranches,
-          totalDepartments,
-          totalBranchAdmins,
+          totalDepartments: realTotalDepartments,
+          totalBranchAdmins: realTotalBranchAdmins,
           todayAttendance: {
             present: todayPresent,
             absent: todayAbsent,
@@ -202,6 +287,7 @@ export class DashboardController {
         pendingLeaveRequests,
       },
     });
+
   });
 
   static getBranchAdminDashboard = catchAsync(async (req, res) => {

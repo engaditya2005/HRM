@@ -230,4 +230,34 @@ export class AuthController {
       });
     }
   }
+
+  /* =============================
+          SWITCH BACK (RESTORE)
+     ============================= */
+  static async switchBack(req: Request, res: Response) {
+    try {
+      const impersonatorId = res.locals.impersonatorId;
+
+      if (!impersonatorId) {
+        return res.status(400).json({ success: false, message: "No impersonation session found" });
+      }
+
+      const { user, accessToken, refreshToken } = await AuthService.switchBack(impersonatorId);
+
+      // Restore original user's refresh token as cookie
+      res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, cookieOptions);
+
+      return res.status(200).json({
+        success: true,
+        message: "Switched back successfully",
+        data: { user, accessToken },
+      });
+    } catch (err: any) {
+      const statusCode = err.statusCode || 400;
+      return res.status(statusCode).json({
+        success: false,
+        message: err.errorMessage || err.message || "Failed to switch back",
+      });
+    }
+  }
 }
