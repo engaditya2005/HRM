@@ -48,8 +48,6 @@ app.use(
   })
 );
 
-// VERY IMPORTANT (Preflight fix)
-app.options("*", cors());
 
 /* ============================= */
 /*        OTHER MIDDLEWARE       */
