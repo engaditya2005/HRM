@@ -23,10 +23,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 // CORS Configuration
 app.use(
   cors({
-    origin: function (origin, callback) {
-      // Allow any origin
-      callback(null, true);
-    },
+    origin: ["https://fligohr.in", "https://www.fligohr.in"],
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
