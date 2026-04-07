@@ -39,6 +39,9 @@ const verifyToken = async (req, res, next) => {
         }
         // Attach user to res.locals
         res.locals.user = user;
+        if (decoded.impersonatorId) {
+            res.locals.impersonatorId = decoded.impersonatorId;
+        }
         next();
     }
     catch (error) {

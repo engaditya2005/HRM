@@ -14,9 +14,9 @@ const refreshToken_model_1 = __importDefault(require("./refreshToken.model"));
 /* ============================= */
 /*     TOKEN HELPER FUNCTIONS    */
 /* ============================= */
-function generateTokens(userId, role) {
-    const accessToken = jsonwebtoken_1.default.sign({ id: userId, role }, env_1.JWT_SECRET, { expiresIn: "1h" });
-    const refreshToken = jsonwebtoken_1.default.sign({ id: userId }, env_1.JWT_REFRESH_SECRET, { expiresIn: "7d" });
+function generateTokens(userId, role, impersonatorId) {
+    const accessToken = jsonwebtoken_1.default.sign({ id: userId, role, impersonatorId }, env_1.JWT_SECRET, { expiresIn: "1h" });
+    const refreshToken = jsonwebtoken_1.default.sign({ id: userId, impersonatorId }, env_1.JWT_REFRESH_SECRET, { expiresIn: "7d" });
     return { accessToken, refreshToken };
 }
 async function saveRefreshToken(userId, token) {
@@ -101,7 +101,7 @@ class AuthService {
             }
             // 3. Rotate: delete old token, save new one
             await refreshToken_model_1.default.deleteOne({ token: incomingRefreshToken });
-            const { accessToken, refreshToken: newRefreshToken } = generateTokens(user._id.toString(), user.role);
+            const { accessToken, refreshToken: newRefreshToken } = generateTokens(user._id.toString(), user.role, payload.impersonatorId);
             await saveRefreshToken(user._id.toString(), newRefreshToken);
             return { accessToken, refreshToken: newRefreshToken };
         }
@@ -189,9 +189,25 @@ class AuthService {
                 throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Switch Failed", "Company admin can only switch users within their own company");
             }
         }
-        const { accessToken, refreshToken } = generateTokens(targetUser._id.toString(), targetUser.role);
+        const { accessToken, refreshToken } = generateTokens(targetUser._id.toString(), targetUser.role, actorUserId);
         await saveRefreshToken(targetUser._id.toString(), refreshToken);
         return { user: targetUser, accessToken, refreshToken };
+    }
+    /* =============================
+            SWITCH BACK (RESTORE)
+       ============================= */
+    static async switchBack(impersonatorId) {
+        const originalUser = await user_model_1.default.findById(impersonatorId)
+            .select("-password -__v")
+            .populate("company", "name code")
+            .populate("branch", "name code")
+            .lean();
+        if (!originalUser || originalUser.isDeleted || !originalUser.isActive) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Unauthorized, "Restore Failed", "Original user account is no longer available");
+        }
+        const { accessToken, refreshToken } = generateTokens(originalUser._id.toString(), originalUser.role);
+        await saveRefreshToken(originalUser._id.toString(), refreshToken);
+        return { user: originalUser, accessToken, refreshToken };
     }
 }
 exports.AuthService = AuthService;
