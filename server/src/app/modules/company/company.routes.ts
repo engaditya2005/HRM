@@ -59,7 +59,7 @@ router.get(
 // Get company by ID - SUPER_ADMIN only
 router.get(
   "/:id",
-  authorizeRoles("SUPER_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
   validateRequest(
     z.object({
       params: z.object({
@@ -75,7 +75,7 @@ router.get(
 // Update company - SUPER_ADMIN only
 router.put(
   "/:id",
-  authorizeRoles("SUPER_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
   validateRequest(CompanyValidations.updateCompanyValidationSchema),
   CompanyController.updateCompany
 );

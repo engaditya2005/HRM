@@ -61,6 +61,18 @@ export class CompanyController {
      ============================= */
   static getCompanyById = catchAsync(async (req, res) => {
     const { id } = req.params;
+    const loggedInUser = res.locals.user;
+
+    if (
+      loggedInUser?.role !== "SUPER_ADMIN" &&
+      id?.toString() !== loggedInUser?.company?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You cannot access this company"
+      );
+    }
 
     const company = await CompanyService.getCompanyById(id as string);
 
@@ -102,6 +114,18 @@ export class CompanyController {
   static updateCompany = catchAsync(async (req, res) => {
     const { id } = req.params;
     const payload = req.body;
+    const loggedInUser = res.locals.user;
+
+    if (
+      loggedInUser?.role !== "SUPER_ADMIN" &&
+      id?.toString() !== loggedInUser?.company?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You cannot update this company"
+      );
+    }
 
     const company = await CompanyService.updateCompany(id as string, payload);
 
