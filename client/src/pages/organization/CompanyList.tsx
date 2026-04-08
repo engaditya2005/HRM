@@ -6,7 +6,6 @@ import {
   Trash2,
   Search,
   Users,
-  MapPin,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
