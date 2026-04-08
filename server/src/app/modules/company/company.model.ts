@@ -12,6 +12,7 @@ export interface ICompany extends Document {
   address?: string;
   latitude?: number;
   longitude?: number;
+  radius?: number;
   city?: string;
   state?: string;
   country?: string;
@@ -67,6 +68,9 @@ const companySchema = new Schema<ICompany>(
       type: Number,
     },
     longitude: {
+      type: Number,
+    },
+    radius: {
       type: Number,
     },
     city: {

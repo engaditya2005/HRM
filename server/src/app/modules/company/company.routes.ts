@@ -12,6 +12,25 @@ const router = Router();
 router.use(verifyToken);
 
 /* ============================= */
+/*        COMPANY ADMIN          */
+/* ============================= */
+
+// Get my company - ADMIN only
+router.get(
+  "/self",
+  authorizeRoles("ADMIN"),
+  CompanyController.getMyCompany
+);
+
+// Update my company location - ADMIN only
+router.put(
+  "/self",
+  authorizeRoles("ADMIN"),
+  validateRequest(CompanyValidations.updateCompanySelfValidationSchema),
+  CompanyController.updateMyCompany
+);
+
+/* ============================= */
 /*       SUPER ADMIN ONLY        */
 /* ============================= */
 

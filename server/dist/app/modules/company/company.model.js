@@ -73,6 +73,9 @@ const companySchema = new mongoose_1.Schema({
     longitude: {
         type: Number,
     },
+    radius: {
+        type: Number,
+    },
     city: {
         type: String,
         trim: true,

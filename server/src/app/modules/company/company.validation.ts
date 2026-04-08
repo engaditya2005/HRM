@@ -27,6 +27,7 @@ export const createCompanyValidationSchema = z.object({
     address: z.string().max(500).optional(),
     latitude: z.number().optional(),
     longitude: z.number().optional(),
+    radius: z.number().min(1).optional(),
     city: z.string().optional(),
     state: z.string().optional(),
     country: z.string().optional(),
@@ -82,6 +83,7 @@ export const updateCompanyValidationSchema = z.object({
     address: z.string().max(500).optional(),
     latitude: z.number().optional(),
     longitude: z.number().optional(),
+    radius: z.number().min(1).optional(),
     city: z.string().optional(),
     state: z.string().optional(),
     country: z.string().optional(),
@@ -136,5 +138,13 @@ export const CompanyValidations = {
   createCompanyValidationSchema,
   updateCompanyValidationSchema,
   toggleStatusValidationSchema,
+  updateCompanySelfValidationSchema: z.object({
+    body: z.object({
+      address: z.string().max(500).optional(),
+      latitude: z.number().optional(),
+      longitude: z.number().optional(),
+      radius: z.number().min(1).optional(),
+    }),
+  }),
 };
 

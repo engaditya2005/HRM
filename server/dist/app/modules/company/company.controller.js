@@ -9,6 +9,8 @@ const catchAsync_1 = require("../../utils/catchAsync");
 const company_service_1 = require("./company.service");
 const sendResponse_1 = __importDefault(require("../../utils/sendResponse"));
 const http_status_1 = __importDefault(require("http-status"));
+const AppError_1 = __importDefault(require("../../errors/AppError"));
+const axios_1 = require("axios");
 class CompanyController {
 }
 exports.CompanyController = CompanyController;
@@ -68,12 +70,45 @@ CompanyController.getCompanyById = (0, catchAsync_1.catchAsync)(async (req, res)
     });
 });
 /* =============================
+        GET MY COMPANY
+   ============================= */
+CompanyController.getMyCompany = (0, catchAsync_1.catchAsync)(async (_req, res) => {
+    const loggedInUser = res.locals.user;
+    if (!(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.company)) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company is required for this user");
+    }
+    const company = await company_service_1.CompanyService.getCompanyById(loggedInUser.company);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Company fetched successfully",
+        data: company,
+    });
+});
+/* =============================
         UPDATE COMPANY
    ============================= */
 CompanyController.updateCompany = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const { id } = req.params;
     const payload = req.body;
     const company = await company_service_1.CompanyService.updateCompany(id, payload);
+    (0, sendResponse_1.default)(res, {
+        statusCode: http_status_1.default.OK,
+        success: true,
+        message: "Company updated successfully",
+        data: company,
+    });
+});
+/* =============================
+        UPDATE MY COMPANY
+   ============================= */
+CompanyController.updateMyCompany = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    if (!(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.company)) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company is required for this user");
+    }
+    const payload = req.body;
+    const company = await company_service_1.CompanyService.updateCompany(loggedInUser.company, payload);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,

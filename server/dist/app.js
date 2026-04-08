@@ -44,7 +44,7 @@ app.use((0, cors_1.default)({
     allowedHeaders: ["Content-Type", "Authorization"],
 }));
 // VERY IMPORTANT (Preflight fix)
-app.options("*", (0, cors_1.default)());
+app.options(/.*/, (0, cors_1.default)());
 /* ============================= */
 /*        OTHER MIDDLEWARE       */
 /* ============================= */

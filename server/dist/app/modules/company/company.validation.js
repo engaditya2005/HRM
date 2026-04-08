@@ -30,6 +30,7 @@ exports.createCompanyValidationSchema = zod_1.z.object({
         address: zod_1.z.string().max(500).optional(),
         latitude: zod_1.z.number().optional(),
         longitude: zod_1.z.number().optional(),
+        radius: zod_1.z.number().min(1).optional(),
         city: zod_1.z.string().optional(),
         state: zod_1.z.string().optional(),
         country: zod_1.z.string().optional(),
@@ -82,6 +83,7 @@ exports.updateCompanyValidationSchema = zod_1.z.object({
         address: zod_1.z.string().max(500).optional(),
         latitude: zod_1.z.number().optional(),
         longitude: zod_1.z.number().optional(),
+        radius: zod_1.z.number().min(1).optional(),
         city: zod_1.z.string().optional(),
         state: zod_1.z.string().optional(),
         country: zod_1.z.string().optional(),
@@ -134,4 +136,12 @@ exports.CompanyValidations = {
     createCompanyValidationSchema: exports.createCompanyValidationSchema,
     updateCompanyValidationSchema: exports.updateCompanyValidationSchema,
     toggleStatusValidationSchema: exports.toggleStatusValidationSchema,
+    updateCompanySelfValidationSchema: zod_1.z.object({
+        body: zod_1.z.object({
+            address: zod_1.z.string().max(500).optional(),
+            latitude: zod_1.z.number().optional(),
+            longitude: zod_1.z.number().optional(),
+            radius: zod_1.z.number().min(1).optional(),
+        }),
+    }),
 };

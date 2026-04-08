@@ -22,6 +22,7 @@ import { Separator } from '../../components/ui/separator';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../lib/api';
 import { cn } from '@/lib/utils';
+import LocationPicker from '../../components/LocationPicker';
 
 /* ── Schemas ─────────────────────────────────────────────── */
 const profileSchema = z.object({
@@ -76,6 +77,7 @@ const Settings = () => {
   const [activeTab, setActiveTab] = useState('profile');
   const [isLoading, setIsLoading] = useState(false);
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const isCompanyAdmin = user?.role === 'ADMIN';
   const isViewOnly = user?.role === 'ADMIN' || user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN' || user?.role === 'HR';
 
   /* Resolve phone: user.phone first, then fallback to company/branch phone */
@@ -92,6 +94,13 @@ const Settings = () => {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+
+  /* company location */
+  const [companyAddress, setCompanyAddress] = useState('');
+  const [companyLocation, setCompanyLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [companyRadius, setCompanyRadius] = useState(10);
+  const [isCompanyLoading, setIsCompanyLoading] = useState(false);
+  const [isCompanySaving, setIsCompanySaving] = useState(false);
 
   /* notification prefs */
   const [notifPrefs, setNotifPrefs] = useState(() => {
@@ -139,6 +148,34 @@ const Settings = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
+  useEffect(() => {
+    if (!isCompanyAdmin) return;
+
+    const fetchCompany = async () => {
+      setIsCompanyLoading(true);
+      try {
+        const response = await api.get('/companies/self');
+        const company = response.data?.data;
+
+        setCompanyAddress(company?.address || '');
+        setCompanyRadius(company?.radius || 10);
+
+        if (company?.latitude && company?.longitude) {
+          setCompanyLocation({ lat: company.latitude, lng: company.longitude });
+        } else {
+          setCompanyLocation(null);
+        }
+      } catch (error: unknown) {
+        const err = error as { response?: { data?: { message?: string } } };
+        toast.error(err.response?.data?.message || 'Failed to load company location');
+      } finally {
+        setIsCompanyLoading(false);
+      }
+    };
+
+    fetchCompany();
+  }, [isCompanyAdmin]);
+
 
   /* ── Password form ────────────── */
   const {
@@ -178,6 +215,26 @@ const Settings = () => {
       toast.error(err.response?.data?.message || 'Failed to change password');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const onCompanyLocationSave = async () => {
+    if (!isCompanyAdmin) return;
+    setIsCompanySaving(true);
+    try {
+      const payload = {
+        address: companyAddress || undefined,
+        latitude: companyLocation?.lat,
+        longitude: companyLocation?.lng,
+        radius: companyRadius || undefined,
+      };
+      await api.put('/companies/self', payload);
+      toast.success('Company location updated successfully ✓');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err.response?.data?.message || 'Failed to update company location');
+    } finally {
+      setIsCompanySaving(false);
     }
   };
 
@@ -269,6 +326,7 @@ const Settings = () => {
 
           {/* ── Profile ──────────────────────────────────── */}
           {activeTab === 'profile' && (
+            <>
             <Card className="animate-fadeIn" style={{ animationDelay: '150ms' }}>
               {/* header */}
               <div className="flex items-center gap-3 mb-6">
@@ -348,6 +406,80 @@ const Settings = () => {
                 </div> */}
               </form>
             </Card>
+
+            {isCompanyAdmin && (
+              <Card className="animate-fadeIn mt-6" style={{ animationDelay: '180ms' }}>
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
+                    <User className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold">Company Location</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Set your company address, map location, and radius
+                    </p>
+                  </div>
+                </div>
+
+                {isCompanyLoading ? (
+                  <p className="text-sm text-muted-foreground">Loading company location...</p>
+                ) : (
+                  <div className="space-y-4">
+                    <LocationPicker
+                      addressValue={companyAddress}
+                      value={companyLocation}
+                      onChange={(coords) => setCompanyLocation(coords)}
+                      onAddressChange={setCompanyAddress}
+                      label="Live Location"
+                      helperText="Live location will auto-fill the address."
+                      autoLocate={false}
+                    />
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <Input
+                        label="Latitude"
+                        type="number"
+                        step="any"
+                        placeholder="Latitude"
+                        value={companyLocation?.lat ?? ''}
+                        onChange={(e) =>
+                          setCompanyLocation((prev) => ({
+                            lat: e.target.value === '' ? 0 : parseFloat(e.target.value),
+                            lng: prev?.lng || 0,
+                          }))
+                        }
+                      />
+                      <Input
+                        label="Longitude"
+                        type="number"
+                        step="any"
+                        placeholder="Longitude"
+                        value={companyLocation?.lng ?? ''}
+                        onChange={(e) =>
+                          setCompanyLocation((prev) => ({
+                            lat: prev?.lat || 0,
+                            lng: e.target.value === '' ? 0 : parseFloat(e.target.value),
+                          }))
+                        }
+                      />
+                      <Input
+                        label="Radius (meters)"
+                        type="number"
+                        min={1}
+                        placeholder="Radius"
+                        value={companyRadius}
+                        onChange={(e) => setCompanyRadius(Number(e.target.value) || 0)}
+                      />
+                    </div>
+                    <div className="flex justify-end pt-2">
+                      <Button onClick={onCompanyLocationSave} isLoading={isCompanySaving}>
+                        Save Location
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            )}
+            </>
           )}
 
           {/* ── Security ─────────────────────────────────── */}
