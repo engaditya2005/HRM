@@ -37,15 +37,24 @@ function processQueue(error: unknown, token: string | null = null) {
   failedQueue = [];
 }
 
+function isAuthRequest(url?: string) {
+  if (!url) return false;
+  return (
+    url.includes('/auth/login') ||
+    url.includes('/auth/register') ||
+    url.includes('/auth/refresh-token')
+  );
+}
+
 // Response interceptor — auto-refresh access token on 401
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (originalRequest.url?.includes('/auth/refresh-token')) {
-        // If the refresh token request itself failed with 401, don't try to refresh again
+    if (error.response?.status === 401 && !originalRequest?._retry) {
+      // Never try silent refresh for auth endpoints; surface real login/register errors.
+      if (isAuthRequest(originalRequest?.url)) {
         return Promise.reject(error);
       }
       if (isRefreshing) {

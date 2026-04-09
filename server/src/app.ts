@@ -29,7 +29,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 const allowedOrigins = [
   "https://fligohr.in",
   "https://www.fligohr.in",
-  "http://localhost:3000", // dev ke liye
+  "http://localhost:3000"
 ];
 
 app.use(
@@ -38,7 +38,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        console.log("❌ CORS Blocked:", origin);
+        console.log("CORS Blocked:", origin);
         callback(new Error("Not allowed by CORS"));
       }
     },
@@ -49,7 +49,8 @@ app.use(
 );
 
 // VERY IMPORTANT (Preflight fix)
-app.options("*", cors());
+// Express/path-to-regexp now rejects bare "*" patterns, so use regex catch-all.
+app.options(/.*/, cors());
 
 /* ============================= */
 /*        OTHER MIDDLEWARE       */

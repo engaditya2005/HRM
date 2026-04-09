@@ -146,6 +146,24 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     return matched[0];
   };
 
+  const switchableTargetCount = (() => {
+    const ids = new Set<string>();
+
+    companies.forEach((company) => {
+      const companyUser = getPreferredUser(company._id);
+      if (companyUser?._id) ids.add(companyUser._id);
+
+      branches
+        .filter((branch) => getCompanyId(branch.company) === company._id)
+        .forEach((branch) => {
+          const branchUser = getPreferredUser(company._id, branch._id);
+          if (branchUser?._id) ids.add(branchUser._id);
+        });
+    });
+
+    return ids.size;
+  })();
+
   return (
     <Modal
       isOpen={isOpen}
@@ -315,10 +333,10 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
           </div>
         )}
 
-        {filteredUsers.length > 0 && (
+        {switchableTargetCount > 0 && (
           <div className="pt-2 border-t border-slate-700/50">
             <p className="text-xs text-slate-400">
-              {filteredUsers.length} active switchable users found across companies.
+              {switchableTargetCount} active switchable users found across companies.
             </p>
           </div>
         )}
