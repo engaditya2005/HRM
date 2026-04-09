@@ -78,16 +78,42 @@ const AttendanceList = () => {
     }
   }, []);
 
+  /**
+   * Helper: get display name for an attendance record.
+   * Priority: populated employee object → snapshot employeeName → fallback
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getEmpName = (a: any): string => {
+    if (typeof a.employee === 'object' && a.employee) {
+      return `${a.employee.firstName || ''} ${a.employee.lastName || ''}`.trim();
+    }
+    if (a.employeeName) return a.employeeName;
+    return 'Unknown Employee';
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getEmpCode = (a: any): string => {
+    if (typeof a.employee === 'object' && a.employee) return a.employee.employeeId || '';
+    if (a.employeeCode) return a.employeeCode;
+    return '-';
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getEmpInitials = (a: any): string => {
+    const name = getEmpName(a);
+    const parts = name.split(' ').filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    if (parts.length === 1) return parts[0][0].toUpperCase();
+    return '?';
+  };
+
   /* Client-side filter by employee name / ID / email */
   const filteredAttendances = useMemo(() => {
     if (!employeeSearch.trim()) return attendances;
     const q = employeeSearch.trim().toLowerCase();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return attendances.filter((a: any) => {
-      if (typeof a.employee !== 'object' || !a.employee) return false;
-      const fullName = `${a.employee.firstName || ''} ${a.employee.lastName || ''}`.toLowerCase();
-      const empId = (a.employee.employeeId || '').toLowerCase();
-      const email = (a.employee.email || '').toLowerCase();
+      const fullName = getEmpName(a).toLowerCase();
+      const empId = getEmpCode(a).toLowerCase();
+      const email = (typeof a.employee === 'object' && a.employee ? a.employee.email || '' : '').toLowerCase();
       return fullName.includes(q) || empId.includes(q) || email.includes(q);
     });
   }, [attendances, employeeSearch]);
@@ -213,9 +239,9 @@ const AttendanceList = () => {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const toRow = (record: any) => {
-      const empName = typeof record.employee === 'object' ? `${record.employee.firstName} ${record.employee.lastName}` : 'Unknown';
-      const empCode = typeof record.employee === 'object' ? record.employee.employeeId : '-';
-      const deptName = typeof record.department === 'object' ? record.department.name : (record.employee?.department?.name || '-');
+      const empName = getEmpName(record);
+      const empCode = getEmpCode(record);
+      const deptName = typeof record.department === 'object' ? record.department?.name : '-';
       const date = record.date ? format(new Date(record.date), 'dd MMM yyyy') : '-';
       const checkIn = record.checkIn ? format(new Date(record.checkIn), 'hh:mm a') : '-';
       const checkOut = record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : '-';
@@ -235,9 +261,9 @@ const AttendanceList = () => {
       const grouped = new Map<string, any[]>();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       sourceRecords.forEach((record: any) => {
-        const key = typeof record.employee === 'object'
+        const key = typeof record.employee === 'object' && record.employee
           ? (record.employee._id || record.employee.employeeId || 'unknown')
-          : 'unknown';
+          : (record.employeeCode || 'unknown');
         if (!grouped.has(key)) grouped.set(key, []);
         grouped.get(key)!.push(record);
       });
@@ -247,10 +273,9 @@ const AttendanceList = () => {
       });
     }
 
+    const firstRecord = filteredAttendances[0] as any;
     const fileName = employeeSearch.trim()
-      ? `attendance_${filteredAttendances[0] && typeof (filteredAttendances[0] as any).employee === 'object'
-          ? `${(filteredAttendances[0] as any).employee.firstName}_${(filteredAttendances[0] as any).employee.lastName}`
-          : 'employee'}_${filters.startDate}_to_${filters.endDate}.csv`
+      ? `attendance_${getEmpName(firstRecord).replace(/ /g, '_')}_${filters.startDate}_to_${filters.endDate}.csv`
       : `attendance_report_${filters.startDate}_to_${filters.endDate}.csv`;
 
     const csvData = [headers.join(','), ...csvRows].join('\n');
@@ -271,22 +296,27 @@ const AttendanceList = () => {
     {
       key: 'employee',
       header: 'Employee',
-      render: (attendance: Attendance) => (
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-            {attendance.employee?.firstName?.charAt(0)}
-            {attendance.employee?.lastName?.charAt(0)}
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      render: (attendance: any) => {
+        const name = getEmpName(attendance);
+        const code = getEmpCode(attendance);
+        const initials = getEmpInitials(attendance);
+        return (
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
+              {initials}
+            </div>
+            <div>
+              <p className="font-bold text-slate-900 dark:text-slate-100">
+                {name}
+              </p>
+              <p className="text-xs text-slate-500">
+                {code}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="font-bold text-slate-900 dark:text-slate-100">
-              {attendance.employee?.firstName} {attendance.employee?.lastName}
-            </p>
-            <p className="text-xs text-slate-500">
-              {attendance.employee?.employeeId}
-            </p>
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'date',
