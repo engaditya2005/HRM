@@ -6,6 +6,9 @@ import mongoose, { Document, Schema } from "mongoose";
 
 export interface IAttendance extends Document {
   employee: mongoose.Types.ObjectId;
+  // Snapshot fields — preserved even if the employee is later deleted
+  employeeName?: string;
+  employeeCode?: string;
   company: mongoose.Types.ObjectId;
   branch?: mongoose.Types.ObjectId;
   department?: mongoose.Types.ObjectId;
@@ -67,6 +70,15 @@ const attendanceSchema = new Schema<IAttendance>(
       type: Schema.Types.ObjectId,
       ref: "Employee",
       required: [true, "Employee is required"],
+    },
+    // Snapshot: store name at the time of record creation so it survives employee deletion
+    employeeName: {
+      type: String,
+      trim: true,
+    },
+    employeeCode: {
+      type: String,
+      trim: true,
     },
     company: {
       type: Schema.Types.ObjectId,
@@ -195,4 +207,3 @@ attendanceSchema.index({ status: 1 });
 const Attendance = mongoose.model<IAttendance>("Attendance", attendanceSchema);
 
 export default Attendance;
-
