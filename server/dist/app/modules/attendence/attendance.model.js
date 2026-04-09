@@ -43,6 +43,15 @@ const attendanceSchema = new mongoose_1.Schema({
         ref: "Employee",
         required: [true, "Employee is required"],
     },
+    // Snapshot: store name at the time of record creation so it survives employee deletion
+    employeeName: {
+        type: String,
+        trim: true,
+    },
+    employeeCode: {
+        type: String,
+        trim: true,
+    },
     company: {
         type: mongoose_1.Schema.Types.ObjectId,
         ref: "Company",
