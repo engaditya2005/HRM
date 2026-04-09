@@ -2,6 +2,7 @@ import Attendance, { IAttendance } from "./attendance.model";
 import Employee from "../employee/employee.model";
 import Shift from "../shift/shift.model";
 import Branch from "../branch/branch.model";
+import Company from "../company/company.model";
 import Roster from "../roster/roster.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
@@ -61,37 +62,59 @@ export class AttendanceService {
       throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
     }
 
-    /* ── Geofence check ── */
-    if (employee.branch) {
-      const branch = await Branch.findById(employee.branch).lean();
-
-      // Only enforce geofence for real-time check-in methods
+    /* ── Geofence check for check-in ── */
+    {
       const isRealTimeMethod = payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile";
       const enforceGeofence = employee.geofenceEnabled && isRealTimeMethod;
 
-      if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
-        console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkInMethod}, Payload Location:`, payload.checkInLocation);
-        const location = payload.checkInLocation;
-        const empLat = location?.latitude;
-        const empLon = location?.longitude;
+      if (enforceGeofence) {
+        // Use branch location if employee belongs to a branch, else fall back to company location
+        let refLat: number | undefined;
+        let refLon: number | undefined;
+        let refRadius = 10;
+        let refLabel = "office";
 
-        if (typeof empLat !== 'number' || typeof empLon !== 'number') {
-          throw new AppError(
-            HttpStatusCode.BadRequest,
-            "Request Failed",
-            `Location access is required for ${payload.checkInMethod || 'this'} check-in. Please allow location in your browser and try again.`
-          );
+        if (employee.branch) {
+          const branch = await Branch.findById(employee.branch).lean();
+          if (branch && branch.latitude !== undefined && branch.longitude !== undefined) {
+            refLat = branch.latitude;
+            refLon = branch.longitude;
+            refRadius = branch.radius ?? 10;
+            refLabel = "branch";
+          }
+        } else {
+          // Company Admin employee — use company location
+          const company = await Company.findById(employee.company).lean();
+          if (company && company.latitude !== undefined && company.longitude !== undefined) {
+            refLat = company.latitude;
+            refLon = company.longitude;
+            refRadius = company.radius ?? 10;
+            refLabel = "office";
+          }
         }
 
-        const distance = getDistanceMeters(empLat, empLon, branch.latitude, branch.longitude);
-        const allowedRadius = branch.radius ?? 10;
+        if (refLat !== undefined && refLon !== undefined) {
+          console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkInMethod}, Payload Location:`, payload.checkInLocation);
+          const location = payload.checkInLocation;
+          const empLat = location?.latitude;
+          const empLon = location?.longitude;
 
-        if (distance > allowedRadius) {
-          throw new AppError(
-            HttpStatusCode.BadRequest,
-            "Request Failed",
-            `You are ${Math.round(distance)} m away from your branch. You must be within ${allowedRadius} m to check in.`
-          );
+          if (typeof empLat !== 'number' || typeof empLon !== 'number') {
+            throw new AppError(
+              HttpStatusCode.BadRequest,
+              "Request Failed",
+              `Location access is required for ${payload.checkInMethod || 'this'} check-in. Please allow location in your browser and try again.`
+            );
+          }
+
+          const distance = getDistanceMeters(empLat, empLon, refLat, refLon);
+          if (distance > refRadius) {
+            throw new AppError(
+              HttpStatusCode.BadRequest,
+              "Request Failed",
+              `You are ${Math.round(distance)} m away from your ${refLabel}. You must be within ${refRadius} m to check in.`
+            );
+          }
         }
       }
     }
@@ -208,37 +231,59 @@ export class AttendanceService {
       );
     }
 
-    /* ── Geofence check for checkout ── */
-    const empRecord = await Employee.findById(employeeId).lean();
-    if (empRecord?.branch) {
-      const branch = await Branch.findById(empRecord.branch).lean();
-
+    /* ── Geofence check for check-out ── */
+    {
+      const empRecord = await Employee.findById(employeeId).lean();
       const isRealTimeMethod = payload.checkOutMethod === "Web" || payload.checkOutMethod === "Mobile";
       const enforceGeofence = empRecord?.geofenceEnabled && isRealTimeMethod;
 
-      if (enforceGeofence && branch && branch.latitude !== undefined && branch.longitude !== undefined) {
-        console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkOutMethod}, Payload Location:`, payload.checkOutLocation);
-        const location = payload.checkOutLocation;
-        const empLat = location?.latitude;
-        const empLon = location?.longitude;
+      if (enforceGeofence) {
+        let refLat: number | undefined;
+        let refLon: number | undefined;
+        let refRadius = 10;
+        let refLabel = "office";
 
-        if (typeof empLat !== 'number' || typeof empLon !== 'number') {
-          throw new AppError(
-            HttpStatusCode.BadRequest,
-            "Request Failed",
-            `Location access is required for ${payload.checkOutMethod || 'this'} check-out. Please allow location in your browser and try again.`
-          );
+        if (empRecord?.branch) {
+          const branch = await Branch.findById(empRecord.branch).lean();
+          if (branch && branch.latitude !== undefined && branch.longitude !== undefined) {
+            refLat = branch.latitude;
+            refLon = branch.longitude;
+            refRadius = branch.radius ?? 10;
+            refLabel = "branch";
+          }
+        } else {
+          // Company Admin employee — use company location
+          const company = await Company.findById(empRecord?.company).lean();
+          if (company && company.latitude !== undefined && company.longitude !== undefined) {
+            refLat = company.latitude;
+            refLon = company.longitude;
+            refRadius = company.radius ?? 10;
+            refLabel = "office";
+          }
         }
 
-        const distance = getDistanceMeters(empLat, empLon, branch.latitude, branch.longitude);
-        const allowedRadius = branch.radius ?? 10;
+        if (refLat !== undefined && refLon !== undefined) {
+          console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkOutMethod}, Payload Location:`, payload.checkOutLocation);
+          const location = payload.checkOutLocation;
+          const empLat = location?.latitude;
+          const empLon = location?.longitude;
 
-        if (distance > allowedRadius) {
-          throw new AppError(
-            HttpStatusCode.BadRequest,
-            "Request Failed",
-            `You are ${Math.round(distance)} m away from your branch. You must be within ${allowedRadius} m to check out.`
-          );
+          if (typeof empLat !== 'number' || typeof empLon !== 'number') {
+            throw new AppError(
+              HttpStatusCode.BadRequest,
+              "Request Failed",
+              `Location access is required for ${payload.checkOutMethod || 'this'} check-out. Please allow location in your browser and try again.`
+            );
+          }
+
+          const distance = getDistanceMeters(empLat, empLon, refLat, refLon);
+          if (distance > refRadius) {
+            throw new AppError(
+              HttpStatusCode.BadRequest,
+              "Request Failed",
+              `You are ${Math.round(distance)} m away from your ${refLabel}. You must be within ${refRadius} m to check out.`
+            );
+          }
         }
       }
     }
