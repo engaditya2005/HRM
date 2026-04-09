@@ -154,14 +154,25 @@ class EmployeeService {
         return this.updateEmployee(existingEmployee._id, payload);
     }
     static async deleteEmployee(_id) {
-        const employee = await employee_model_1.default.findById(_id).select("_id user").lean();
+        const employee = await employee_model_1.default.findById(_id).select("_id user isDeleted").lean();
         if (!employee) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
         }
-        if (employee.user) {
-            await user_model_1.default.findByIdAndDelete(employee.user);
+        if (employee.isDeleted) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Employee already deleted!");
         }
-        await employee_model_1.default.findByIdAndDelete(_id);
+        // Soft-delete the employee — preserves attendance & other historical records
+        await employee_model_1.default.findByIdAndUpdate(_id, {
+            isDeleted: true,
+            isActive: false,
+        });
+        // Soft-delete the linked user account as well
+        if (employee.user) {
+            await user_model_1.default.findByIdAndUpdate(employee.user, {
+                isDeleted: true,
+                isActive: false,
+            });
+        }
         return employee;
     }
     static async toggleEmployeeStatus(_id, isActive) {
