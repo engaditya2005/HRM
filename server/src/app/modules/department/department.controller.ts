@@ -15,6 +15,12 @@ export class DepartmentController {
 
     if (loggedInUser.role !== "SUPER_ADMIN") {
       payload.company = loggedInUser.company;
+
+      if (loggedInUser.role === "ADMIN") {
+        payload.branch = null;
+      } else {
+        payload.branch = loggedInUser.branch;
+      }
     }
 
     const department = await DepartmentService.createDepartment(
@@ -41,6 +47,12 @@ export class DepartmentController {
 
     if (loggedInUser.role !== "SUPER_ADMIN") {
       filter.company = loggedInUser.company;
+
+      if (loggedInUser.role === "ADMIN") {
+        filter.branch = null;
+      } else {
+        filter.branch = loggedInUser.branch || "000000000000000000000000";
+      }
     } else if (company) {
       filter.company = company;
     }
@@ -51,6 +63,9 @@ export class DepartmentController {
         { code: { $regex: search, $options: "i" } },
       ];
     }
+
+    console.log("GET ALL DEPTS - User Role:", loggedInUser.role, "Branch:", loggedInUser.branch);
+    console.log("GET ALL DEPTS - Final Filter:", filter);
 
     const result = await DepartmentService.getAllDepartments(filter, {
       page: Number(page) || 1,
@@ -172,7 +187,17 @@ export class DepartmentController {
       );
     }
 
-    const departments = await DepartmentService.getDepartmentsDropdown(companyId);
+    const filter: Record<string, any> = { company: companyId };
+    
+    if (loggedInUser.role === "ADMIN") {
+      filter.branch = null;
+    } else if (loggedInUser.role !== "SUPER_ADMIN") {
+      filter.branch = loggedInUser.branch || "000000000000000000000000";
+    } else if (req.query.branch) {
+      filter.branch = req.query.branch;
+    }
+
+    const departments = await DepartmentService.getDepartmentsDropdown(filter);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -192,6 +217,12 @@ export class DepartmentController {
 
     if (loggedInUser.role !== "SUPER_ADMIN") {
       filter.company = loggedInUser.company;
+
+      if (loggedInUser.role === "ADMIN") {
+        filter.branch = null;
+      } else {
+        filter.branch = loggedInUser.branch || "000000000000000000000000";
+      }
     }
 
     const total = await DepartmentService.countDepartments(filter);
