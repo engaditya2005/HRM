@@ -146,6 +146,9 @@ export class AttendanceService {
 
     const attendanceData = {
       employee: employeeId,
+      // Snapshot: store name so it's preserved even if employee is deleted later
+      employeeName: `${employee.firstName} ${employee.lastName}`,
+      employeeCode: employee.employeeId,
       company: employee.company,
       branch: employee.branch,
       department: employee.department,
@@ -463,6 +466,12 @@ export class AttendanceService {
     const dateObj = new Date(payload.date as Date);
     dateObj.setHours(0, 0, 0, 0);
 
+    // Fetch employee to save name snapshot
+    const empDoc = await Employee.findById(payload.employee).select("firstName lastName employeeId").lean();
+    const snapshotFields = empDoc
+      ? { employeeName: `${empDoc.firstName} ${empDoc.lastName}`, employeeCode: empDoc.employeeId }
+      : {};
+
     // Check if attendance already exists
     const existingAttendance = await Attendance.findOne({
       employee: payload.employee,
@@ -470,11 +479,12 @@ export class AttendanceService {
     });
 
     if (existingAttendance) {
-      // Update existing
+      // Update existing — preserve snapshot if already set
       const updated = await Attendance.findByIdAndUpdate(
         existingAttendance._id,
         {
           ...payload,
+          ...snapshotFields,
           date: dateObj,
           checkInMethod: "Manual",
           isRegularized: true,
@@ -489,6 +499,7 @@ export class AttendanceService {
     // Create new
     const attendance = await Attendance.create({
       ...payload,
+      ...snapshotFields,
       date: dateObj,
       checkInMethod: "Manual",
       createdBy,
