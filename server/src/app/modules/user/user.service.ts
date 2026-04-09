@@ -3,6 +3,8 @@ import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
 import bcrypt from "bcryptjs";
+import Employee from "../employee/employee.model";
+import Roster from "../roster/roster.model";
 
 export class UserService {
 
@@ -218,14 +220,10 @@ export class UserService {
 
 
   /* =============================
-          SOFT DELETE USER
+          HARD DELETE USER
      ============================= */
   static async deleteUserById(_id: string | Types.ObjectId) {
-    const user = await User.findByIdAndUpdate(
-      _id,
-      { isDeleted: true },
-      { new: true }
-    ).lean();
+    const user = await User.findByIdAndDelete(_id).lean();
 
     if (!user) {
       throw new AppError(
@@ -235,18 +233,17 @@ export class UserService {
       );
     }
 
-    return user;
-  }
-
-  static async hardDeleteUserById(_id: string | Types.ObjectId) {
-    const user = await User.findByIdAndDelete(_id).lean();
-
-    if (!user) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "User not found!"
-      );
+    // Hard delete associated employee if exists
+    if (user.employee) {
+      await Employee.findByIdAndDelete(user.employee);
+      // Hard delete associated rosters
+      await Roster.deleteMany({ employee: user.employee });
+    } else {
+      // In case we only have user id in Employee model for some reason
+      const employee = await Employee.findOneAndDelete({ user: _id });
+      if (employee) {
+        await Roster.deleteMany({ employee: employee._id });
+      }
     }
 
     return user;
