@@ -152,21 +152,14 @@ export class DesignationService {
   /* =============================
           GET DESIGNATIONS DROPDOWN
      ============================= */
-  static async getDesignationsDropdown(
-    companyId: string | Types.ObjectId,
-    departmentId?: string
-  ) {
-    const filter: Record<string, any> = {
-      company: companyId,
+  static async getDesignationsDropdown(filter: Record<string, any>) {
+    const finalFilter: Record<string, any> = {
+      ...filter,
       isDeleted: false,
       isActive: true,
     };
 
-    if (departmentId) {
-      filter.department = departmentId;
-    }
-
-    const designations = await Designation.find(filter)
+    const designations = await Designation.find(finalFilter)
       .select("title code level")
       .sort({ level: 1 })
       .lean();
