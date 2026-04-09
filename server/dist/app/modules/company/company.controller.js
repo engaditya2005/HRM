@@ -60,7 +60,13 @@ CompanyController.getAllCompanies = (0, catchAsync_1.catchAsync)(async (req, res
         GET COMPANY BY ID
    ============================= */
 CompanyController.getCompanyById = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b;
     const { id } = req.params;
+    const loggedInUser = res.locals.user;
+    if ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.role) !== "SUPER_ADMIN" &&
+        (id === null || id === void 0 ? void 0 : id.toString()) !== ((_b = loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot access this company");
+    }
     const company = await company_service_1.CompanyService.getCompanyById(id);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -89,8 +95,14 @@ CompanyController.getMyCompany = (0, catchAsync_1.catchAsync)(async (_req, res) 
         UPDATE COMPANY
    ============================= */
 CompanyController.updateCompany = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    var _b;
     const { id } = req.params;
     const payload = req.body;
+    const loggedInUser = res.locals.user;
+    if ((loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.role) !== "SUPER_ADMIN" &&
+        (id === null || id === void 0 ? void 0 : id.toString()) !== ((_b = loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot update this company");
+    }
     const company = await company_service_1.CompanyService.updateCompany(id, payload);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,

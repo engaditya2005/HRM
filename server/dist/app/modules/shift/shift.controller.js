@@ -20,6 +20,12 @@ ShiftController.createShift = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const loggedInUser = res.locals.user;
     if (loggedInUser.role !== "SUPER_ADMIN") {
         payload.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            payload.branch = null;
+        }
+        else {
+            payload.branch = loggedInUser.branch;
+        }
     }
     if (!payload.company) {
         throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company is required");
@@ -38,11 +44,17 @@ ShiftController.getAllShifts = (0, catchAsync_1.catchAsync)(async (req, res) => 
     const filter = {};
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            filter.branch = null;
+        }
+        else {
+            filter.branch = loggedInUser.branch || "000000000000000000000000";
+        }
     }
     else if (company) {
         filter.company = company;
     }
-    if (branch)
+    if (branch && loggedInUser.role === "SUPER_ADMIN")
         filter.branch = branch;
     if (isActive !== undefined) {
         filter.isActive = isActive === "true";
@@ -146,12 +158,22 @@ ShiftController.getShiftDropdown = (0, catchAsync_1.catchAsync)(async (req, res)
         ? companyQuery[0]
         : companyQuery || loggedInUser.company;
     const rawBranch = Array.isArray(branchQuery) ? branchQuery[0] : branchQuery;
-    const branchId = typeof rawBranch === "string" ? rawBranch : undefined;
+    let finalBranchId = typeof rawBranch === "string" ? rawBranch : undefined;
+    const filter = { company: companyId };
+    if (loggedInUser.role === "ADMIN") {
+        filter.branch = null; // Force company-wide shifts only
+    }
+    else if (loggedInUser.role !== "SUPER_ADMIN") {
+        filter.branch = loggedInUser.branch || "000000000000000000000000";
+    }
+    else if (finalBranchId) {
+        filter.branch = finalBranchId;
+    }
     if (loggedInUser.role !== "SUPER_ADMIN" &&
         (companyId === null || companyId === void 0 ? void 0 : companyId.toString()) !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
-    const shifts = await shift_service_1.ShiftService.getShiftDropdown(companyId, branchId);
+    const shifts = await shift_service_1.ShiftService.getShiftDropdown(filter);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,

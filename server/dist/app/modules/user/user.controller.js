@@ -231,9 +231,13 @@ UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot delete this user');
     }
-    const user = await user_service_1.UserService.deleteUserById(userId);
+    let user;
     if (existingUser.role === 'EMPLOYEE') {
-        await employee_model_1.default.findOneAndUpdate({ user: userId }, { $unset: { user: 1 } });
+        await employee_model_1.default.findOneAndDelete({ user: userId });
+        user = await user_service_1.UserService.deleteUserById(userId);
+    }
+    else {
+        user = await user_service_1.UserService.deleteUserById(userId);
     }
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,

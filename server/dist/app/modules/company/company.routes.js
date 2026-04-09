@@ -30,7 +30,7 @@ router.get("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN"), company
 // Get companies count - SUPER_ADMIN only
 router.get("/count", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN"), company_controller_1.CompanyController.countCompanies);
 // Get company by ID - SUPER_ADMIN only
-router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
+router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({
         id: zod_1.z.string().refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), {
             message: "Invalid company ID",
@@ -38,7 +38,7 @@ router.get("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN"), (0, 
     }),
 })), company_controller_1.CompanyController.getCompanyById);
 // Update company - SUPER_ADMIN only
-router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN"), (0, auth_middleware_1.validateRequest)(company_validation_1.CompanyValidations.updateCompanyValidationSchema), company_controller_1.CompanyController.updateCompany);
+router.put("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), (0, auth_middleware_1.validateRequest)(company_validation_1.CompanyValidations.updateCompanyValidationSchema), company_controller_1.CompanyController.updateCompany);
 // Delete company - SUPER_ADMIN only
 router.delete("/:id", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN"), (0, auth_middleware_1.validateRequest)(zod_1.z.object({
     params: zod_1.z.object({

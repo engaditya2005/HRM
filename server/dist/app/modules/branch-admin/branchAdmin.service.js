@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BranchAdminService = void 0;
+const mongoose_1 = __importDefault(require("mongoose"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const user_model_1 = __importDefault(require("../user/user.model"));
@@ -13,6 +14,12 @@ const sanitizeUser = (user) => {
     const userObj = user.toObject();
     delete userObj.password;
     return userObj;
+};
+const toObjectId = (value, fieldName) => {
+    if (!mongoose_1.default.Types.ObjectId.isValid(value)) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Invalid ${fieldName} id`);
+    }
+    return new mongoose_1.default.Types.ObjectId(value);
 };
 class BranchAdminService {
     static async createStaff(payload, loggedInUser) {
@@ -30,11 +37,18 @@ class BranchAdminService {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Staff creation requires a branch for this role");
         }
         const normalizedEmail = payload.email.toLowerCase();
-        const existingUser = await user_model_1.default.findOne({ email: normalizedEmail, isDeleted: false })
-            .select("_id")
+        const existingUser = await user_model_1.default.findOne({ email: normalizedEmail })
+            .select("_id isDeleted employee")
             .lean();
         if (existingUser) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "User with this email already exists!");
+            if (!existingUser.isDeleted) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "User with this email already exists!");
+            }
+            // Cleanup stale soft-deleted account so same email can be reused.
+            await user_model_1.default.findByIdAndDelete(existingUser._id);
+            if (existingUser.employee) {
+                await employee_model_1.default.findByIdAndDelete(existingUser.employee);
+            }
         }
         if (payload.role !== "EMPLOYEE") {
             const sanitizedPermissions = (payload.permissions || []).filter(Boolean);
@@ -80,18 +94,16 @@ class BranchAdminService {
         });
         let createdEmployee;
         try {
-            // Step 2: Generate unique employee ID
-            const employeeId = await employee_service_1.EmployeeService.generateEmployeeId(loggedInUser.company);
-            // Step 3: Create the Employee record linked to the User
-            createdEmployee = await employee_model_1.default.create({
-                employeeId,
+            // Step 2: Create the Employee record linked to the User.
+            // EmployeeService handles safe employeeId generation and duplicate retries.
+            createdEmployee = await employee_service_1.EmployeeService.createEmployee({
                 firstName: payload.employee.firstName,
                 lastName: payload.employee.lastName,
                 email: payload.employee.email.toLowerCase(),
                 phone: payload.employee.phone,
                 gender: "Other",
-                department: payload.employee.department,
-                designation: payload.employee.designation,
+                department: toObjectId(payload.employee.department, "department"),
+                designation: toObjectId(payload.employee.designation, "designation"),
                 joiningDate: new Date(payload.employee.joiningDate),
                 basicSalary: payload.employee.basicSalary,
                 employmentType: payload.employee.employmentType,
@@ -99,9 +111,8 @@ class BranchAdminService {
                 company: loggedInUser.company,
                 branch: loggedInUser.branch,
                 user: createdUser._id,
-                createdBy: loggedInUser._id,
-            });
-            // Step 4: Link the Employee back to the User
+            }, loggedInUser._id);
+            // Step 3: Link the Employee back to the User
             createdUser.employee = createdEmployee._id;
             await createdUser.save();
         }

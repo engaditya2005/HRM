@@ -23,6 +23,12 @@ DesignationController.createDesignation = (0, catchAsync_1.catchAsync)(async (re
     const loggedInUser = res.locals.user;
     if (loggedInUser.role !== "SUPER_ADMIN") {
         payload.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            payload.branch = null;
+        }
+        else {
+            payload.branch = loggedInUser.branch;
+        }
     }
     const designation = await designation_service_1.DesignationService.createDesignation(payload, loggedInUser._id);
     (0, sendResponse_1.default)(res, {
@@ -41,6 +47,12 @@ DesignationController.getAllDesignations = (0, catchAsync_1.catchAsync)(async (r
     const filter = {};
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            filter.branch = null;
+        }
+        else {
+            filter.branch = loggedInUser.branch || "000000000000000000000000";
+        }
     }
     else if (company) {
         filter.company = company;
@@ -138,7 +150,19 @@ DesignationController.getDesignationsDropdown = (0, catchAsync_1.catchAsync)(asy
         (companyId === null || companyId === void 0 ? void 0 : companyId.toString()) !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
-    const designations = await designation_service_1.DesignationService.getDesignationsDropdown(companyId, departmentId);
+    const filter = { company: companyId };
+    if (departmentId)
+        filter.department = departmentId;
+    if (loggedInUser.role === "ADMIN") {
+        filter.branch = null;
+    }
+    else if (loggedInUser.role !== "SUPER_ADMIN") {
+        filter.branch = loggedInUser.branch || "000000000000000000000000";
+    }
+    else if (req.query.branch) {
+        filter.branch = req.query.branch;
+    }
+    const designations = await designation_service_1.DesignationService.getDesignationsDropdown(filter);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -154,6 +178,12 @@ DesignationController.countDesignations = (0, catchAsync_1.catchAsync)(async (re
     const filter = {};
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            filter.branch = null;
+        }
+        else {
+            filter.branch = loggedInUser.branch || "000000000000000000000000";
+        }
     }
     const total = await designation_service_1.DesignationService.countDesignations(filter);
     (0, sendResponse_1.default)(res, {

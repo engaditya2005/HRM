@@ -155,9 +155,9 @@ export class DepartmentService {
   /* =============================
           GET DEPARTMENTS DROPDOWN
      ============================= */
-  static async getDepartmentsDropdown(companyId: string | Types.ObjectId) {
+  static async getDepartmentsDropdown(filter: Record<string, any>) {
     const departments = await Department.find({
-      company: companyId,
+      ...filter,
       isDeleted: false,
       isActive: true,
     })

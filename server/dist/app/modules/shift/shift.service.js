@@ -125,16 +125,13 @@ class ShiftService {
         }
         return shift;
     }
-    static async getShiftDropdown(companyId, branchId) {
-        const filter = {
-            company: companyId,
+    static async getShiftDropdown(filter) {
+        const finalFilter = {
+            ...filter,
             isDeleted: false,
             isActive: true,
         };
-        if (branchId) {
-            filter.branch = branchId;
-        }
-        return shift_model_1.default.find(filter)
+        return shift_model_1.default.find(finalFilter)
             .select("name code startTime endTime isNightShift")
             .sort({ name: 1 })
             .lean();

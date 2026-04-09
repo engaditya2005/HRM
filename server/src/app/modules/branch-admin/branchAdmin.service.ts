@@ -45,6 +45,17 @@ const sanitizeUser = (user: IUser) => {
   return userObj;
 };
 
+const toObjectId = (value: string, fieldName: string) => {
+  if (!mongoose.Types.ObjectId.isValid(value)) {
+    throw new AppError(
+      HttpStatusCode.BadRequest,
+      "Request Failed",
+      `Invalid ${fieldName} id`
+    );
+  }
+  return new mongoose.Types.ObjectId(value);
+};
+
 export class BranchAdminService {
   static async createStaff(payload: ICreateStaffPayload, loggedInUser: IAuthUser) {
     if (
@@ -160,20 +171,20 @@ export class BranchAdminService {
       // EmployeeService handles safe employeeId generation and duplicate retries.
       createdEmployee = await EmployeeService.createEmployee(
         {
-        firstName: payload.employee.firstName,
-        lastName: payload.employee.lastName,
-        email: payload.employee.email.toLowerCase(),
-        phone: payload.employee.phone,
-        gender: "Other",
-        department: payload.employee.department,
-        designation: payload.employee.designation,
-        joiningDate: new Date(payload.employee.joiningDate),
-        basicSalary: payload.employee.basicSalary,
-        employmentType: payload.employee.employmentType,
-        geofenceEnabled: payload.employee.geofenceEnabled,
-        company: loggedInUser.company,
-        branch: loggedInUser.branch,
-        user: createdUser._id,
+          firstName: payload.employee.firstName,
+          lastName: payload.employee.lastName,
+          email: payload.employee.email.toLowerCase(),
+          phone: payload.employee.phone,
+          gender: "Other",
+          department: toObjectId(payload.employee.department, "department"),
+          designation: toObjectId(payload.employee.designation, "designation"),
+          joiningDate: new Date(payload.employee.joiningDate),
+          basicSalary: payload.employee.basicSalary,
+          employmentType: payload.employee.employmentType,
+          geofenceEnabled: payload.employee.geofenceEnabled,
+          company: loggedInUser.company,
+          branch: loggedInUser.branch,
+          user: createdUser._id,
         },
         loggedInUser._id
       );

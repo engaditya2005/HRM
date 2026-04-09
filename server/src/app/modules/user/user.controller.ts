@@ -339,7 +339,7 @@ export class UserController {
     let user;
     if (existingUser.role === 'EMPLOYEE') {
       await Employee.findOneAndDelete({ user: userId });
-      user = await UserService.hardDeleteUserById(userId);
+      user = await UserService.deleteUserById(userId);
     } else {
       user = await UserService.deleteUserById(userId);
     }

@@ -22,9 +22,6 @@ EmployeeController.createEmployee = (0, catchAsync_1.catchAsync)(async (req, res
     if (loggedInUser.role === "JUNIOR_ADMIN") {
         payload.branch = loggedInUser.branch;
     }
-    if (!payload.employeeId) {
-        payload.employeeId = await employee_service_1.EmployeeService.generateEmployeeId(payload.company);
-    }
     const employee = await employee_service_1.EmployeeService.createEmployee(payload, loggedInUser._id);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.CREATED,

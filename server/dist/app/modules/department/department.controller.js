@@ -23,6 +23,12 @@ DepartmentController.createDepartment = (0, catchAsync_1.catchAsync)(async (req,
     const loggedInUser = res.locals.user;
     if (loggedInUser.role !== "SUPER_ADMIN") {
         payload.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            payload.branch = null;
+        }
+        else {
+            payload.branch = loggedInUser.branch;
+        }
     }
     const department = await department_service_1.DepartmentService.createDepartment(payload, loggedInUser._id);
     (0, sendResponse_1.default)(res, {
@@ -41,6 +47,12 @@ DepartmentController.getAllDepartments = (0, catchAsync_1.catchAsync)(async (req
     const filter = {};
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            filter.branch = null;
+        }
+        else {
+            filter.branch = loggedInUser.branch || "000000000000000000000000";
+        }
     }
     else if (company) {
         filter.company = company;
@@ -51,6 +63,8 @@ DepartmentController.getAllDepartments = (0, catchAsync_1.catchAsync)(async (req
             { code: { $regex: search, $options: "i" } },
         ];
     }
+    console.log("GET ALL DEPTS - User Role:", loggedInUser.role, "Branch:", loggedInUser.branch);
+    console.log("GET ALL DEPTS - Final Filter:", filter);
     const result = await department_service_1.DepartmentService.getAllDepartments(filter, {
         page: Number(page) || 1,
         limit: Number(limit) || 10,
@@ -133,7 +147,17 @@ DepartmentController.getDepartmentsDropdown = (0, catchAsync_1.catchAsync)(async
         (companyId === null || companyId === void 0 ? void 0 : companyId.toString()) !== ((_b = loggedInUser.company) === null || _b === void 0 ? void 0 : _b.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
-    const departments = await department_service_1.DepartmentService.getDepartmentsDropdown(companyId);
+    const filter = { company: companyId };
+    if (loggedInUser.role === "ADMIN") {
+        filter.branch = null;
+    }
+    else if (loggedInUser.role !== "SUPER_ADMIN") {
+        filter.branch = loggedInUser.branch || "000000000000000000000000";
+    }
+    else if (req.query.branch) {
+        filter.branch = req.query.branch;
+    }
+    const departments = await department_service_1.DepartmentService.getDepartmentsDropdown(filter);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -149,6 +173,12 @@ DepartmentController.countDepartments = (0, catchAsync_1.catchAsync)(async (req,
     const filter = {};
     if (loggedInUser.role !== "SUPER_ADMIN") {
         filter.company = loggedInUser.company;
+        if (loggedInUser.role === "ADMIN") {
+            filter.branch = null;
+        }
+        else {
+            filter.branch = loggedInUser.branch || "000000000000000000000000";
+        }
     }
     const total = await department_service_1.DepartmentService.countDepartments(filter);
     (0, sendResponse_1.default)(res, {

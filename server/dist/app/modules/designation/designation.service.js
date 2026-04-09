@@ -104,16 +104,13 @@ class DesignationService {
     /* =============================
             GET DESIGNATIONS DROPDOWN
        ============================= */
-    static async getDesignationsDropdown(companyId, departmentId) {
-        const filter = {
-            company: companyId,
+    static async getDesignationsDropdown(filter) {
+        const finalFilter = {
+            ...filter,
             isDeleted: false,
             isActive: true,
         };
-        if (departmentId) {
-            filter.department = departmentId;
-        }
-        const designations = await designation_model_1.default.find(filter)
+        const designations = await designation_model_1.default.find(finalFilter)
             .select("title code level")
             .sort({ level: 1 })
             .lean();

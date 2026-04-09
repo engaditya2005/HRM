@@ -8,6 +8,8 @@ const user_model_1 = __importDefault(require("./user.model"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
+const employee_model_1 = __importDefault(require("../employee/employee.model"));
+const roster_model_1 = __importDefault(require("../roster/roster.model"));
 class UserService {
     /* =============================
             CREATE NEW USER
@@ -133,12 +135,25 @@ class UserService {
         return updatedUser;
     }
     /* =============================
-            SOFT DELETE USER
+            HARD DELETE USER
        ============================= */
     static async deleteUserById(_id) {
-        const user = await user_model_1.default.findByIdAndUpdate(_id, { isDeleted: true }, { new: true }).lean();
+        const user = await user_model_1.default.findByIdAndDelete(_id).lean();
         if (!user) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "User not found!");
+        }
+        // Hard delete associated employee if exists
+        if (user.employee) {
+            await employee_model_1.default.findByIdAndDelete(user.employee);
+            // Hard delete associated rosters
+            await roster_model_1.default.deleteMany({ employee: user.employee });
+        }
+        else {
+            // In case we only have user id in Employee model for some reason
+            const employee = await employee_model_1.default.findOneAndDelete({ user: _id });
+            if (employee) {
+                await roster_model_1.default.deleteMany({ employee: employee._id });
+            }
         }
         return user;
     }

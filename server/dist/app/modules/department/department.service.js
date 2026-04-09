@@ -107,9 +107,9 @@ class DepartmentService {
     /* =============================
             GET DEPARTMENTS DROPDOWN
        ============================= */
-    static async getDepartmentsDropdown(companyId) {
+    static async getDepartmentsDropdown(filter) {
         const departments = await department_model_1.default.find({
-            company: companyId,
+            ...filter,
             isDeleted: false,
             isActive: true,
         })
