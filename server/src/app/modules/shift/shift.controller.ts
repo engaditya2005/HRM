@@ -12,6 +12,12 @@ export class ShiftController {
 
     if (loggedInUser.role !== "SUPER_ADMIN") {
       payload.company = loggedInUser.company;
+
+      if (loggedInUser.role === "ADMIN") {
+        payload.branch = null;
+      } else {
+        payload.branch = loggedInUser.branch;
+      }
     }
 
     if (!payload.company) {
@@ -40,11 +46,17 @@ export class ShiftController {
 
     if (loggedInUser.role !== "SUPER_ADMIN") {
       filter.company = loggedInUser.company;
+
+      if (loggedInUser.role === "ADMIN") {
+        filter.branch = null;
+      } else {
+        filter.branch = loggedInUser.branch || "000000000000000000000000";
+      }
     } else if (company) {
       filter.company = company;
     }
 
-    if (branch) filter.branch = branch;
+    if (branch && loggedInUser.role === "SUPER_ADMIN") filter.branch = branch;
     if (isActive !== undefined) {
       filter.isActive = isActive === "true";
     }
@@ -189,7 +201,16 @@ export class ShiftController {
       ? companyQuery[0]
       : companyQuery || loggedInUser.company;
     const rawBranch = Array.isArray(branchQuery) ? branchQuery[0] : branchQuery;
-    const branchId = typeof rawBranch === "string" ? rawBranch : undefined;
+    let finalBranchId = typeof rawBranch === "string" ? rawBranch : undefined;
+    const filter: Record<string, any> = { company: companyId };
+    
+    if (loggedInUser.role === "ADMIN") {
+      filter.branch = null; // Force company-wide shifts only
+    } else if (loggedInUser.role !== "SUPER_ADMIN") {
+      filter.branch = (loggedInUser.branch as string) || "000000000000000000000000";
+    } else if (finalBranchId) {
+      filter.branch = finalBranchId;
+    }
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
@@ -198,7 +219,7 @@ export class ShiftController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
 
-    const shifts = await ShiftService.getShiftDropdown(companyId, branchId);
+    const shifts = await ShiftService.getShiftDropdown(filter);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,

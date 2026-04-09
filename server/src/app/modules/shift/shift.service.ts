@@ -199,18 +199,14 @@ export class ShiftService {
     return shift;
   }
 
-  static async getShiftDropdown(companyId: string | Types.ObjectId, branchId?: string) {
-    const filter: Record<string, unknown> = {
-      company: companyId,
+  static async getShiftDropdown(filter: Record<string, any>) {
+    const finalFilter: Record<string, unknown> = {
+      ...filter,
       isDeleted: false,
       isActive: true,
     };
 
-    if (branchId) {
-      filter.branch = branchId;
-    }
-
-    return Shift.find(filter)
+    return Shift.find(finalFilter)
       .select("name code startTime endTime isNightShift")
       .sort({ name: 1 })
       .lean();
