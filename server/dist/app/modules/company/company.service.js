@@ -9,6 +9,10 @@ const user_model_1 = __importDefault(require("../user/user.model"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const user_service_1 = require("../user/user.service");
+const branch_model_1 = __importDefault(require("../branch/branch.model"));
+const department_model_1 = __importDefault(require("../department/department.model"));
+const designation_model_1 = __importDefault(require("../designation/designation.model"));
+const employee_model_1 = __importDefault(require("../employee/employee.model"));
 class CompanyService {
     static async generateUniqueCompanyCode(name) {
         const base = (name || "CMP")
@@ -169,6 +173,14 @@ class CompanyService {
         if (!company) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Company not found!");
         }
+        // Cascade delete related entities
+        await Promise.all([
+            branch_model_1.default.updateMany({ company: _id }, { isDeleted: true }),
+            user_model_1.default.updateMany({ company: _id }, { isDeleted: true }),
+            department_model_1.default.updateMany({ company: _id }, { isDeleted: true }),
+            designation_model_1.default.updateMany({ company: _id }, { isDeleted: true }),
+            employee_model_1.default.updateMany({ company: _id }, { isDeleted: true }),
+        ]);
         return company;
     }
     /* =============================

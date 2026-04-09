@@ -379,11 +379,13 @@ const AttendanceList = () => {
             Track and manage employee attendance
           </p>
         </div>
-        <div className="flex items-center gap-3 animate-fadeIn" style={{ animationDelay: '100ms' }}>
-          <Button variant="outline" leftIcon={<Download className="w-4 h-4" />} onClick={exportToCSV}>
-            Export
-          </Button>
-        </div>
+        {!isEmployee && (
+          <div className="flex items-center gap-3 animate-fadeIn" style={{ animationDelay: '100ms' }}>
+            <Button variant="outline" leftIcon={<Download className="w-4 h-4" />} onClick={exportToCSV}>
+              Export
+            </Button>
+          </div>
+        )}
       </div>
 
       {isEmployee && (

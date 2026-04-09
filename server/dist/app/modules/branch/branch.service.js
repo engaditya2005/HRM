@@ -5,10 +5,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BranchService = void 0;
 const branch_model_1 = __importDefault(require("./branch.model"));
+const mongoose_1 = __importDefault(require("mongoose"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const user_model_1 = __importDefault(require("../user/user.model"));
 const user_service_1 = require("../user/user.service");
+const employee_model_1 = __importDefault(require("../employee/employee.model"));
+const department_model_1 = __importDefault(require("../department/department.model"));
 class BranchService {
     /* =============================
             CREATE BRANCH
@@ -143,11 +146,29 @@ class BranchService {
             DELETE BRANCH (SOFT)
        ============================= */
     static async deleteBranch(_id) {
-        const branch = await branch_model_1.default.findByIdAndUpdate(_id, { isDeleted: true }, { new: true }).lean();
-        if (!branch) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Branch not found!");
+        const session = await mongoose_1.default.startSession();
+        session.startTransaction();
+        try {
+            const branch = await branch_model_1.default.findByIdAndUpdate(_id, { isDeleted: true }, { new: true, session }).lean();
+            if (!branch) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Branch not found!");
+            }
+            // Soft delete all users in this branch
+            await user_model_1.default.updateMany({ branch: _id, isDeleted: false }, { isDeleted: true }, { session });
+            // Soft delete all employees in this branch
+            await employee_model_1.default.updateMany({ branch: _id, isDeleted: false }, { isDeleted: true }, { session });
+            // Soft delete all departments in this branch
+            await department_model_1.default.updateMany({ branch: _id, isDeleted: false }, { isDeleted: true }, { session });
+            await session.commitTransaction();
+            return branch;
         }
-        return branch;
+        catch (error) {
+            await session.abortTransaction();
+            throw error;
+        }
+        finally {
+            session.endSession();
+        }
     }
     /* =============================
             TOGGLE BRANCH STATUS

@@ -10,6 +10,7 @@ import User from "../modules/user/user.model";
 export interface JwtPayload {
   id: string;
   role: string;
+  impersonatorId?: string;
   iat: number;
   exp: number;
 }
@@ -57,6 +58,9 @@ export const verifyToken = async (
 
     // Attach user to res.locals
     res.locals.user = user;
+    if (decoded.impersonatorId) {
+      res.locals.impersonatorId = decoded.impersonatorId;
+    }
     next();
   } catch (error: any) {
     if (error.name === "TokenExpiredError") {
@@ -157,4 +161,3 @@ export const checkPermission = (requiredPermission: string) => {
     });
   };
 };
-

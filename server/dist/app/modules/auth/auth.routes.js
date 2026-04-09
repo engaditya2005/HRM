@@ -33,4 +33,5 @@ router.get("/me", jwtAuth_middleware_1.verifyToken, auth_controller_1.AuthContro
 router.post("/change-password", jwtAuth_middleware_1.verifyToken, (0, auth_middleware_1.validateRequest)(auth_validation_1.changePasswordValidationSchema), auth_controller_1.AuthController.changePassword);
 router.post("/logout", jwtAuth_middleware_1.verifyToken, auth_controller_1.AuthController.logout);
 router.post("/switch-user/:userId", jwtAuth_middleware_1.verifyToken, (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), auth_controller_1.AuthController.switchUser);
+router.post("/switch-back", jwtAuth_middleware_1.verifyToken, auth_controller_1.AuthController.switchBack);
 exports.default = router;

@@ -2,6 +2,8 @@ import { catchAsync } from "../../utils/catchAsync";
 import { CompanyService } from "./company.service";
 import sendResponse from "../../utils/sendResponse";
 import httpStatus from "http-status";
+import AppError from "../../errors/AppError";
+import { HttpStatusCode } from "axios";
 
 export class CompanyController {
   /* =============================
@@ -59,8 +61,44 @@ export class CompanyController {
      ============================= */
   static getCompanyById = catchAsync(async (req, res) => {
     const { id } = req.params;
+    const loggedInUser = res.locals.user;
+
+    if (
+      loggedInUser?.role !== "SUPER_ADMIN" &&
+      id?.toString() !== loggedInUser?.company?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You cannot access this company"
+      );
+    }
 
     const company = await CompanyService.getCompanyById(id as string);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Company fetched successfully",
+      data: company,
+    });
+  });
+
+  /* =============================
+          GET MY COMPANY
+     ============================= */
+  static getMyCompany = catchAsync(async (_req, res) => {
+    const loggedInUser = res.locals.user;
+
+    if (!loggedInUser?.company) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Company is required for this user"
+      );
+    }
+
+    const company = await CompanyService.getCompanyById(loggedInUser.company);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -76,8 +114,45 @@ export class CompanyController {
   static updateCompany = catchAsync(async (req, res) => {
     const { id } = req.params;
     const payload = req.body;
+    const loggedInUser = res.locals.user;
+
+    if (
+      loggedInUser?.role !== "SUPER_ADMIN" &&
+      id?.toString() !== loggedInUser?.company?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You cannot update this company"
+      );
+    }
 
     const company = await CompanyService.updateCompany(id as string, payload);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Company updated successfully",
+      data: company,
+    });
+  });
+
+  /* =============================
+          UPDATE MY COMPANY
+     ============================= */
+  static updateMyCompany = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+
+    if (!loggedInUser?.company) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Company is required for this user"
+      );
+    }
+
+    const payload = req.body;
+    const company = await CompanyService.updateCompany(loggedInUser.company, payload);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,

@@ -6,14 +6,12 @@ import {
   Trash2,
   Search,
   Users,
-  MapPin,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Input, Badge, Table, Modal } from '../../components/ui';
-import LocationPicker from '../../components/LocationPicker';
 import type { Company } from '../../types';
 import api from '../../lib/api';
 import { Eye, EyeOff } from 'lucide-react';
@@ -52,7 +50,6 @@ const CompanyList = () => {
   const [formModal, setFormModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
-  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; company: Company | null }>({
     open: false,
     company: null,
@@ -64,7 +61,6 @@ const CompanyList = () => {
     formState: { errors },
     reset,
     setValue,
-    watch,
   } = useForm<CompanyForm>({
     resolver: zodResolver(companySchema),
     defaultValues: {
@@ -124,19 +120,10 @@ const CompanyList = () => {
   };
 
   const openEditModal = async (company: Company) => {
-    const safeAddress = typeof company.address === 'string' ? company.address : '';
     setEditingCompany(company);
     setValue('name', company.name);
     setValue('code', company.code);
     setValue('phone', company.phone || '');
-    setValue('address', safeAddress);
-    setValue('latitude', company.latitude || 0);
-    setValue('longitude', company.longitude || 0);
-    if (company.latitude && company.longitude) {
-      setLocation({ lat: company.latitude, lng: company.longitude });
-    } else {
-      setLocation(null);
-    }
     setFormModal(true);
     await fetchCompanyAdmin(company._id);
   };
@@ -144,20 +131,9 @@ const CompanyList = () => {
   const closeFormModal = () => {
     setFormModal(false);
     setEditingCompany(null);
-    setLocation(null);
     reset({
       adminRole: 'ADMIN',
     });
-  };
-
-  const handleLocationChange = (coords: { lat: number; lng: number }) => {
-    setLocation(coords);
-    setValue('latitude', coords.lat, { shouldDirty: true, shouldValidate: true });
-    setValue('longitude', coords.lng, { shouldDirty: true, shouldValidate: true });
-  };
-
-  const handleAddressChange = (address: string) => {
-    setValue('address', address, { shouldDirty: true });
   };
 
   const onSubmit = async (data: CompanyForm) => {
@@ -176,9 +152,6 @@ const CompanyList = () => {
           name: data.name,
           ...(data.code?.trim() ? { code: data.code.trim() } : {}),
           phone: data.phone,
-          address: data.address,
-          latitude: data.latitude ? Number(data.latitude) : undefined,
-          longitude: data.longitude ? Number(data.longitude) : undefined,
           adminName: data.adminName.trim(),
           adminRole: 'ADMIN' as const,
           adminEmail: data.adminEmail.trim(),
@@ -195,9 +168,6 @@ const CompanyList = () => {
         const createPayload = {
           name: data.name,
           phone: data.phone,
-          address: data.address,
-          latitude: data.latitude ? Number(data.latitude) : undefined,
-          longitude: data.longitude ? Number(data.longitude) : undefined,
           adminName: data.adminName.trim(),
           adminRole: 'ADMIN' as const,
           adminEmail: data.adminEmail.trim(),
@@ -260,18 +230,18 @@ const CompanyList = () => {
         </div>
       ),
     },
-    {
-      key: 'address',
-      header: 'Address',
-      render: (company: Company) => (
-        <div className="flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-slate-500" />
-          <p className="text-sm text-slate-500 truncate max-w-xs">
-            {company.address || '-'}
-          </p>
-        </div>
-      ),
-    },
+    // {
+    //   key: 'address',
+    //   header: 'Address',
+    //   render: (company: Company) => (
+    //     <div className="flex items-center gap-2">
+    //       <MapPin className="w-4 h-4 text-slate-500" />
+    //       <p className="text-sm text-slate-500 truncate max-w-xs">
+    //         {company.address || '-'}
+    //       </p>
+    //     </div>
+    //   ),
+    // },
     {
       key: 'status',
       header: 'Status',
@@ -472,42 +442,6 @@ const CompanyList = () => {
 
 
 
-          <LocationPicker
-            addressValue={watch('address') || ''}
-            value={location}
-            onChange={handleLocationChange}
-            onAddressChange={handleAddressChange}
-            label="Live Location"
-            helperText="Live location will auto-fill the address."
-          />
-          <div className="grid grid-cols-2 gap-4 pb-2 mt-2">
-            <Input
-              label="Latitude"
-              type="number"
-              step="any"
-              placeholder="Latitude"
-              error={errors.latitude?.message}
-              {...register('latitude', {
-                valueAsNumber: true,
-                onChange: (e) => {
-                  setLocation((prev) => ({ lat: parseFloat(e.target.value) || 0, lng: prev?.lng || 0 }));
-                }
-              })}
-            />
-            <Input
-              label="Longitude"
-              type="number"
-              step="any"
-              placeholder="Longitude"
-              error={errors.longitude?.message}
-              {...register('longitude', {
-                valueAsNumber: true,
-                onChange: (e) => {
-                  setLocation((prev) => ({ lat: prev?.lat || 0, lng: parseFloat(e.target.value) || 0 }));
-                }
-              })}
-            />
-          </div>
           <div className="flex items-center justify-end gap-3 pt-4">
             <Button type="button" variant="ghost" onClick={closeFormModal}>
               Cancel

@@ -11,9 +11,9 @@ import RefreshTokenModel from "./refreshToken.model";
 /*     TOKEN HELPER FUNCTIONS    */
 /* ============================= */
 
-function generateTokens(userId: string, role: string) {
-  const accessToken = jwt.sign({ id: userId, role }, JWT_SECRET, { expiresIn: "1h" });
-  const refreshToken = jwt.sign({ id: userId }, JWT_REFRESH_SECRET, { expiresIn: "7d" });
+function generateTokens(userId: string, role: string, impersonatorId?: string) {
+  const accessToken = jwt.sign({ id: userId, role, impersonatorId }, JWT_SECRET, { expiresIn: "1h" });
+  const refreshToken = jwt.sign({ id: userId, impersonatorId }, JWT_REFRESH_SECRET, { expiresIn: "7d" });
   return { accessToken, refreshToken };
 }
 
@@ -120,7 +120,7 @@ export class AuthService {
 
       // 3. Rotate: delete old token, save new one
       await RefreshTokenModel.deleteOne({ token: incomingRefreshToken });
-      const { accessToken, refreshToken: newRefreshToken } = generateTokens(user._id.toString(), user.role);
+      const { accessToken, refreshToken: newRefreshToken } = generateTokens(user._id.toString(), user.role, payload.impersonatorId);
       await saveRefreshToken(user._id.toString(), newRefreshToken);
 
       return { accessToken, refreshToken: newRefreshToken };
@@ -235,9 +235,29 @@ export class AuthService {
       }
     }
 
-    const { accessToken, refreshToken } = generateTokens(targetUser._id.toString(), targetUser.role);
+    const { accessToken, refreshToken } = generateTokens(targetUser._id.toString(), targetUser.role, actorUserId);
     await saveRefreshToken(targetUser._id.toString(), refreshToken);
 
     return { user: targetUser, accessToken, refreshToken };
+  }
+
+  /* =============================
+          SWITCH BACK (RESTORE)
+     ============================= */
+  static async switchBack(impersonatorId: string) {
+    const originalUser = await UserModel.findById(impersonatorId)
+      .select("-password -__v")
+      .populate("company", "name code")
+      .populate("branch", "name code")
+      .lean();
+
+    if (!originalUser || originalUser.isDeleted || !originalUser.isActive) {
+      throw new AppError(HttpStatusCode.Unauthorized, "Restore Failed", "Original user account is no longer available");
+    }
+
+    const { accessToken, refreshToken } = generateTokens(originalUser._id.toString(), originalUser.role);
+    await saveRefreshToken(originalUser._id.toString(), refreshToken);
+
+    return { user: originalUser, accessToken, refreshToken };
   }
 }

@@ -12,6 +12,25 @@ const router = Router();
 router.use(verifyToken);
 
 /* ============================= */
+/*        COMPANY ADMIN          */
+/* ============================= */
+
+// Get my company - ADMIN only
+router.get(
+  "/self",
+  authorizeRoles("ADMIN"),
+  CompanyController.getMyCompany
+);
+
+// Update my company location - ADMIN only
+router.put(
+  "/self",
+  authorizeRoles("ADMIN"),
+  validateRequest(CompanyValidations.updateCompanySelfValidationSchema),
+  CompanyController.updateMyCompany
+);
+
+/* ============================= */
 /*       SUPER ADMIN ONLY        */
 /* ============================= */
 
@@ -40,7 +59,7 @@ router.get(
 // Get company by ID - SUPER_ADMIN only
 router.get(
   "/:id",
-  authorizeRoles("SUPER_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
   validateRequest(
     z.object({
       params: z.object({
@@ -56,7 +75,7 @@ router.get(
 // Update company - SUPER_ADMIN only
 router.put(
   "/:id",
-  authorizeRoles("SUPER_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
   validateRequest(CompanyValidations.updateCompanyValidationSchema),
   CompanyController.updateCompany
 );
