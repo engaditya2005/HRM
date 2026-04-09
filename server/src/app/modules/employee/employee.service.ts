@@ -2,6 +2,7 @@ import Employee, { IEmployee } from "./employee.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
+import User from "../user/user.model";
 
 export class EmployeeService {
   static async createEmployee(payload: Partial<IEmployee>, createdBy: Types.ObjectId) {
@@ -172,11 +173,7 @@ export class EmployeeService {
   }
 
   static async deleteEmployee(_id: string | Types.ObjectId) {
-    const employee = await Employee.findByIdAndUpdate(
-      _id,
-      { isDeleted: true, isActive: false },
-      { new: true }
-    ).lean();
+    const employee = await Employee.findById(_id).select("_id user").lean();
 
     if (!employee) {
       throw new AppError(
@@ -185,6 +182,12 @@ export class EmployeeService {
         "Employee not found!"
       );
     }
+
+    if (employee.user) {
+      await User.findByIdAndDelete(employee.user);
+    }
+
+    await Employee.findByIdAndDelete(_id);
 
     return employee;
   }

@@ -34,6 +34,13 @@ const STATUS_DOT: Record<string, string> = {
     Holiday: 'bg-rose-500',
 };
 
+const SHORT_STATUS_LABEL: Record<string, string> = {
+    Scheduled: 'SCH',
+    'Week-Off': 'WO',
+    'On-Leave': 'OL',
+    Holiday: 'HOL',
+};
+
 const CompanyRoster = () => {
     const { hasRole } = useAuthStore();
     const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -322,19 +329,89 @@ const CompanyRoster = () => {
                 </div>
             </Card>
 
-            {/* Roster Calendar Grid */}
+            {/* Mobile Vertical Roster (better readability on small screens) */}
+            <Card className="animate-fadeIn p-0 overflow-hidden md:hidden">
+                {isLoading ? (
+                    <div className="flex items-center justify-center h-48">
+                        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+                    </div>
+                ) : filteredEmployees.length === 0 ? (
+                    <div className="text-center py-12 text-slate-400">
+                        No employees found for the selected filters
+                    </div>
+                ) : (
+                    <div className="divide-y divide-slate-200 dark:divide-slate-700">
+                        {filteredEmployees.map((emp) => (
+                            <div key={emp._id} className="p-4 space-y-3">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
+                                        {emp.firstName?.charAt(0)}{emp.lastName?.charAt(0)}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm truncate">
+                                            {emp.firstName} {emp.lastName}
+                                        </p>
+                                        <p className="text-xs text-slate-500 truncate">{emp.employeeId}</p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    {allDays.map((day) => {
+                                        const dayOfWeek = getDay(day);
+                                        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                                        const roster = getRoster(emp._id, day);
+                                        const shiftObj = roster?.shift as Shift | undefined;
+                                        const statusLabel = roster ? SHORT_STATUS_LABEL[roster.status] || roster.status : 'NA';
+
+                                        return (
+                                            <button
+                                                key={day.toISOString()}
+                                                type="button"
+                                                onClick={() => openCellEdit(emp, day)}
+                                                className={`w-full text-left rounded-lg border px-3 py-2 transition-colors ${
+                                                    isWeekend
+                                                        ? 'border-rose-200 bg-rose-50/50 dark:border-rose-900/40 dark:bg-rose-900/10'
+                                                        : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900/30'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <div>
+                                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                                            {format(day, 'EEE, dd MMM')}
+                                                        </p>
+                                                        <p className="text-[11px] text-slate-500">
+                                                            {roster?.status === 'Scheduled' && shiftObj
+                                                                ? `${shiftObj.name || shiftObj.code || 'Shift'}`
+                                                                : roster?.status || 'No roster'}
+                                                        </p>
+                                                    </div>
+                                                    <span className={`text-[10px] font-bold rounded px-2 py-1 ${roster ? STATUS_STYLES[roster.status] : 'text-slate-500 bg-slate-100 dark:bg-slate-800'}`}>
+                                                        {statusLabel}
+                                                    </span>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </Card>
+
+            {/* Desktop Roster Calendar Grid */}
             <Card className="animate-fadeIn overflow-hidden p-0">
-                <div className="overflow-x-auto">
+                <div className="hidden md:block overflow-x-hidden">
                     {isLoading ? (
                         <div className="flex items-center justify-center h-48">
                             <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
                         </div>
                     ) : (
-                        <table className="w-full text-sm border-collapse min-w-[900px]">
+                        <table className="w-full table-fixed text-xs border-collapse">
                             <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-800/50">
                                     {/* Employee column */}
-                                    <th className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-800/50 px-4 py-3 text-left font-bold text-slate-700 dark:text-slate-300 border-b border-r border-slate-200 dark:border-slate-700 min-w-[180px]">
+                                    <th className="sticky left-0 z-10 w-40 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-left font-bold text-slate-700 dark:text-slate-300 border-b border-r border-slate-200 dark:border-slate-700">
                                         Employee
                                     </th>
                                     {/* Date columns */}
@@ -345,13 +422,13 @@ const CompanyRoster = () => {
                                         return (
                                             <th
                                                 key={day.toISOString()}
-                                                className={`px-1 py-3 text-center min-w-[52px] border-b border-slate-200 dark:border-slate-700 ${isWeekend ? 'bg-rose-50/60 dark:bg-rose-900/10' : ''
+                                                className={`px-0.5 py-2 text-center border-b border-slate-200 dark:border-slate-700 ${isWeekend ? 'bg-rose-50/60 dark:bg-rose-900/10' : ''
                                                     }`}
                                             >
                                                 <p className={`text-xs font-bold ${isWeekend ? 'text-rose-500' : 'text-slate-500'}`}>
                                                     {DAY_LABELS[dayOfWeek]}
                                                 </p>
-                                                <p className={`text-sm font-bold mt-0.5 w-7 h-7 mx-auto flex items-center justify-center rounded-full ${isToday ? 'bg-primary text-white' : 'text-slate-900 dark:text-slate-100'
+                                                <p className={`text-xs font-bold mt-0.5 w-6 h-6 mx-auto flex items-center justify-center rounded-full ${isToday ? 'bg-primary text-white' : 'text-slate-900 dark:text-slate-100'
                                                     }`}>
                                                     {format(day, 'd')}
                                                 </p>
@@ -374,16 +451,16 @@ const CompanyRoster = () => {
                                             className={`group transition-colors hover:bg-primary/5 ${rowIdx % 2 === 0 ? '' : 'bg-slate-50/50 dark:bg-slate-800/20'}`}
                                         >
                                             {/* Employee info */}
-                                            <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-primary/5 px-4 py-2 border-r border-b border-slate-200 dark:border-slate-700">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
+                                            <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-primary/5 px-2 py-1.5 border-r border-b border-slate-200 dark:border-slate-700">
+                                                <div className="flex items-center gap-1.5">
+                                                    <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-[10px] shrink-0">
                                                         {emp.firstName?.charAt(0)}{emp.lastName?.charAt(0)}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="font-semibold text-slate-900 dark:text-slate-100 text-xs truncate">
+                                                        <p className="font-semibold text-slate-900 dark:text-slate-100 text-[11px] truncate">
                                                             {emp.firstName} {emp.lastName}
                                                         </p>
-                                                        <p className="text-[10px] text-slate-500 truncate">{emp.employeeId}</p>
+                                                        <p className="text-[9px] text-slate-500 truncate">{emp.employeeId}</p>
                                                     </div>
                                                 </div>
                                             </td>
@@ -398,13 +475,13 @@ const CompanyRoster = () => {
                                                 return (
                                                     <td
                                                         key={day.toISOString()}
-                                                        className={`px-1 py-1.5 border-b border-slate-100 dark:border-slate-800 text-center cursor-pointer transition-all ${isWeekend ? 'bg-rose-50/40 dark:bg-rose-900/5' : ''
+                                                        className={`px-0.5 py-1 border-b border-slate-100 dark:border-slate-800 text-center cursor-pointer transition-all ${isWeekend ? 'bg-rose-50/40 dark:bg-rose-900/5' : ''
                                                             }`}
                                                         onClick={() => openCellEdit(emp, day)}
                                                         title={`${emp.firstName} ${emp.lastName} - ${format(day, 'dd MMM')}`}
                                                     >
                                                         {roster ? (
-                                                            <div className={`rounded-md px-1 py-1 text-[10px] font-bold leading-tight ${STATUS_STYLES[roster.status]}`}>
+                                                            <div className={`rounded-md px-0.5 py-1 text-[9px] font-bold leading-tight ${STATUS_STYLES[roster.status]}`}>
                                                                 {roster.status === 'Scheduled' && shiftObj ? (
                                                                     <span>{shiftObj.code || shiftObj.name?.slice(0, 4)}</span>
                                                                 ) : (
@@ -412,8 +489,8 @@ const CompanyRoster = () => {
                                                                 )}
                                                             </div>
                                                         ) : (
-                                                            <div className="w-full h-7 rounded-md border border-dashed border-slate-200 dark:border-slate-700 hover:border-primary/50 hover:bg-primary/5 transition-all flex items-center justify-center">
-                                                                <span className="text-slate-300 dark:text-slate-600 text-[10px]">+</span>
+                                                            <div className="w-full h-6 rounded-md border border-dashed border-slate-200 dark:border-slate-700 hover:border-primary/50 hover:bg-primary/5 transition-all flex items-center justify-center">
+                                                                <span className="text-slate-300 dark:text-slate-600 text-[9px]">+</span>
                                                             </div>
                                                         )}
                                                     </td>

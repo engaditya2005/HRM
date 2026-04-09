@@ -238,6 +238,20 @@ export class UserService {
     return user;
   }
 
+  static async hardDeleteUserById(_id: string | Types.ObjectId) {
+    const user = await User.findByIdAndDelete(_id).lean();
+
+    if (!user) {
+      throw new AppError(
+        HttpStatusCode.NotFound,
+        "Request Failed",
+        "User not found!"
+      );
+    }
+
+    return user;
+  }
+
 
   /* =============================
           RESTORE USER

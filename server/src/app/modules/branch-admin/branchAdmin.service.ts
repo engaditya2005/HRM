@@ -77,16 +77,24 @@ export class BranchAdminService {
     }
 
     const normalizedEmail = payload.email.toLowerCase();
-    const existingUser = await User.findOne({ email: normalizedEmail, isDeleted: false })
-      .select("_id")
+    const existingUser = await User.findOne({ email: normalizedEmail })
+      .select("_id isDeleted employee")
       .lean();
 
     if (existingUser) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "User with this email already exists!"
-      );
+      if (!existingUser.isDeleted) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          "User with this email already exists!"
+        );
+      }
+
+      // Cleanup stale soft-deleted account so same email can be reused.
+      await User.findByIdAndDelete(existingUser._id);
+      if (existingUser.employee) {
+        await Employee.findByIdAndDelete(existingUser.employee);
+      }
     }
 
     if (payload.role !== "EMPLOYEE") {

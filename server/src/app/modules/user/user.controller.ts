@@ -336,9 +336,12 @@ export class UserController {
       );
     }
 
-    const user = await UserService.deleteUserById(userId);
+    let user;
     if (existingUser.role === 'EMPLOYEE') {
-      await Employee.findOneAndUpdate({ user: userId }, { $unset: { user: 1 } });
+      await Employee.findOneAndDelete({ user: userId });
+      user = await UserService.hardDeleteUserById(userId);
+    } else {
+      user = await UserService.deleteUserById(userId);
     }
 
     sendResponse(res, {
