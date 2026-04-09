@@ -156,12 +156,10 @@ export class BranchAdminService {
 
     let createdEmployee;
     try {
-      // Step 2: Generate unique employee ID
-      const employeeId = await EmployeeService.generateEmployeeId(loggedInUser.company);
-
-      // Step 3: Create the Employee record linked to the User
-      createdEmployee = await Employee.create({
-        employeeId,
+      // Step 2: Create the Employee record linked to the User.
+      // EmployeeService handles safe employeeId generation and duplicate retries.
+      createdEmployee = await EmployeeService.createEmployee(
+        {
         firstName: payload.employee.firstName,
         lastName: payload.employee.lastName,
         email: payload.employee.email.toLowerCase(),
@@ -176,10 +174,11 @@ export class BranchAdminService {
         company: loggedInUser.company,
         branch: loggedInUser.branch,
         user: createdUser._id,
-        createdBy: loggedInUser._id,
-      });
+        },
+        loggedInUser._id
+      );
 
-      // Step 4: Link the Employee back to the User
+      // Step 3: Link the Employee back to the User
       createdUser.employee = createdEmployee._id as mongoose.Types.ObjectId;
       await createdUser.save();
 

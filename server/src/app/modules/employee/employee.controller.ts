@@ -20,10 +20,6 @@ export class EmployeeController {
       payload.branch = loggedInUser.branch;
     }
 
-    if (!payload.employeeId) {
-      payload.employeeId = await EmployeeService.generateEmployeeId(payload.company);
-    }
-
     const employee = await EmployeeService.createEmployee(payload, loggedInUser._id);
 
     sendResponse(res, {
