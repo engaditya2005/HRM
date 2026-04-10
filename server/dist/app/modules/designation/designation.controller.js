@@ -12,6 +12,35 @@ const http_status_1 = __importDefault(require("http-status"));
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const axios_1 = require("axios");
 class DesignationController {
+    static getUserBranchId(loggedInUser) {
+        var _b, _c, _d;
+        if (!(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.branch))
+            return undefined;
+        if (typeof loggedInUser.branch === "string")
+            return loggedInUser.branch;
+        if ((_b = loggedInUser.branch) === null || _b === void 0 ? void 0 : _b._id)
+            return loggedInUser.branch._id.toString();
+        return (_d = (_c = loggedInUser.branch).toString) === null || _d === void 0 ? void 0 : _d.call(_c);
+    }
+    static getRequiredBranchId(loggedInUser) {
+        const branchId = _a.getUserBranchId(loggedInUser);
+        if (!branchId) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Branch is not assigned to this user");
+        }
+        return branchId;
+    }
+    static ensureDesignationScopeAccess(loggedInUser, designation) {
+        var _b, _c, _d, _e, _f;
+        if (loggedInUser.role === "SUPER_ADMIN")
+            return;
+        if (((_c = (_b = designation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+        }
+        if (loggedInUser.role !== "ADMIN" &&
+            ((_e = designation.branch) === null || _e === void 0 ? void 0 : _e.toString()) !== ((_f = loggedInUser.branch) === null || _f === void 0 ? void 0 : _f.toString())) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+        }
+    }
 }
 exports.DesignationController = DesignationController;
 _a = DesignationController;
@@ -27,7 +56,7 @@ DesignationController.createDesignation = (0, catchAsync_1.catchAsync)(async (re
             payload.branch = null;
         }
         else {
-            payload.branch = loggedInUser.branch;
+            payload.branch = _a.getRequiredBranchId(loggedInUser);
         }
     }
     const designation = await designation_service_1.DesignationService.createDesignation(payload, loggedInUser._id);
@@ -51,7 +80,7 @@ DesignationController.getAllDesignations = (0, catchAsync_1.catchAsync)(async (r
             filter.branch = null;
         }
         else {
-            filter.branch = loggedInUser.branch || "000000000000000000000000";
+            filter.branch = _a.getRequiredBranchId(loggedInUser);
         }
     }
     else if (company) {
@@ -80,14 +109,10 @@ DesignationController.getAllDesignations = (0, catchAsync_1.catchAsync)(async (r
         GET DESIGNATION BY ID
    ============================= */
 DesignationController.getDesignationById = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
     const id = req.params.id;
     const loggedInUser = res.locals.user;
     const designation = await designation_service_1.DesignationService.getDesignationById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = designation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
-    }
+    _a.ensureDesignationScopeAccess(loggedInUser, designation);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -99,16 +124,11 @@ DesignationController.getDesignationById = (0, catchAsync_1.catchAsync)(async (r
         UPDATE DESIGNATION
    ============================= */
 DesignationController.updateDesignation = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
     const id = req.params.id;
     const payload = req.body;
     const loggedInUser = res.locals.user;
     const existingDesignation = await designation_service_1.DesignationService.getDesignationById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = existingDesignation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !==
-            ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
-    }
+    _a.ensureDesignationScopeAccess(loggedInUser, existingDesignation);
     const designation = await designation_service_1.DesignationService.updateDesignation(id, payload);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -121,15 +141,10 @@ DesignationController.updateDesignation = (0, catchAsync_1.catchAsync)(async (re
         DELETE DESIGNATION
    ============================= */
 DesignationController.deleteDesignation = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
     const id = req.params.id;
     const loggedInUser = res.locals.user;
     const existingDesignation = await designation_service_1.DesignationService.getDesignationById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = existingDesignation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !==
-            ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
-    }
+    _a.ensureDesignationScopeAccess(loggedInUser, existingDesignation);
     await designation_service_1.DesignationService.deleteDesignation(id);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -157,7 +172,7 @@ DesignationController.getDesignationsDropdown = (0, catchAsync_1.catchAsync)(asy
         filter.branch = null;
     }
     else if (loggedInUser.role !== "SUPER_ADMIN") {
-        filter.branch = loggedInUser.branch || "000000000000000000000000";
+        filter.branch = _a.getRequiredBranchId(loggedInUser);
     }
     else if (req.query.branch) {
         filter.branch = req.query.branch;
@@ -182,7 +197,7 @@ DesignationController.countDesignations = (0, catchAsync_1.catchAsync)(async (re
             filter.branch = null;
         }
         else {
-            filter.branch = loggedInUser.branch || "000000000000000000000000";
+            filter.branch = _a.getRequiredBranchId(loggedInUser);
         }
     }
     const total = await designation_service_1.DesignationService.countDesignations(filter);

@@ -88,7 +88,7 @@ const departmentSchema = new mongoose_1.Schema({
 /* ============================= */
 /*           INDEXES             */
 /* ============================= */
-departmentSchema.index({ company: 1, code: 1 }, { unique: true });
+departmentSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
 departmentSchema.index({ company: 1 });
 const Department = mongoose_1.default.model("Department", departmentSchema);
 exports.default = Department;

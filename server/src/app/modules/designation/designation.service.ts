@@ -11,8 +11,10 @@ export class DesignationService {
     payload: Partial<IDesignation>,
     createdBy: Types.ObjectId
   ) {
+    const branchScope = payload.branch ?? null;
     const existingDesignation = await Designation.findOne({
       company: payload.company,
+      branch: branchScope,
       code: payload.code?.toUpperCase(),
     });
 
@@ -26,6 +28,7 @@ export class DesignationService {
 
     const designation = await Designation.create({
       ...payload,
+      branch: branchScope,
       code: payload.code?.toUpperCase(),
       createdBy,
     });
@@ -94,8 +97,22 @@ export class DesignationService {
     payload: Partial<IDesignation>
   ) {
     if (payload.code) {
+      const existingDesignationDoc = await Designation.findById(_id)
+        .select("company branch")
+        .lean();
+
+      if (!existingDesignationDoc) {
+        throw new AppError(
+          HttpStatusCode.NotFound,
+          "Request Failed",
+          "Designation not found!"
+        );
+      }
+
+      const branchScope = payload.branch ?? existingDesignationDoc.branch ?? null;
       const existingDesignation = await Designation.findOne({
-        company: payload.company,
+        company: payload.company ?? existingDesignationDoc.company,
+        branch: branchScope,
         code: payload.code.toUpperCase(),
         _id: { $ne: _id },
       });

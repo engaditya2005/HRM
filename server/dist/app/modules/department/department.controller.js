@@ -12,6 +12,35 @@ const http_status_1 = __importDefault(require("http-status"));
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const axios_1 = require("axios");
 class DepartmentController {
+    static getUserBranchId(loggedInUser) {
+        var _b, _c, _d;
+        if (!(loggedInUser === null || loggedInUser === void 0 ? void 0 : loggedInUser.branch))
+            return undefined;
+        if (typeof loggedInUser.branch === "string")
+            return loggedInUser.branch;
+        if ((_b = loggedInUser.branch) === null || _b === void 0 ? void 0 : _b._id)
+            return loggedInUser.branch._id.toString();
+        return (_d = (_c = loggedInUser.branch).toString) === null || _d === void 0 ? void 0 : _d.call(_c);
+    }
+    static getRequiredBranchId(loggedInUser) {
+        const branchId = _a.getUserBranchId(loggedInUser);
+        if (!branchId) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Branch is not assigned to this user");
+        }
+        return branchId;
+    }
+    static ensureDepartmentScopeAccess(loggedInUser, department) {
+        var _b, _c, _d, _e, _f;
+        if (loggedInUser.role === "SUPER_ADMIN")
+            return;
+        if (((_c = (_b = department.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot access this department");
+        }
+        if (loggedInUser.role !== "ADMIN" &&
+            ((_e = department.branch) === null || _e === void 0 ? void 0 : _e.toString()) !== ((_f = loggedInUser.branch) === null || _f === void 0 ? void 0 : _f.toString())) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot access this department");
+        }
+    }
 }
 exports.DepartmentController = DepartmentController;
 _a = DepartmentController;
@@ -27,7 +56,7 @@ DepartmentController.createDepartment = (0, catchAsync_1.catchAsync)(async (req,
             payload.branch = null;
         }
         else {
-            payload.branch = loggedInUser.branch;
+            payload.branch = _a.getRequiredBranchId(loggedInUser);
         }
     }
     const department = await department_service_1.DepartmentService.createDepartment(payload, loggedInUser._id);
@@ -51,7 +80,7 @@ DepartmentController.getAllDepartments = (0, catchAsync_1.catchAsync)(async (req
             filter.branch = null;
         }
         else {
-            filter.branch = loggedInUser.branch || "000000000000000000000000";
+            filter.branch = _a.getRequiredBranchId(loggedInUser);
         }
     }
     else if (company) {
@@ -80,14 +109,10 @@ DepartmentController.getAllDepartments = (0, catchAsync_1.catchAsync)(async (req
         GET DEPARTMENT BY ID
    ============================= */
 DepartmentController.getDepartmentById = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
     const id = req.params.id;
     const loggedInUser = res.locals.user;
     const department = await department_service_1.DepartmentService.getDepartmentById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = department.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot access this department");
-    }
+    _a.ensureDepartmentScopeAccess(loggedInUser, department);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -99,15 +124,11 @@ DepartmentController.getDepartmentById = (0, catchAsync_1.catchAsync)(async (req
         UPDATE DEPARTMENT
    ============================= */
 DepartmentController.updateDepartment = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
     const id = req.params.id;
     const payload = req.body;
     const loggedInUser = res.locals.user;
     const existingDept = await department_service_1.DepartmentService.getDepartmentById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = existingDept.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot update this department");
-    }
+    _a.ensureDepartmentScopeAccess(loggedInUser, existingDept);
     const department = await department_service_1.DepartmentService.updateDepartment(id, payload);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -120,14 +141,10 @@ DepartmentController.updateDepartment = (0, catchAsync_1.catchAsync)(async (req,
         DELETE DEPARTMENT
    ============================= */
 DepartmentController.deleteDepartment = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d;
     const id = req.params.id;
     const loggedInUser = res.locals.user;
     const existingDept = await department_service_1.DepartmentService.getDepartmentById(id);
-    if (loggedInUser.role !== "SUPER_ADMIN" &&
-        ((_c = (_b = existingDept.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "You cannot delete this department");
-    }
+    _a.ensureDepartmentScopeAccess(loggedInUser, existingDept);
     await department_service_1.DepartmentService.deleteDepartment(id);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
@@ -152,7 +169,7 @@ DepartmentController.getDepartmentsDropdown = (0, catchAsync_1.catchAsync)(async
         filter.branch = null;
     }
     else if (loggedInUser.role !== "SUPER_ADMIN") {
-        filter.branch = loggedInUser.branch || "000000000000000000000000";
+        filter.branch = _a.getRequiredBranchId(loggedInUser);
     }
     else if (req.query.branch) {
         filter.branch = req.query.branch;
@@ -177,7 +194,7 @@ DepartmentController.countDepartments = (0, catchAsync_1.catchAsync)(async (req,
             filter.branch = null;
         }
         else {
-            filter.branch = loggedInUser.branch || "000000000000000000000000";
+            filter.branch = _a.getRequiredBranchId(loggedInUser);
         }
     }
     const total = await department_service_1.DepartmentService.countDepartments(filter);

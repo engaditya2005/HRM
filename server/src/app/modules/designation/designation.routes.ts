@@ -19,6 +19,7 @@ router.post(
         title: z.string().min(2).max(100),
         code: z.string().min(2).max(20),
         company: z.string().optional(),
+        branch: z.string().optional(),
         department: z.string().optional(),
         level: z.number().min(1).max(10).optional(),
         description: z.string().max(500).optional(),

@@ -8,6 +8,7 @@ export interface IDesignation extends Document {
   title: string;
   code: string;
   company: mongoose.Types.ObjectId;
+  branch?: mongoose.Types.ObjectId | null;
   department?: mongoose.Types.ObjectId;
   level: number; // 1 = Entry, 2 = Junior, 3 = Mid, 4 = Senior, 5 = Lead, 6 = Manager, 7 = Director
   description?: string;
@@ -39,6 +40,10 @@ const designationSchema = new Schema<IDesignation>(
       type: Schema.Types.ObjectId,
       ref: "Company",
       required: [true, "Company is required"],
+    },
+    branch: {
+      type: Schema.Types.ObjectId,
+      ref: "Branch",
     },
     department: {
       type: Schema.Types.ObjectId,
@@ -78,7 +83,7 @@ const designationSchema = new Schema<IDesignation>(
 /*           INDEXES             */
 /* ============================= */
 
-designationSchema.index({ company: 1, code: 1 }, { unique: true });
+designationSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
 designationSchema.index({ company: 1 });
 
 const Designation = mongoose.model<IDesignation>("Designation", designationSchema);

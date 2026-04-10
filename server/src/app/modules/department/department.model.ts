@@ -8,7 +8,7 @@ export interface IDepartment extends Document {
   name: string;
   code: string;
   company: mongoose.Types.ObjectId;
-  branch?: mongoose.Types.ObjectId;
+  branch?: mongoose.Types.ObjectId | null;
   description?: string;
   headOfDepartment?: mongoose.Types.ObjectId;
   isActive: boolean;
@@ -76,7 +76,7 @@ const departmentSchema = new Schema<IDepartment>(
 /*           INDEXES             */
 /* ============================= */
 
-departmentSchema.index({ company: 1, code: 1 }, { unique: true });
+departmentSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
 departmentSchema.index({ company: 1 });
 
 const Department = mongoose.model<IDepartment>("Department", departmentSchema);

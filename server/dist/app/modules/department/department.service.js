@@ -12,17 +12,20 @@ class DepartmentService {
             CREATE DEPARTMENT
        ============================= */
     static async createDepartment(payload, createdBy) {
-        var _a, _b;
+        var _a, _b, _c;
+        const branchScope = (_a = payload.branch) !== null && _a !== void 0 ? _a : null;
         const existingDept = await department_model_1.default.findOne({
             company: payload.company,
-            code: (_a = payload.code) === null || _a === void 0 ? void 0 : _a.toUpperCase(),
+            branch: branchScope,
+            code: (_b = payload.code) === null || _b === void 0 ? void 0 : _b.toUpperCase(),
         });
         if (existingDept) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Department with this code already exists!");
         }
         const department = await department_model_1.default.create({
             ...payload,
-            code: (_b = payload.code) === null || _b === void 0 ? void 0 : _b.toUpperCase(),
+            branch: branchScope,
+            code: (_c = payload.code) === null || _c === void 0 ? void 0 : _c.toUpperCase(),
             createdBy,
         });
         return department;
@@ -71,9 +74,16 @@ class DepartmentService {
             UPDATE DEPARTMENT
        ============================= */
     static async updateDepartment(_id, payload) {
+        var _a, _b, _c;
         if (payload.code) {
+            const existingDepartment = await department_model_1.default.findById(_id).select("company branch").lean();
+            if (!existingDepartment) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Department not found!");
+            }
+            const branchScope = (_b = (_a = payload.branch) !== null && _a !== void 0 ? _a : existingDepartment.branch) !== null && _b !== void 0 ? _b : null;
             const existingDept = await department_model_1.default.findOne({
-                company: payload.company,
+                company: (_c = payload.company) !== null && _c !== void 0 ? _c : existingDepartment.company,
+                branch: branchScope,
                 code: payload.code.toUpperCase(),
                 _id: { $ne: _id },
             });

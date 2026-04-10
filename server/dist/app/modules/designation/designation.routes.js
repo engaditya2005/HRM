@@ -17,6 +17,7 @@ router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"
         title: zod_1.z.string().min(2).max(100),
         code: zod_1.z.string().min(2).max(20),
         company: zod_1.z.string().optional(),
+        branch: zod_1.z.string().optional(),
         department: zod_1.z.string().optional(),
         level: zod_1.z.number().min(1).max(10).optional(),
         description: zod_1.z.string().max(500).optional(),

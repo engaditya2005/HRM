@@ -6,6 +6,48 @@ import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 
 export class DepartmentController {
+  private static getUserBranchId(loggedInUser: any): string | undefined {
+    if (!loggedInUser?.branch) return undefined;
+    if (typeof loggedInUser.branch === "string") return loggedInUser.branch;
+    if (loggedInUser.branch?._id) return loggedInUser.branch._id.toString();
+    return loggedInUser.branch.toString?.();
+  }
+
+  private static getRequiredBranchId(loggedInUser: any): string {
+    const branchId = DepartmentController.getUserBranchId(loggedInUser);
+    if (!branchId) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Branch is not assigned to this user"
+      );
+    }
+    return branchId;
+  }
+
+  private static ensureDepartmentScopeAccess(loggedInUser: any, department: any) {
+    if (loggedInUser.role === "SUPER_ADMIN") return;
+
+    if (department.company?._id?.toString() !== loggedInUser.company?.toString()) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You cannot access this department"
+      );
+    }
+
+    if (
+      loggedInUser.role !== "ADMIN" &&
+      department.branch?.toString() !== loggedInUser.branch?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "You cannot access this department"
+      );
+    }
+  }
+
   /* =============================
           CREATE DEPARTMENT
      ============================= */
@@ -19,7 +61,7 @@ export class DepartmentController {
       if (loggedInUser.role === "ADMIN") {
         payload.branch = null;
       } else {
-        payload.branch = loggedInUser.branch;
+        payload.branch = DepartmentController.getRequiredBranchId(loggedInUser);
       }
     }
 
@@ -51,7 +93,7 @@ export class DepartmentController {
       if (loggedInUser.role === "ADMIN") {
         filter.branch = null;
       } else {
-        filter.branch = loggedInUser.branch || "000000000000000000000000";
+        filter.branch = DepartmentController.getRequiredBranchId(loggedInUser);
       }
     } else if (company) {
       filter.company = company;
@@ -89,16 +131,7 @@ export class DepartmentController {
 
     const department = await DepartmentService.getDepartmentById(id as string);
 
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      department.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot access this department"
-      );
-    }
+    DepartmentController.ensureDepartmentScopeAccess(loggedInUser, department);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -118,16 +151,7 @@ export class DepartmentController {
 
     const existingDept = await DepartmentService.getDepartmentById(id as string);
 
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingDept.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot update this department"
-      );
-    }
+    DepartmentController.ensureDepartmentScopeAccess(loggedInUser, existingDept);
 
     const department = await DepartmentService.updateDepartment(id as string, payload);
 
@@ -148,16 +172,7 @@ export class DepartmentController {
 
     const existingDept = await DepartmentService.getDepartmentById(id as string);
 
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingDept.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot delete this department"
-      );
-    }
+    DepartmentController.ensureDepartmentScopeAccess(loggedInUser, existingDept);
 
     await DepartmentService.deleteDepartment(id as string);
 
@@ -192,7 +207,7 @@ export class DepartmentController {
     if (loggedInUser.role === "ADMIN") {
       filter.branch = null;
     } else if (loggedInUser.role !== "SUPER_ADMIN") {
-      filter.branch = loggedInUser.branch || "000000000000000000000000";
+      filter.branch = DepartmentController.getRequiredBranchId(loggedInUser);
     } else if (req.query.branch) {
       filter.branch = req.query.branch;
     }
@@ -221,7 +236,7 @@ export class DepartmentController {
       if (loggedInUser.role === "ADMIN") {
         filter.branch = null;
       } else {
-        filter.branch = loggedInUser.branch || "000000000000000000000000";
+        filter.branch = DepartmentController.getRequiredBranchId(loggedInUser);
       }
     }
 

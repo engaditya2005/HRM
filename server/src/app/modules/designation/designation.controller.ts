@@ -6,6 +6,48 @@ import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 
 export class DesignationController {
+  private static getUserBranchId(loggedInUser: any): string | undefined {
+    if (!loggedInUser?.branch) return undefined;
+    if (typeof loggedInUser.branch === "string") return loggedInUser.branch;
+    if (loggedInUser.branch?._id) return loggedInUser.branch._id.toString();
+    return loggedInUser.branch.toString?.();
+  }
+
+  private static getRequiredBranchId(loggedInUser: any): string {
+    const branchId = DesignationController.getUserBranchId(loggedInUser);
+    if (!branchId) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Branch is not assigned to this user"
+      );
+    }
+    return branchId;
+  }
+
+  private static ensureDesignationScopeAccess(loggedInUser: any, designation: any) {
+    if (loggedInUser.role === "SUPER_ADMIN") return;
+
+    if (designation.company?._id?.toString() !== loggedInUser.company?.toString()) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "Access denied"
+      );
+    }
+
+    if (
+      loggedInUser.role !== "ADMIN" &&
+      designation.branch?.toString() !== loggedInUser.branch?.toString()
+    ) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Forbidden",
+        "Access denied"
+      );
+    }
+  }
+
   /* =============================
           CREATE DESIGNATION
      ============================= */
@@ -19,7 +61,7 @@ export class DesignationController {
       if (loggedInUser.role === "ADMIN") {
         payload.branch = null;
       } else {
-        payload.branch = loggedInUser.branch;
+        payload.branch = DesignationController.getRequiredBranchId(loggedInUser);
       }
     }
 
@@ -51,7 +93,7 @@ export class DesignationController {
       if (loggedInUser.role === "ADMIN") {
         filter.branch = null;
       } else {
-        filter.branch = loggedInUser.branch || "000000000000000000000000";
+        filter.branch = DesignationController.getRequiredBranchId(loggedInUser);
       }
     } else if (company) {
       filter.company = company;
@@ -88,16 +130,7 @@ export class DesignationController {
 
     const designation = await DesignationService.getDesignationById(id);
 
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      designation.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "Access denied"
-      );
-    }
+    DesignationController.ensureDesignationScopeAccess(loggedInUser, designation);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -117,17 +150,10 @@ export class DesignationController {
 
     const existingDesignation = await DesignationService.getDesignationById(id);
 
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingDesignation.company?._id?.toString() !==
-      loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "Access denied"
-      );
-    }
+    DesignationController.ensureDesignationScopeAccess(
+      loggedInUser,
+      existingDesignation
+    );
 
     const designation = await DesignationService.updateDesignation(id, payload);
 
@@ -148,17 +174,10 @@ export class DesignationController {
 
     const existingDesignation = await DesignationService.getDesignationById(id);
 
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingDesignation.company?._id?.toString() !==
-      loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "Access denied"
-      );
-    }
+    DesignationController.ensureDesignationScopeAccess(
+      loggedInUser,
+      existingDesignation
+    );
 
     await DesignationService.deleteDesignation(id);
 
@@ -196,7 +215,7 @@ export class DesignationController {
     if (loggedInUser.role === "ADMIN") {
       filter.branch = null;
     } else if (loggedInUser.role !== "SUPER_ADMIN") {
-      filter.branch = loggedInUser.branch || "000000000000000000000000";
+      filter.branch = DesignationController.getRequiredBranchId(loggedInUser);
     } else if (req.query.branch) {
       filter.branch = req.query.branch;
     }
@@ -225,7 +244,7 @@ export class DesignationController {
       if (loggedInUser.role === "ADMIN") {
         filter.branch = null;
       } else {
-        filter.branch = loggedInUser.branch || "000000000000000000000000";
+        filter.branch = DesignationController.getRequiredBranchId(loggedInUser);
       }
     }
 

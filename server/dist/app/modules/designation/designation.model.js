@@ -56,6 +56,10 @@ const designationSchema = new mongoose_1.Schema({
         ref: "Company",
         required: [true, "Company is required"],
     },
+    branch: {
+        type: mongoose_1.Schema.Types.ObjectId,
+        ref: "Branch",
+    },
     department: {
         type: mongoose_1.Schema.Types.ObjectId,
         ref: "Department",
@@ -90,7 +94,7 @@ const designationSchema = new mongoose_1.Schema({
 /* ============================= */
 /*           INDEXES             */
 /* ============================= */
-designationSchema.index({ company: 1, code: 1 }, { unique: true });
+designationSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
 designationSchema.index({ company: 1 });
 const Designation = mongoose_1.default.model("Designation", designationSchema);
 exports.default = Designation;

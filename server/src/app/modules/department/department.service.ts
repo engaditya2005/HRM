@@ -11,8 +11,10 @@ export class DepartmentService {
     payload: Partial<IDepartment>,
     createdBy: Types.ObjectId
   ) {
+    const branchScope = payload.branch ?? null;
     const existingDept = await Department.findOne({
       company: payload.company,
+      branch: branchScope,
       code: payload.code?.toUpperCase(),
     });
 
@@ -26,6 +28,7 @@ export class DepartmentService {
 
     const department = await Department.create({
       ...payload,
+      branch: branchScope,
       code: payload.code?.toUpperCase(),
       createdBy,
     });
@@ -96,8 +99,20 @@ export class DepartmentService {
     payload: Partial<IDepartment>
   ) {
     if (payload.code) {
+      const existingDepartment = await Department.findById(_id).select("company branch").lean();
+
+      if (!existingDepartment) {
+        throw new AppError(
+          HttpStatusCode.NotFound,
+          "Request Failed",
+          "Department not found!"
+        );
+      }
+
+      const branchScope = payload.branch ?? existingDepartment.branch ?? null;
       const existingDept = await Department.findOne({
-        company: payload.company,
+        company: payload.company ?? existingDepartment.company,
+        branch: branchScope,
         code: payload.code.toUpperCase(),
         _id: { $ne: _id },
       });

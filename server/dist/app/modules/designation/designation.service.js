@@ -12,17 +12,20 @@ class DesignationService {
             CREATE DESIGNATION
        ============================= */
     static async createDesignation(payload, createdBy) {
-        var _a, _b;
+        var _a, _b, _c;
+        const branchScope = (_a = payload.branch) !== null && _a !== void 0 ? _a : null;
         const existingDesignation = await designation_model_1.default.findOne({
             company: payload.company,
-            code: (_a = payload.code) === null || _a === void 0 ? void 0 : _a.toUpperCase(),
+            branch: branchScope,
+            code: (_b = payload.code) === null || _b === void 0 ? void 0 : _b.toUpperCase(),
         });
         if (existingDesignation) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Designation with this code already exists!");
         }
         const designation = await designation_model_1.default.create({
             ...payload,
-            code: (_b = payload.code) === null || _b === void 0 ? void 0 : _b.toUpperCase(),
+            branch: branchScope,
+            code: (_c = payload.code) === null || _c === void 0 ? void 0 : _c.toUpperCase(),
             createdBy,
         });
         return designation;
@@ -69,9 +72,18 @@ class DesignationService {
             UPDATE DESIGNATION
        ============================= */
     static async updateDesignation(_id, payload) {
+        var _a, _b, _c;
         if (payload.code) {
+            const existingDesignationDoc = await designation_model_1.default.findById(_id)
+                .select("company branch")
+                .lean();
+            if (!existingDesignationDoc) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Designation not found!");
+            }
+            const branchScope = (_b = (_a = payload.branch) !== null && _a !== void 0 ? _a : existingDesignationDoc.branch) !== null && _b !== void 0 ? _b : null;
             const existingDesignation = await designation_model_1.default.findOne({
-                company: payload.company,
+                company: (_c = payload.company) !== null && _c !== void 0 ? _c : existingDesignationDoc.company,
+                branch: branchScope,
                 code: payload.code.toUpperCase(),
                 _id: { $ne: _id },
             });
