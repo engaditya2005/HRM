@@ -25,6 +25,13 @@ export class DesignationController {
     return branchId;
   }
 
+  private static getEntityBranchId(entity: any): string | undefined {
+    if (!entity?.branch) return undefined;
+    if (typeof entity.branch === "string") return entity.branch;
+    if (entity.branch?._id) return entity.branch._id.toString();
+    return entity.branch.toString?.();
+  }
+
   private static ensureDesignationScopeAccess(loggedInUser: any, designation: any) {
     if (loggedInUser.role === "SUPER_ADMIN") return;
 
@@ -36,15 +43,17 @@ export class DesignationController {
       );
     }
 
-    if (
-      loggedInUser.role !== "ADMIN" &&
-      designation.branch?.toString() !== loggedInUser.branch?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "Access denied"
-      );
+    if (loggedInUser.role !== "ADMIN") {
+      const userBranchId = DesignationController.getRequiredBranchId(loggedInUser);
+      const designationBranchId = DesignationController.getEntityBranchId(designation);
+
+      if (designationBranchId !== userBranchId) {
+        throw new AppError(
+          HttpStatusCode.Forbidden,
+          "Forbidden",
+          "Access denied"
+        );
+      }
     }
   }
 

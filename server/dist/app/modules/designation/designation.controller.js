@@ -29,16 +29,29 @@ class DesignationController {
         }
         return branchId;
     }
+    static getEntityBranchId(entity) {
+        var _b, _c, _d;
+        if (!(entity === null || entity === void 0 ? void 0 : entity.branch))
+            return undefined;
+        if (typeof entity.branch === "string")
+            return entity.branch;
+        if ((_b = entity.branch) === null || _b === void 0 ? void 0 : _b._id)
+            return entity.branch._id.toString();
+        return (_d = (_c = entity.branch).toString) === null || _d === void 0 ? void 0 : _d.call(_c);
+    }
     static ensureDesignationScopeAccess(loggedInUser, designation) {
-        var _b, _c, _d, _e, _f;
+        var _b, _c, _d;
         if (loggedInUser.role === "SUPER_ADMIN")
             return;
         if (((_c = (_b = designation.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
         }
-        if (loggedInUser.role !== "ADMIN" &&
-            ((_e = designation.branch) === null || _e === void 0 ? void 0 : _e.toString()) !== ((_f = loggedInUser.branch) === null || _f === void 0 ? void 0 : _f.toString())) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+        if (loggedInUser.role !== "ADMIN") {
+            const userBranchId = _a.getRequiredBranchId(loggedInUser);
+            const designationBranchId = _a.getEntityBranchId(designation);
+            if (designationBranchId !== userBranchId) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+            }
         }
     }
 }

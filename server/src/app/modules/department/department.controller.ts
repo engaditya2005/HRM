@@ -25,6 +25,13 @@ export class DepartmentController {
     return branchId;
   }
 
+  private static getEntityBranchId(entity: any): string | undefined {
+    if (!entity?.branch) return undefined;
+    if (typeof entity.branch === "string") return entity.branch;
+    if (entity.branch?._id) return entity.branch._id.toString();
+    return entity.branch.toString?.();
+  }
+
   private static ensureDepartmentScopeAccess(loggedInUser: any, department: any) {
     if (loggedInUser.role === "SUPER_ADMIN") return;
 
@@ -36,15 +43,17 @@ export class DepartmentController {
       );
     }
 
-    if (
-      loggedInUser.role !== "ADMIN" &&
-      department.branch?.toString() !== loggedInUser.branch?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot access this department"
-      );
+    if (loggedInUser.role !== "ADMIN") {
+      const userBranchId = DepartmentController.getRequiredBranchId(loggedInUser);
+      const departmentBranchId = DepartmentController.getEntityBranchId(department);
+
+      if (departmentBranchId !== userBranchId) {
+        throw new AppError(
+          HttpStatusCode.Forbidden,
+          "Forbidden",
+          "You cannot access this department"
+        );
+      }
     }
   }
 
