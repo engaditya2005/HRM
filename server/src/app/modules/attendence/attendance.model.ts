@@ -58,6 +58,19 @@ export interface IAttendance extends Document {
   notes?: string;
   
   createdBy: mongoose.Types.ObjectId;
+  
+  // Multi-punch support (Break Shifts)
+  punches?: {
+    punchType: "IN" | "OUT";
+    time: Date;
+    location?: {
+      latitude: number;
+      longitude: number;
+      address?: string;
+    };
+    method?: string;
+    note?: string;
+  }[];
 }
 
 /* ============================= */
@@ -188,6 +201,20 @@ const attendanceSchema = new Schema<IAttendance>(
       ref: "User",
       required: false,
     },
+    // Multi-punch tracking
+    punches: [
+      {
+        punchType: { type: String, enum: ["IN", "OUT"] },
+        time: { type: Date, default: Date.now },
+        location: {
+          latitude: Number,
+          longitude: Number,
+          address: String,
+        },
+        method: String,
+        note: String,
+      },
+    ],
   },
   {
     timestamps: true,

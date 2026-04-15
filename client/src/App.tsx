@@ -13,6 +13,7 @@ import AttendanceList from './pages/attendance/AttendanceList';
 import LeaveList from './pages/leave/LeaveList';
 import LeaveTypeList from './pages/leave/LeaveTypeList';
 import ShiftList from './pages/shift/ShiftList';
+// import BreakShift from './pages/shift/BreakShift';
 import CompanyRoster from './pages/shift/CompanyRoster';
 import EmployeeRoster from './pages/shift/EmployeeRoster';
 import PayrollList from './pages/payroll/PayrollList';
@@ -172,6 +173,14 @@ function App() {
                 </RoleRoute>
               }
             />
+            {/* <Route
+              path="break-shift"
+              element={
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR']}>
+                  <BreakShift />
+                </RoleRoute>
+              }
+            /> */}
 
             <Route path="departments" element={<DepartmentList />} />
             <Route path="designations" element={<DesignationList />} />

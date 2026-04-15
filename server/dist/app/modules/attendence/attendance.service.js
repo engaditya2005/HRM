@@ -30,70 +30,15 @@ class AttendanceService {
             CHECK IN
        ============================= */
     static async checkIn(payload, employeeId, createdBy) {
-        var _a, _b;
+        var _a, _b, _c;
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        // Check if already checked in today
-        const existingAttendance = await attendance_model_1.default.findOne({
-            employee: employeeId,
-            date: today,
-        });
-        if (existingAttendance && existingAttendance.checkIn) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Already checked in for today!");
-        }
-        // Get employee details
-        const employee = await employee_model_1.default.findById(employeeId);
+        // Get employee details with populated workShift
+        const employee = await employee_model_1.default.findById(employeeId).populate('workShift').lean();
         if (!employee) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
         }
-        /* ── Geofence check for check-in ── */
-        {
-            const isRealTimeMethod = payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile";
-            const enforceGeofence = employee.geofenceEnabled && isRealTimeMethod;
-            if (enforceGeofence) {
-                // Use branch location if employee belongs to a branch, else fall back to company location
-                let refLat;
-                let refLon;
-                let refRadius = 10;
-                let refLabel = "office";
-                if (employee.branch) {
-                    const branch = await branch_model_1.default.findById(employee.branch).lean();
-                    if (branch && branch.latitude !== undefined && branch.longitude !== undefined) {
-                        refLat = branch.latitude;
-                        refLon = branch.longitude;
-                        refRadius = (_a = branch.radius) !== null && _a !== void 0 ? _a : 10;
-                        refLabel = "branch";
-                    }
-                }
-                else {
-                    // Company Admin employee — use company location
-                    const company = await company_model_1.default.findById(employee.company).lean();
-                    if (company && company.latitude !== undefined && company.longitude !== undefined) {
-                        refLat = company.latitude;
-                        refLon = company.longitude;
-                        refRadius = (_b = company.radius) !== null && _b !== void 0 ? _b : 10;
-                        refLabel = "office";
-                    }
-                }
-                if (refLat !== undefined && refLon !== undefined) {
-                    console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkInMethod}, Payload Location:`, payload.checkInLocation);
-                    const location = payload.checkInLocation;
-                    const empLat = location === null || location === void 0 ? void 0 : location.latitude;
-                    const empLon = location === null || location === void 0 ? void 0 : location.longitude;
-                    if (typeof empLat !== 'number' || typeof empLon !== 'number') {
-                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Location access is required for ${payload.checkInMethod || 'this'} check-in. Please allow location in your browser and try again.`);
-                    }
-                    const distance = getDistanceMeters(empLat, empLon, refLat, refLon);
-                    if (distance > refRadius) {
-                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `You are ${Math.round(distance)} m away from your ${refLabel}. You must be within ${refRadius} m to check in.`);
-                    }
-                }
-            }
-        }
-        // Determine office start time from today's roster shift (preferred) or employee's assigned shift
-        const now = new Date();
-        const timeZone = (0, timezone_1.getDefaultTimeZone)();
-        const nowLocal = (0, timezone_1.getNowInTimeZone)(timeZone);
+        // 1. Determine Shift for today
         const rosterForToday = await roster_model_1.default.findOne({
             employee: employeeId,
             rosterDate: today,
@@ -101,66 +46,115 @@ class AttendanceService {
         }).lean();
         let shift = null;
         if ((rosterForToday === null || rosterForToday === void 0 ? void 0 : rosterForToday.status) === "Scheduled" && rosterForToday.shift) {
-            shift = await shift_model_1.default.findOne({
-                _id: rosterForToday.shift,
-                company: employee.company,
-                isActive: true,
-                isDeleted: false,
-            }).lean();
+            shift = await shift_model_1.default.findById(rosterForToday.shift).lean();
         }
-        if (!shift && employee.workShift && employee.workShift !== "General") {
-            shift = await shift_model_1.default.findOne({
-                company: employee.company,
-                name: employee.workShift,
-                isActive: true,
-                isDeleted: false,
-            }).lean();
+        if (!shift && employee.workShift) {
+            if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+                shift = await shift_model_1.default.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+            }
+            else if (typeof employee.workShift === 'object') {
+                shift = employee.workShift;
+            }
         }
-        // Only compute "Late" when an actual shift with a start time is configured.
-        // Roster-less / shift-less employees get a simple "Present" — no late penalty.
+        const isBreakShift = (shift === null || shift === void 0 ? void 0 : shift.type) === 'Break';
+        // 2. Validate existing attendance
+        const existingAttendance = await attendance_model_1.default.findOne({
+            employee: employeeId,
+            date: today,
+        });
+        if (existingAttendance) {
+            if (!isBreakShift && existingAttendance.checkIn) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Already checked in for today!");
+            }
+            if (isBreakShift) {
+                const lastPunch = (_a = existingAttendance.punches) === null || _a === void 0 ? void 0 : _a[existingAttendance.punches.length - 1];
+                if (lastPunch && lastPunch.punchType === 'IN') {
+                    throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "You are already checked in. Please start your break first.");
+                }
+            }
+        }
+        /* ── Geofence check ── */
+        {
+            const isRealTimeMethod = payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile";
+            const enforceGeofence = employee.geofenceEnabled && isRealTimeMethod;
+            if (enforceGeofence) {
+                let refLat, refLon, refRadius = 10, refLabel = "office";
+                if (employee.branch) {
+                    const branch = await branch_model_1.default.findById(employee.branch).lean();
+                    if ((branch === null || branch === void 0 ? void 0 : branch.latitude) !== undefined && (branch === null || branch === void 0 ? void 0 : branch.longitude) !== undefined) {
+                        refLat = branch.latitude;
+                        refLon = branch.longitude;
+                        refRadius = (_b = branch.radius) !== null && _b !== void 0 ? _b : 10;
+                        refLabel = "branch";
+                    }
+                }
+                else {
+                    const company = await company_model_1.default.findById(employee.company).lean();
+                    if ((company === null || company === void 0 ? void 0 : company.latitude) !== undefined && (company === null || company === void 0 ? void 0 : company.longitude) !== undefined) {
+                        refLat = company.latitude;
+                        refLon = company.longitude;
+                        refRadius = (_c = company.radius) !== null && _c !== void 0 ? _c : 10;
+                        refLabel = "office";
+                    }
+                }
+                if (refLat !== undefined && refLon !== undefined) {
+                    const location = payload.checkInLocation;
+                    if (typeof (location === null || location === void 0 ? void 0 : location.latitude) !== 'number' || typeof (location === null || location === void 0 ? void 0 : location.longitude) !== 'number') {
+                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Location access is required.");
+                    }
+                    const distance = getDistanceMeters(location.latitude, location.longitude, refLat, refLon);
+                    if (distance > refRadius) {
+                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Out of range (${Math.round(distance)}m). Range is ${refRadius}m.`);
+                    }
+                }
+            }
+        }
+        // 3. Late Check Calculation (Only on first punch)
+        const now = new Date();
+        const timeZone = (0, timezone_1.getDefaultTimeZone)();
+        const nowLocal = (0, timezone_1.getNowInTimeZone)(timeZone);
         let isLate = false;
         let lateMinutes = 0;
-        if (shift && shift.startTime) {
+        if (!existingAttendance && (shift === null || shift === void 0 ? void 0 : shift.startTime)) {
             const [h, m] = shift.startTime.split(":").map(Number);
             const gracePeriod = shift.gracePeriodMinutes || 0;
             const officeStartTime = (0, timezone_1.getStartOfDayInTimeZone)(now, timeZone);
             officeStartTime.setHours(h, m + gracePeriod, 0, 0);
             isLate = nowLocal > officeStartTime;
-            lateMinutes = isLate
-                ? Math.floor((nowLocal.getTime() - officeStartTime.getTime()) / 60000)
-                : 0;
+            lateMinutes = isLate ? Math.floor((nowLocal.getTime() - officeStartTime.getTime()) / 60000) : 0;
         }
-        const attendanceData = {
+        const currentPunch = {
+            punchType: "IN",
+            time: now,
+            location: payload.checkInLocation,
+            method: payload.checkInMethod || "Web",
+        };
+        if (existingAttendance) {
+            // Multiple Punch (Break shift Re-CheckIn)
+            return await attendance_model_1.default.findByIdAndUpdate(existingAttendance._id, { $push: { punches: currentPunch } }, { new: true });
+        }
+        // New Attendance Record
+        return await attendance_model_1.default.create({
             employee: employeeId,
-            // Snapshot: store name so it's preserved even if employee is deleted later
             employeeName: `${employee.firstName} ${employee.lastName}`,
             employeeCode: employee.employeeId,
             company: employee.company,
             branch: employee.branch,
             department: employee.department,
             date: today,
-            checkIn: now,
-            checkInLocation: payload.checkInLocation,
-            checkInImage: payload.checkInImage,
-            checkInDevice: payload.checkInDevice,
-            checkInMethod: payload.checkInMethod || "Mobile",
+            checkIn: now, // First punch
+            punches: [currentPunch],
             status: isLate ? "Late" : "Present",
             isLate,
             lateMinutes,
             createdBy,
-        };
-        if (existingAttendance) {
-            const updatedAttendance = await attendance_model_1.default.findByIdAndUpdate(existingAttendance._id, attendanceData, { new: true });
-            return updatedAttendance;
-        }
-        const attendance = await attendance_model_1.default.create(attendanceData);
-        return attendance;
+        });
     }
     /* =============================
             CHECK OUT
        ============================= */
     static async checkOut(payload, employeeId) {
-        var _a, _b;
+        var _a, _b, _c;
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const attendance = await attendance_model_1.default.findOne({
@@ -170,8 +164,31 @@ class AttendanceService {
         if (!attendance) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "You haven't checked in today!");
         }
-        if (attendance.checkOut) {
+        if (attendance.checkOut && !attendance.punches) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Already checked out for today!");
+        }
+        // Get shift details for calculation
+        const employee = await employee_model_1.default.findById(employeeId).populate('workShift').lean();
+        const rosterForToday = await roster_model_1.default.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
+        let shift = null;
+        if ((rosterForToday === null || rosterForToday === void 0 ? void 0 : rosterForToday.status) === "Scheduled" && rosterForToday.shift) {
+            shift = await shift_model_1.default.findById(rosterForToday.shift).lean();
+        }
+        if (!shift && (employee === null || employee === void 0 ? void 0 : employee.workShift)) {
+            if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+                shift = await shift_model_1.default.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+            }
+            else if (typeof employee.workShift === 'object') {
+                shift = employee.workShift;
+            }
+        }
+        const isBreakShift = (shift === null || shift === void 0 ? void 0 : shift.type) === 'Break';
+        // For break shifts, ensure we are 'IN' currently
+        if (isBreakShift) {
+            const lastPunch = (_a = attendance.punches) === null || _a === void 0 ? void 0 : _a[attendance.punches.length - 1];
+            if (!lastPunch || lastPunch.punchType !== 'IN') {
+                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "You are not currently checked in. Please re-check in first.");
+            }
         }
         /* ── Geofence check for check-out ── */
         {
@@ -179,114 +196,112 @@ class AttendanceService {
             const isRealTimeMethod = payload.checkOutMethod === "Web" || payload.checkOutMethod === "Mobile";
             const enforceGeofence = (empRecord === null || empRecord === void 0 ? void 0 : empRecord.geofenceEnabled) && isRealTimeMethod;
             if (enforceGeofence) {
-                let refLat;
-                let refLon;
-                let refRadius = 10;
-                let refLabel = "office";
+                let refLat, refLon, refRadius = 10, refLabel = "office";
                 if (empRecord === null || empRecord === void 0 ? void 0 : empRecord.branch) {
                     const branch = await branch_model_1.default.findById(empRecord.branch).lean();
-                    if (branch && branch.latitude !== undefined && branch.longitude !== undefined) {
+                    if ((branch === null || branch === void 0 ? void 0 : branch.latitude) !== undefined && (branch === null || branch === void 0 ? void 0 : branch.longitude) !== undefined) {
                         refLat = branch.latitude;
                         refLon = branch.longitude;
-                        refRadius = (_a = branch.radius) !== null && _a !== void 0 ? _a : 10;
+                        refRadius = (_b = branch.radius) !== null && _b !== void 0 ? _b : 10;
                         refLabel = "branch";
                     }
                 }
                 else {
-                    // Company Admin employee — use company location
                     const company = await company_model_1.default.findById(empRecord === null || empRecord === void 0 ? void 0 : empRecord.company).lean();
-                    if (company && company.latitude !== undefined && company.longitude !== undefined) {
+                    if ((company === null || company === void 0 ? void 0 : company.latitude) !== undefined && (company === null || company === void 0 ? void 0 : company.longitude) !== undefined) {
                         refLat = company.latitude;
                         refLon = company.longitude;
-                        refRadius = (_b = company.radius) !== null && _b !== void 0 ? _b : 10;
+                        refRadius = (_c = company.radius) !== null && _c !== void 0 ? _c : 10;
                         refLabel = "office";
                     }
                 }
                 if (refLat !== undefined && refLon !== undefined) {
-                    console.log(`[Geofence DEBUG] Emp: ${employeeId}, Method: ${payload.checkOutMethod}, Payload Location:`, payload.checkOutLocation);
                     const location = payload.checkOutLocation;
-                    const empLat = location === null || location === void 0 ? void 0 : location.latitude;
-                    const empLon = location === null || location === void 0 ? void 0 : location.longitude;
-                    if (typeof empLat !== 'number' || typeof empLon !== 'number') {
-                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Location access is required for ${payload.checkOutMethod || 'this'} check-out. Please allow location in your browser and try again.`);
+                    if (typeof (location === null || location === void 0 ? void 0 : location.latitude) !== 'number' || typeof (location === null || location === void 0 ? void 0 : location.longitude) !== 'number') {
+                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Location access is required.");
                     }
-                    const distance = getDistanceMeters(empLat, empLon, refLat, refLon);
+                    const distance = getDistanceMeters(location.latitude, location.longitude, refLat, refLon);
                     if (distance > refRadius) {
-                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `You are ${Math.round(distance)} m away from your ${refLabel}. You must be within ${refRadius} m to check out.`);
+                        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Out of range (${Math.round(distance)}m).`);
                     }
                 }
             }
         }
         const now = new Date();
-        const timeZone = (0, timezone_1.getDefaultTimeZone)();
-        const nowLocal = (0, timezone_1.getNowInTimeZone)(timeZone);
-        // Determine office end time from today's roster shift (preferred) or employee's assigned shift
-        let officeEndHour = 18; // default 6:00 PM
-        let officeEndMinute = 0;
-        let standardHours = 8;
-        const employee2 = await employee_model_1.default.findById(employeeId).lean();
-        let endShift = null;
-        const rosterForToday = await roster_model_1.default.findOne({
-            employee: employeeId,
-            rosterDate: today,
-            isDeleted: false,
-        }).lean();
-        if ((rosterForToday === null || rosterForToday === void 0 ? void 0 : rosterForToday.status) === "Scheduled" && rosterForToday.shift) {
-            endShift = await shift_model_1.default.findOne({
-                _id: rosterForToday.shift,
-                company: employee2 === null || employee2 === void 0 ? void 0 : employee2.company,
-                isActive: true,
-                isDeleted: false,
-            }).lean();
-        }
-        if (!endShift && (employee2 === null || employee2 === void 0 ? void 0 : employee2.workShift) && employee2.workShift !== "General") {
-            endShift = await shift_model_1.default.findOne({
-                company: employee2.company,
-                name: employee2.workShift,
-                isActive: true,
-                isDeleted: false,
-            }).lean();
-        }
-        if (endShift && endShift.endTime) {
-            const [h, m] = endShift.endTime.split(":").map(Number);
-            officeEndHour = h;
-            officeEndMinute = m;
-            // Calculate standard hours from shift start to end
-            if (endShift.startTime) {
-                const [sh, sm] = endShift.startTime.split(":").map(Number);
-                const breakMins = endShift.breakDurationMinutes || 0;
-                standardHours = ((h * 60 + m) - (sh * 60 + sm) - breakMins) / 60;
+        const currentPunch = {
+            punchType: "OUT",
+            time: now,
+            location: payload.checkOutLocation,
+            method: payload.checkOutMethod || "Web",
+        };
+        // Update punches
+        const allPunches = [...(attendance.punches || []), currentPunch];
+        // Calculate Hours
+        let totalWorkMinutes = 0;
+        let totalBreakMinutes = 0;
+        for (let i = 0; i < allPunches.length; i++) {
+            const punch = allPunches[i];
+            if (punch.punchType === 'IN') {
+                const nextPunch = allPunches[i + 1];
+                if (nextPunch && nextPunch.punchType === 'OUT') {
+                    totalWorkMinutes += (nextPunch.time.getTime() - punch.time.getTime()) / 60000;
+                }
+            }
+            else if (punch.punchType === 'OUT') {
+                const nextPunch = allPunches[i + 1];
+                if (nextPunch && nextPunch.punchType === 'IN') {
+                    totalBreakMinutes += (nextPunch.time.getTime() - punch.time.getTime()) / 60000;
+                }
             }
         }
-        const officeEndTime = (0, timezone_1.getStartOfDayInTimeZone)(now, timeZone);
-        officeEndTime.setHours(officeEndHour, officeEndMinute, 0, 0);
-        const isEarlyLeave = nowLocal < officeEndTime;
-        const earlyLeaveMinutes = isEarlyLeave
-            ? Math.floor((officeEndTime.getTime() - now.getTime()) / 60000)
-            : 0;
-        // Calculate total hours
-        const checkInTime = attendance.checkIn;
-        const totalMinutes = Math.floor((now.getTime() - checkInTime.getTime()) / 60000);
-        const totalHours = parseFloat((totalMinutes / 60).toFixed(2));
-        const overtimeHours = totalHours > standardHours ? totalHours - standardHours : 0;
-        // Determine final status
-        let status = attendance.status;
-        if (totalHours < 4) {
-            status = "Half-Day";
+        const totalHours = parseFloat((totalWorkMinutes / 60).toFixed(2));
+        const breakDuration = Math.round(totalBreakMinutes);
+        // Determine if this is the FINAL checkout
+        let isFinalCheckout = !isBreakShift;
+        if (isBreakShift && (shift === null || shift === void 0 ? void 0 : shift.slots)) {
+            const completedSlots = allPunches.filter(p => p.punchType === 'IN').length;
+            if (completedSlots >= shift.slots.length) {
+                isFinalCheckout = true;
+            }
         }
-        const updatedAttendance = await attendance_model_1.default.findByIdAndUpdate(attendance._id, {
-            checkOut: now,
-            checkOutLocation: payload.checkOutLocation,
-            checkOutImage: payload.checkOutImage,
-            checkOutDevice: payload.checkOutDevice,
-            checkOutMethod: payload.checkOutMethod || "Mobile",
+        // Overtime & Status logic
+        let standardHours = 8;
+        if (shift && shift.startTime && shift.endTime) {
+            const [sh, sm] = shift.startTime.split(":").map(Number);
+            const [eh, em] = shift.endTime.split(":").map(Number);
+            const shiftBreak = shift.breakDurationMinutes || 0;
+            standardHours = ((eh * 60 + em) - (sh * 60 + sm) - shiftBreak) / 60;
+        }
+        const overtimeHours = totalHours > standardHours ? totalHours - standardHours : 0;
+        let status = attendance.status;
+        if (isFinalCheckout) {
+            if (totalHours < 4)
+                status = "Half-Day";
+            if (totalHours === 0)
+                status = "Absent";
+        }
+        const updateData = {
+            punches: allPunches,
             totalHours,
+            breakDuration,
             overtimeHours,
-            isEarlyLeave,
-            earlyLeaveMinutes,
-            status,
-        }, { new: true });
-        return updatedAttendance;
+            status
+        };
+        if (isFinalCheckout) {
+            updateData.checkOut = now;
+            if (shift === null || shift === void 0 ? void 0 : shift.endTime) {
+                const timeZone = (0, timezone_1.getDefaultTimeZone)();
+                const officeEndTime = (0, timezone_1.getStartOfDayInTimeZone)(now, timeZone);
+                const [eh, em] = shift.endTime.split(":").map(Number);
+                officeEndTime.setHours(eh, em, 0, 0);
+                const nowLocal = (0, timezone_1.getNowInTimeZone)(timeZone);
+                if (nowLocal < officeEndTime) {
+                    updateData.isEarlyLeave = true;
+                    updateData.earlyLeaveMinutes = Math.floor((officeEndTime.getTime() - nowLocal.getTime()) / 60000);
+                }
+            }
+        }
+        return await attendance_model_1.default.findByIdAndUpdate(attendance._id, updateData, { new: true });
     }
     /* =============================
             GET TODAY'S ATTENDANCE
@@ -294,11 +309,35 @@ class AttendanceService {
     static async getTodayAttendance(employeeId) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const attendance = await attendance_model_1.default.findOne({
-            employee: employeeId,
-            date: today,
-        }).lean();
-        return attendance;
+        const [attendance, roster] = await Promise.all([
+            attendance_model_1.default.findOne({
+                employee: employeeId,
+                date: today,
+            }).lean(),
+            roster_model_1.default.findOne({
+                employee: employeeId,
+                rosterDate: today,
+                isDeleted: false,
+            }).populate('shift').lean()
+        ]);
+        // If no roster, we could check employee's default shift (optional, but keep it consistent with check-in logic)
+        let shiftInfo = roster === null || roster === void 0 ? void 0 : roster.shift;
+        if (!shiftInfo) {
+            const employee = await employee_model_1.default.findById(employeeId).select('workShift company').lean();
+            if ((employee === null || employee === void 0 ? void 0 : employee.workShift) && employee.workShift !== "General") {
+                shiftInfo = await shift_model_1.default.findOne({
+                    company: employee.company,
+                    name: employee.workShift,
+                    isActive: true,
+                    isDeleted: false,
+                }).lean();
+            }
+        }
+        return {
+            attendance,
+            shift: shiftInfo || null,
+            rosterStatus: (roster === null || roster === void 0 ? void 0 : roster.status) || 'Not scheduled'
+        };
     }
     /* =============================
             GET ATTENDANCE BY DATE RANGE
@@ -354,6 +393,7 @@ class AttendanceService {
             holiday: 0,
             weekOff: 0,
             totalHours: 0,
+            totalBreakDuration: 0,
             averageHours: 0,
         };
         attendances.forEach((att) => {
@@ -382,6 +422,7 @@ class AttendanceService {
                     break;
             }
             summary.totalHours += att.totalHours || 0;
+            summary.totalBreakDuration += att.breakDuration || 0;
         });
         summary.averageHours =
             summary.present > 0

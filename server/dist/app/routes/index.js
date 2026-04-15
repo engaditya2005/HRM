@@ -27,6 +27,7 @@ const payroll_routes_1 = __importDefault(require("../modules/payroll/payroll.rou
 // Dashboard
 const dashboard_routes_1 = __importDefault(require("../modules/dashboard/dashboard.routes"));
 const branchAdmin_routes_1 = __importDefault(require("../modules/branch-admin/branchAdmin.routes"));
+const breakShift_routes_1 = __importDefault(require("../modules/breakshift/breakShift.routes")); // Break/Split Shift
 const router = (0, express_1.Router)();
 /* ============================= */
 /*          API ROUTES           */
@@ -67,4 +68,5 @@ router.use("/payroll", payroll_routes_1.default);
 router.use("/dashboard", dashboard_routes_1.default);
 // Branch Admin Management
 router.use("/branch-admin", branchAdmin_routes_1.default);
+router.use("/break-attendance", breakShift_routes_1.default); // Break/Split Shift Punches
 exports.default = router;

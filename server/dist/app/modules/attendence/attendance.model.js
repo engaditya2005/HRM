@@ -153,6 +153,20 @@ const attendanceSchema = new mongoose_1.Schema({
         ref: "User",
         required: false,
     },
+    // Multi-punch tracking
+    punches: [
+        {
+            punchType: { type: String, enum: ["IN", "OUT"] },
+            time: { type: Date, default: Date.now },
+            location: {
+                latitude: Number,
+                longitude: Number,
+                address: String,
+            },
+            method: String,
+            note: String,
+        },
+    ],
 }, {
     timestamps: true,
 });

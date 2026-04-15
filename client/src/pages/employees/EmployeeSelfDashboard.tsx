@@ -3,10 +3,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { format } from 'date-fns';
-import { Calendar, LogIn, LogOut, UserCircle2 } from 'lucide-react';
+import { Calendar, Clock, LogIn, LogOut, UserCircle2, Coffee } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Badge, Button, Card, Input, Select } from '../../components/ui';
-import type { Attendance, Employee } from '../../types';
+import type { Attendance, Employee, Punch } from '../../types';
 import api from '../../lib/api';
 
 const profileSchema = z.object({
@@ -47,8 +47,13 @@ const EmployeeSelfDashboard = () => {
   const [isCheckInLoading, setIsCheckInLoading] = useState(false);
   const [isCheckOutLoading, setIsCheckOutLoading] = useState(false);
   const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(null);
+  const [todayShift, setTodayShift] = useState<any>(null);
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null);
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
+  const [breakTimer, setBreakTimer] = useState<string>('00:00:00');
+  const [isBreakButtonDisabled, setIsBreakButtonDisabled] = useState(false);
+  const [breakCooldownSeconds, setBreakCooldownSeconds] = useState(0);
+  const [now, setNow] = useState<Date>(new Date());
 
   const {
     register,
@@ -88,7 +93,10 @@ const EmployeeSelfDashboard = () => {
       ]);
 
       const profile: Employee = profileRes.data.data;
-      setTodayAttendance(todayRes.data.data);
+      const todayData = todayRes.data.data;
+
+      setTodayAttendance(todayData?.attendance || null);
+      setTodayShift(todayData?.shift || null);
       setAttendanceSummary(attendanceRes.data.data.summary);
       setAttendanceList(attendanceRes.data.data.attendances || []);
 
@@ -119,6 +127,91 @@ const EmployeeSelfDashboard = () => {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Tick every second for real-time UI
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  /* ── Shift window helpers ── */
+  // Returns { checkInOpenAt, checkOutClosesAt } as Date objects for today
+  const getShiftWindow = () => {
+    if (!todayShift) return null;
+    const today = format(new Date(), 'yyyy-MM-dd');
+
+    let firstSlotStart: string | null = null;
+    let lastSlotEnd: string | null = null;
+
+    if (todayShift.type === 'Break' && todayShift.slots?.length > 0) {
+      firstSlotStart = todayShift.slots[0].startTime;           // e.g. "09:30"
+      lastSlotEnd   = todayShift.slots[todayShift.slots.length - 1].endTime;
+    } else if (todayShift.startTime && todayShift.endTime) {
+      firstSlotStart = todayShift.startTime;
+      lastSlotEnd   = todayShift.endTime;
+    }
+
+    if (!firstSlotStart || !lastSlotEnd) return null;
+
+    const checkInOpenAt    = new Date(`${today}T${firstSlotStart}`);
+    const checkOutClosesAt = new Date(`${today}T${lastSlotEnd}`);
+
+    // subtract earlyCheckInAllowed minutes from check-in open time
+    const earlyMins = Number(todayShift.earlyCheckInAllowed) || 0;
+    checkInOpenAt.setMinutes(checkInOpenAt.getMinutes() - earlyMins);
+
+    // add lateCheckOutAllowed minutes to checkout close time
+    const lateMins = Number(todayShift.lateCheckOutAllowed) || 0;
+    checkOutClosesAt.setMinutes(checkOutClosesAt.getMinutes() + lateMins);
+
+    return { checkInOpenAt, checkOutClosesAt };
+  };
+
+  // Break Timer & Cooldown Logic
+  useEffect(() => {
+    const punches = todayAttendance?.punches || [];
+    const lastPunch = punches.length > 0 ? punches[punches.length - 1] : null;
+
+    const interval = setInterval(() => {
+      // 1. Handle Break Timer (If OUT)
+      if (lastPunch?.punchType === 'OUT' && !todayAttendance?.checkOut) {
+        const breakStart = new Date(lastPunch.time).getTime();
+        const now = new Date().getTime();
+        const diff = Math.max(0, now - breakStart);
+        
+        const hours = Math.floor(diff / 3600000);
+        const minutes = Math.floor((diff % 3600000) / 60000);
+        const seconds = Math.floor((diff % 60000) / 1000);
+        
+        setBreakTimer(
+          `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+        );
+      } else {
+        setBreakTimer('00:00:00');
+      }
+
+      // 2. Handle 5-min Break Button Cooldown (If IN)
+      if (lastPunch?.punchType === 'IN' && !todayAttendance?.checkOut) {
+        const checkInTime = new Date(lastPunch.time).getTime();
+        const now = new Date().getTime();
+        const diffSeconds = Math.floor((now - checkInTime) / 1000);
+        const cooldownPeriod = 5 * 60; // 5 minutes in seconds
+
+        if (diffSeconds < cooldownPeriod) {
+          setIsBreakButtonDisabled(true);
+          setBreakCooldownSeconds(cooldownPeriod - diffSeconds);
+        } else {
+          setIsBreakButtonDisabled(false);
+          setBreakCooldownSeconds(0);
+        }
+      } else {
+        setIsBreakButtonDisabled(false);
+        setBreakCooldownSeconds(0);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [todayAttendance]);
 
   /* ── helper: get current GPS position ── */
   const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> =>
@@ -204,36 +297,174 @@ const EmployeeSelfDashboard = () => {
     <div className="space-y-6">
       <div className="flex flex-col md:items-start gap-4">
 
+        {/* Today's Shift Card */}
+        {todayShift && (
+          <Card padding="sm" className="w-full md:w-auto border-primary/20 bg-primary/5">
+            <div className="flex items-center gap-2 mb-2">
+              <Clock className="w-4 h-4 text-primary" />
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Today's Shift: {todayShift.name}</p>
+              {todayShift.type === 'Break' && (
+                <Badge variant="primary" size="sm" className="bg-purple-500/20 text-purple-600 border-purple-200 ml-1">Break Shift</Badge>
+              )}
+            </div>
+
+            {todayShift.type === 'Break' && todayShift.slots && todayShift.slots.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                {todayShift.slots.map((slot: any, index: number) => (
+                  <div key={index} className="flex items-center gap-2 text-[13px] bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-100 dark:border-slate-700">
+                    <div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold">
+                      {index + 1}
+                    </div>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {format(new Date(`2000-01-01T${slot.startTime}`), 'hh:mm a')}
+                    </span>
+                    <span className="text-slate-400">→</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {format(new Date(`2000-01-01T${slot.endTime}`), 'hh:mm a')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-1">
+                {format(new Date(`2000-01-01T${todayShift.startTime || '09:00'}`), 'hh:mm a')} – {format(new Date(`2000-01-01T${todayShift.endTime || '18:00'}`), 'hh:mm a')}
+              </p>
+            )}
+          </Card>
+        )}
+
         <Card padding="sm" className="w-full md:w-auto">
           <div className="flex items-center gap-3">
             <Calendar className="w-5 h-5 text-primary" />
             <p className="text-sm text-slate-500 font-bold uppercase tracking-wider">{format(new Date(), 'EEEE, dd MMM yyyy')}</p>
           </div>
           <div className="flex items-center gap-2 mt-3">
-            {!todayAttendance?.checkIn && (
-              <Button onClick={handleCheckIn} isLoading={isCheckInLoading} leftIcon={<LogIn className="w-4 h-4" />}>
-                Check In
-              </Button>
+            {/* Logic for Buttons */}
+            {(() => {
+              const isBreakShift = todayShift?.type === 'Break';
+              const punches = todayAttendance?.punches || [];
+              const lastPunch = punches.length > 0 ? punches[punches.length - 1] : null;
+              const completedSlots = punches.filter((p: Punch) => p.punchType === 'IN').length;
+              const totalSlots = todayShift?.slots?.length || 1;
+
+              // ── Shift window ──
+              const window = getShiftWindow();
+              const checkInOpenAt    = window?.checkInOpenAt    || null;
+              const checkOutClosesAt = window?.checkOutClosesAt || null;
+
+              const beforeCheckInWindow  = checkInOpenAt    ? now < checkInOpenAt    : false;
+              const afterCheckOutWindow  = checkOutClosesAt ? now > checkOutClosesAt : false;
+
+              // Seconds until check-in window opens
+              const secsUntilOpen = checkInOpenAt
+                ? Math.max(0, Math.floor((checkInOpenAt.getTime() - now.getTime()) / 1000))
+                : 0;
+
+              // 1. Not checked in at all → just show disabled button before window, enabled after
+              if (!todayAttendance?.checkIn && punches.length === 0) {
+                if (beforeCheckInWindow) {
+                  return (
+                    <Button disabled leftIcon={<LogIn className="w-4 h-4" />}>
+                      {`Check In opens in ${Math.floor(secsUntilOpen / 60)}m ${secsUntilOpen % 60}s`}
+                    </Button>
+                  );
+                }
+                return (
+                  <Button onClick={handleCheckIn} isLoading={isCheckInLoading} leftIcon={<LogIn className="w-4 h-4" />}>
+                    Check In
+                  </Button>
+                );
+              }
+
+              // 2. Already checked out completely
+              if (todayAttendance?.checkOut) {
+                return <Badge variant="success">Daily Duty Completed</Badge>;
+              }
+
+              // 3. Current Status: WORKING (Last punch was IN)
+              if (lastPunch?.punchType === 'IN') {
+                const isLastSlot  = isBreakShift ? completedSlots >= totalSlots : true;
+                const isCooldown  = !isLastSlot && isBreakButtonDisabled;
+                // Missed Checkout: last slot + late checkout window has passed
+                const checkoutMissed = isLastSlot && afterCheckOutWindow;
+
+                if (checkoutMissed) {
+                  return (
+                    <Badge variant="danger" className="bg-red-100 text-red-700 border-red-300">
+                      ⚠ Missed Checkout
+                    </Badge>
+                  );
+                }
+
+                return (
+                   <Button
+                    variant={isLastSlot ? "danger" : "primary"}
+                    onClick={handleCheckOut}
+                    isLoading={isCheckOutLoading}
+                    disabled={isCooldown}
+                    leftIcon={isLastSlot ? <LogOut className="w-4 h-4" /> : <Coffee className="w-4 h-4" />}
+                   >
+                    {isLastSlot ? "Check Out" : (isCooldown ? `Break in ${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s` : "Start Break")}
+                  </Button>
+                );
+              }
+
+              // 4. Current Status: ON BREAK (Last punch was OUT, but day not finished)
+              if (lastPunch?.punchType === 'OUT' && !todayAttendance?.checkOut) {
+                return (
+                  <div className="flex flex-col sm:flex-row items-center gap-3">
+                    <Button
+                      variant="primary"
+                      className="bg-teal-600 hover:bg-teal-700"
+                      onClick={handleCheckIn}
+                      isLoading={isCheckInLoading}
+                      leftIcon={<LogIn className="w-4 h-4" />}
+                    >
+                      Re-Check In
+                    </Button>
+                    <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-center gap-2">
+                       <span className="relative flex h-2 w-2">
+                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                         <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                       </span>
+                       <span className="text-sm font-bold text-amber-600 font-mono">{breakTimer}</span>
+                    </div>
+                  </div>
+                );
+              }
+
+              return null;
+            })()}
+            {todayAttendance && (
+              <div className="ml-2">
+                {todayAttendance.checkIn && !todayAttendance.checkOut ? (
+                  <span
+                    title="Missed Checkout"
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300"
+                  >
+                    MCO
+                  </span>
+                ) : (
+                  getStatusBadge(todayAttendance.status)
+                )}
+              </div>
             )}
-            {todayAttendance?.checkIn && !todayAttendance?.checkOut && (
-              <Button
-                variant="danger"
-                onClick={handleCheckOut}
-                isLoading={isCheckOutLoading}
-                leftIcon={<LogOut className="w-4 h-4" />}
-              >
-                Check Out
-              </Button>
-            )}
-            {todayAttendance && getStatusBadge(todayAttendance.status)}
           </div>
         </Card>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <Card variant="stat" padding="sm">
           <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Present</p>
           <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.present || 0}</p>
+        </Card>
+        <Card variant="stat" padding="sm">
+          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Today's Work</p>
+          <p className="text-2xl font-bold text-emerald-600 mt-1">{todayAttendance?.totalHours || 0}h</p>
+        </Card>
+        <Card variant="stat" padding="sm">
+          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Today's Break</p>
+          <p className="text-2xl font-bold text-amber-600 mt-1">{todayAttendance?.breakDuration || 0}m</p>
         </Card>
         <Card variant="stat" padding="sm">
           <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Absent</p>
@@ -241,7 +472,7 @@ const EmployeeSelfDashboard = () => {
         </Card>
         <Card variant="stat" padding="sm">
           <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Late</p>
-          <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.late || 0}</p>
+          <p className="text-2xl font-bold text-rose-500 mt-1">{attendanceSummary?.late || 0}</p>
         </Card>
         <Card variant="stat" padding="sm">
           <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Avg Hours</p>

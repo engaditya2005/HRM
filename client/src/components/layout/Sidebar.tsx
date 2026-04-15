@@ -45,16 +45,16 @@ const AppSidebar = () => {
           : []),
         ...(hasRole('EMPLOYEE')
           ? [
-              { icon: UserCircle2, label: 'My Profile', path: '/my-profile' },
-              { icon: CalendarDays, label: 'My Roster', path: '/my-roster' },
-            ]
+            { icon: UserCircle2, label: 'My Profile', path: '/my-profile' },
+            { icon: CalendarDays, label: 'My Roster', path: '/my-roster' },
+          ]
           : []),
         // Attendance & Leave: only for ADMIN and below (NOT SUPER_ADMIN)
         ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR', 'EMPLOYEE')
           ? [
-              { icon: UserCheck, label: 'Attendance', path: '/attendance' },
-              { icon: CalendarOff, label: 'Leave', path: '/leave' },
-            ]
+            { icon: UserCheck, label: 'Attendance', path: '/attendance' },
+            { icon: CalendarOff, label: 'Leave', path: '/leave' },
+          ]
           : []),
         // Leave Types: only Company Admin can manage
         ...(hasRole('ADMIN')
@@ -70,6 +70,7 @@ const AppSidebar = () => {
         ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
           ? [
             { icon: Clock, label: 'Shifts', path: '/shifts' },
+            // { icon: Coffee, label: 'Break Shift', path: '/break-shift' },
             { icon: CalendarDays, label: 'Company Roster', path: '/roster' },
           ]
           : []),

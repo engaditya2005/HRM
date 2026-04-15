@@ -12,7 +12,7 @@ const MONGO_URI = process.env.DATABASE_URL;
 const SUPER_ADMIN_DATA = {
   name: "Super Admin",
   email: "superadmin@gmail.com",
-  password: "admin1",  // Plain password - Model will hash it automatically
+  password: "Fligo@#1992",  // Plain password - Model will hash it automatically
   phone: "7632867948",
 };
 

@@ -28,13 +28,20 @@ router.post("/", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"
         name: zod_1.z.string().min(2).max(80),
         code: zod_1.z.string().min(2).max(20),
         description: zod_1.z.string().max(250).optional(),
-        startTime: zod_1.z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
-        endTime: zod_1.z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
+        type: zod_1.z.enum(["Regular", "Break"]).optional(),
+        startTime: zod_1.z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/).optional().or(zod_1.z.literal("")),
+        endTime: zod_1.z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/).optional().or(zod_1.z.literal("")),
+        slots: zod_1.z.array(zod_1.z.object({
+            startTime: zod_1.z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
+            endTime: zod_1.z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
+        })).optional(),
         gracePeriodMinutes: zod_1.z.number().min(0).max(180).optional(),
         breakDurationMinutes: zod_1.z.number().min(0).max(480).optional(),
         weeklyOff: zod_1.z.array(daysSchema).optional(),
         isNightShift: zod_1.z.boolean().optional(),
         isDefault: zod_1.z.boolean().optional(),
+        earlyCheckInAllowed: zod_1.z.number().optional(),
+        lateCheckOutAllowed: zod_1.z.number().optional(),
     }),
 })), shift_controller_1.ShiftController.createShift);
 // Get all shifts — any authenticated admin can view

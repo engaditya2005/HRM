@@ -29,7 +29,7 @@ import payrollRoutes from "../modules/payroll/payroll.routes";
 // Dashboard
 import dashboardRoutes from "../modules/dashboard/dashboard.routes";
 import branchAdminRoutes from "../modules/branch-admin/branchAdmin.routes";
-
+import breakShiftRoutes from "../modules/breakshift/breakShift.routes"; // Break/Split Shift
 const router = Router();
 
 /* ============================= */
@@ -84,5 +84,5 @@ router.use("/dashboard", dashboardRoutes);
 
 // Branch Admin Management
 router.use("/branch-admin", branchAdminRoutes);
-
+router.use("/break-attendance", breakShiftRoutes); // Break/Split Shift Punches
 export default router;

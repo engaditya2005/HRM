@@ -33,6 +33,7 @@ const AttendanceList = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [checkInLoading, setCheckInLoading] = useState(false);
   const [checkOutLoading, setCheckOutLoading] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   const isEmployee = user?.role === 'EMPLOYEE';
   const canSearchEmployee = hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR');
@@ -393,7 +394,64 @@ const AttendanceList = () => {
     {
       key: 'status',
       header: 'Status',
-      render: (attendance: Attendance) => getStatusBadge(attendance.status),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      render: (attendance: any) => {
+        if (!hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR', 'ADMIN', 'SUPER_ADMIN')) {
+          return getStatusBadge(attendance.status);
+        }
+        const isUpdating = updatingStatusId === attendance._id;
+        const handleStatusChange = async (newStatus: string) => {
+          if (newStatus === attendance.status) return;
+          setUpdatingStatusId(attendance._id);
+          try {
+            const empId = typeof attendance.employee === 'object'
+              ? attendance.employee._id
+              : attendance.employee;
+            await api.post('/attendance/mark', {
+              employee: empId,
+              date: attendance.date,
+              status: newStatus,
+              checkIn: attendance.checkIn,
+              checkOut: attendance.checkOut,
+              notes: `Status updated by admin to ${newStatus}`,
+            });
+            // Update local state immediately
+            setAttendances((prev) =>
+              prev.map((a) =>
+                a._id === attendance._id ? { ...a, status: newStatus as Attendance['status'] } : a
+              )
+            );
+            toast.success(`Status updated to ${newStatus}`);
+          } catch (err: any) {
+            toast.error(err?.response?.data?.message || 'Failed to update status');
+          } finally {
+            setUpdatingStatusId(null);
+          }
+        };
+        return (
+          <select
+            disabled={isUpdating}
+            value={attendance.status}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
+              ${
+                attendance.status === 'Present' ? 'bg-green-50 text-green-700 border-green-200' :
+                attendance.status === 'Absent'  ? 'bg-red-50 text-red-700 border-red-200' :
+                attendance.status === 'Half-Day'? 'bg-amber-50 text-amber-700 border-amber-200' :
+                attendance.status === 'Late'    ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                attendance.status === 'On-Leave'? 'bg-blue-50 text-blue-700 border-blue-200' :
+                'bg-slate-50 text-slate-700 border-slate-200'
+              }
+              ${isUpdating ? 'opacity-50 cursor-not-allowed' : ''}`}
+          >
+            <option value="Present">Present</option>
+            <option value="Absent">Absent</option>
+            <option value="Half-Day">Half-Day</option>
+            <option value="Late">Late</option>
+            <option value="On-Leave">On-Leave</option>
+          </select>
+        );
+      },
     },
   ];
 
@@ -538,7 +596,101 @@ const AttendanceList = () => {
             </div>
           </div>
         </Card>
+        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
+              <LogOut className="w-5 h-5 text-orange-500" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-orange-600">
+                {attendances.filter((a: any) => a.checkIn && !a.checkOut).length}
+              </p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider" title="Missed Checkout">MCO</p>
+            </div>
+          </div>
+        </Card>
       </div>
+
+      {/* Employee Attendance History */}
+      {isEmployee && (
+        <Card className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-primary" />
+              My Attendance History
+            </h2>
+            <input
+              type="month"
+              defaultValue={format(new Date(), 'yyyy-MM')}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                const [y, m] = e.target.value.split('-');
+                setFilters((prev) => ({
+                  ...prev,
+                  startDate: `${y}-${m}-01`,
+                  endDate: format(new Date(Number(y), Number(m), 0), 'yyyy-MM-dd'),
+                }));
+              }}
+              className="text-sm rounded-lg border border-border bg-background text-foreground px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+
+          {isLoading ? (
+            <p className="text-sm text-slate-400 text-center py-6">Loading...</p>
+          ) : attendances.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-6">No attendance records found for this month.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Date</th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Check In</th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Check Out</th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Hours</th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...attendances]
+                    .sort((a, b) => +new Date(b.date) - +new Date(a.date))
+                    .map((record) => {
+                      const hours = record.totalHours !== undefined ? record.totalHours : record.workingHours;
+                      return (
+                        <tr key={record._id} className="border-b border-border/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                          <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">
+                            {format(new Date(record.date), 'dd MMM yyyy')}
+                          </td>
+                          <td className="py-2.5 px-3 text-green-600 font-medium">
+                            {record.checkIn ? format(new Date(record.checkIn), 'hh:mm a') : <span className="text-slate-400">-</span>}
+                          </td>
+                          <td className="py-2.5 px-3 text-rose-500 font-medium">
+                            {record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : <span className="text-slate-400">-</span>}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
+                            {record.checkOut && hours !== undefined ? `${Number(hours).toFixed(1)} hrs` : '-'}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            {record.checkIn && !record.checkOut ? (
+                              <span
+                                title="Missed Checkout"
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300 cursor-help"
+                              >
+                                MCO
+                              </span>
+                            ) : (
+                              getStatusBadge(record.status)
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Filters & Table (Admin Only) */}
       {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR') && (
