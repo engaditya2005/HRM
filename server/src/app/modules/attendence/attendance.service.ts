@@ -120,6 +120,14 @@ export class AttendanceService {
       }
     }
 
+    /* ── Location always required for Web/Mobile ── */
+    if (payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile") {
+      const loc = payload.checkInLocation;
+      if (typeof loc?.latitude !== 'number' || typeof loc?.longitude !== 'number') {
+        throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Location access is required to check in. Please enable GPS and try again.");
+      }
+    }
+
     // 3. Late Check Calculation (Only on first punch)
     const now = new Date();
     const timeZone = getDefaultTimeZone();
@@ -162,7 +170,9 @@ export class AttendanceService {
       branch: employee.branch,
       department: employee.department,
       date: today,
-      checkIn: now, // First punch
+      checkIn: now,
+      checkInLocation: payload.checkInLocation,
+      checkInMethod: payload.checkInMethod || "Web",
       punches: [currentPunch],
       status: isLate ? "Late" : "Present",
       isLate,

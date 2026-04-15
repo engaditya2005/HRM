@@ -88,7 +88,7 @@ router.post("/mark", (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "AD
             message: "Invalid employee ID",
         }),
         date: zod_1.z.string(),
-        status: zod_1.z.enum(["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off"]),
+        status: zod_1.z.enum(["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off", "MCO"]),
         checkIn: zod_1.z.string().optional(),
         checkOut: zod_1.z.string().optional(),
         notes: zod_1.z.string().optional(),

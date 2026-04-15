@@ -42,7 +42,7 @@ export interface IAttendance extends Document {
   breakDuration?: number;
   
   // Status
-  status: "Present" | "Absent" | "Half-Day" | "Late" | "On-Leave" | "Holiday" | "Week-Off";
+  status: "Present" | "Absent" | "Half-Day" | "Late" | "On-Leave" | "Holiday" | "Week-Off" | "MCO";
   isLate: boolean;
   lateMinutes?: number;
   isEarlyLeave: boolean;
@@ -161,7 +161,7 @@ const attendanceSchema = new Schema<IAttendance>(
     // Status
     status: {
       type: String,
-      enum: ["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off"],
+      enum: ["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off", "MCO"],
       default: "Present",
     },
     isLate: {

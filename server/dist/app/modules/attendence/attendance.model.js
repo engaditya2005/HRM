@@ -116,7 +116,7 @@ const attendanceSchema = new mongoose_1.Schema({
     // Status
     status: {
         type: String,
-        enum: ["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off"],
+        enum: ["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off", "MCO"],
         default: "Present",
     },
     isLate: {

@@ -47,11 +47,16 @@ const LeaveList = () => {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
     reset,
   } = useForm<LeaveForm>({
     resolver: zodResolver(leaveSchema),
   });
+
+  const watchedStartDate = watch('startDate');
+  const watchedEndDate = watch('endDate');
+  const isSameDay = watchedStartDate && watchedEndDate && watchedStartDate === watchedEndDate;
 
   const fetchLeaveTypes = async () => {
     try {
@@ -562,11 +567,15 @@ const LeaveList = () => {
             <input
               type="checkbox"
               id="isHalfDay"
-              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-primary"
+              disabled={!isSameDay}
+              className={`w-4 h-4 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-primary ${!isSameDay ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
               {...register('isHalfDay')}
             />
-            <label htmlFor="isHalfDay" className="text-sm text-slate-500 dark:text-slate-400">
-              Half Day Leave
+            <label
+              htmlFor="isHalfDay"
+              className={`text-sm ${!isSameDay ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed' : 'text-slate-500 dark:text-slate-400 cursor-pointer'}`}
+            >
+              Half Day Leave {!isSameDay && <span className="text-xs">(only for single day leave)</span>}
             </label>
           </div>
           <div className="flex items-center justify-end gap-3 pt-4">

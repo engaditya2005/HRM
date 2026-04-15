@@ -150,7 +150,7 @@ router.post(
           message: "Invalid employee ID",
         }),
         date: z.string(),
-        status: z.enum(["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off"]),
+        status: z.enum(["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off", "MCO"]),
         checkIn: z.string().optional(),
         checkOut: z.string().optional(),
         notes: z.string().optional(),

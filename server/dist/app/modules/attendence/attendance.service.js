@@ -109,6 +109,13 @@ class AttendanceService {
                 }
             }
         }
+        /* ── Location always required for Web/Mobile ── */
+        if (payload.checkInMethod === "Web" || payload.checkInMethod === "Mobile") {
+            const loc = payload.checkInLocation;
+            if (typeof (loc === null || loc === void 0 ? void 0 : loc.latitude) !== 'number' || typeof (loc === null || loc === void 0 ? void 0 : loc.longitude) !== 'number') {
+                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Location access is required to check in. Please enable GPS and try again.");
+            }
+        }
         // 3. Late Check Calculation (Only on first punch)
         const now = new Date();
         const timeZone = (0, timezone_1.getDefaultTimeZone)();
@@ -142,7 +149,9 @@ class AttendanceService {
             branch: employee.branch,
             department: employee.department,
             date: today,
-            checkIn: now, // First punch
+            checkIn: now,
+            checkInLocation: payload.checkInLocation,
+            checkInMethod: payload.checkInMethod || "Web",
             punches: [currentPunch],
             status: isLate ? "Late" : "Present",
             isLate,
