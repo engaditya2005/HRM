@@ -80,7 +80,7 @@ UserController.createUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     else {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Permission Denied', 'You are not allowed to create users');
     }
-    const newUser = await user_service_1.UserService.createNewUser(payload);
+    const newUser = await user_service_1.UserService.createUser(payload);
     if (loggedInUser.role === 'JUNIOR_ADMIN' && payload.employee) {
         await employee_model_1.default.findByIdAndUpdate(payload.employee, { user: newUser._id });
     }
@@ -92,13 +92,17 @@ UserController.createUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     });
 });
 UserController.getUserById = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    var _b, _c, _d, _e;
+    var _b, _c, _d, _e, _f, _g, _h;
     const { id } = req.params;
     const loggedInUser = res.locals.user;
     const userId = Array.isArray(id) ? id[0] : id;
-    const user = await user_service_1.UserService.findUserById(userId);
-    if (loggedInUser.role !== 'SUPER_ADMIN' &&
-        ((_c = (_b = user.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_e = (((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d._id) || loggedInUser.company)) === null || _e === void 0 ? void 0 : _e.toString())) {
+    const user = await user_service_1.UserService.findById(userId);
+    if (!user) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
+    const userCompanyId = (_b = user.company) === null || _b === void 0 ? void 0 : _b.toString();
+    const requesterCompanyId = (_f = (_e = (_d = (((_c = loggedInUser.company) === null || _c === void 0 ? void 0 : _c._id) || loggedInUser.company)) === null || _d === void 0 ? void 0 : _d.toString) === null || _e === void 0 ? void 0 : _e.call(_d)) !== null && _f !== void 0 ? _f : (_h = (_g = loggedInUser.company) === null || _g === void 0 ? void 0 : _g.toString) === null || _h === void 0 ? void 0 : _h.call(_g);
+    if (loggedInUser.role !== "SUPER_ADMIN" && userCompanyId !== requesterCompanyId) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot access this user');
     }
     (0, sendResponse_1.default)(res, {
@@ -169,7 +173,7 @@ UserController.getUserList = (0, catchAsync_1.catchAsync)(async (req, res) => {
             { phone: { $regex: search, $options: 'i' } },
         ];
     }
-    const result = await user_service_1.UserService.findUserList(filter, {
+    const result = await user_service_1.UserService.listUsers(filter, {
         page: Number(page) || 1,
         limit: Number(limit) || 10,
     });
@@ -186,12 +190,15 @@ UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const payload = req.body;
     const loggedInUser = res.locals.user;
     const userId = Array.isArray(id) ? id[0] : id;
-    const existingUser = await user_service_1.UserService.findUserById(userId);
+    const existingUser = await user_service_1.UserService.findById(userId);
+    if (!existingUser) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
     if (loggedInUser.role !== 'SUPER_ADMIN' &&
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot update this user');
     }
-    const updatedUser = await user_service_1.UserService.updateUser({ _id: userId }, payload);
+    const updatedUser = await user_service_1.UserService.updateUser(userId, payload);
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -208,12 +215,15 @@ UserController.resetUserPassword = (0, catchAsync_1.catchAsync)(async (req, res)
         throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, 'Request Failed', 'Passwords do not match');
     }
     const userId = Array.isArray(id) ? id[0] : id;
-    const existingUser = await user_service_1.UserService.findUserById(userId);
+    const existingUser = await user_service_1.UserService.findById(userId);
+    if (!existingUser) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
     if (loggedInUser.role !== 'SUPER_ADMIN' &&
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot reset password for this user');
     }
-    await user_service_1.UserService.updateUser({ _id: userId }, { password });
+    await user_service_1.UserService.updateUser(userId, { password });
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,
         success: true,
@@ -226,7 +236,10 @@ UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const { id } = req.params;
     const loggedInUser = res.locals.user;
     const userId = Array.isArray(id) ? id[0] : id;
-    const existingUser = await user_service_1.UserService.findUserById(userId);
+    const existingUser = await user_service_1.UserService.findById(userId);
+    if (!existingUser) {
+        throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
     if (loggedInUser.role !== 'SUPER_ADMIN' &&
         ((_c = (_b = existingUser.company) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) !== ((_d = loggedInUser.company) === null || _d === void 0 ? void 0 : _d.toString())) {
         throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, 'Forbidden', 'You cannot delete this user');
@@ -234,10 +247,10 @@ UserController.deleteUser = (0, catchAsync_1.catchAsync)(async (req, res) => {
     let user;
     if (existingUser.role === 'EMPLOYEE') {
         await employee_model_1.default.findOneAndDelete({ user: userId });
-        user = await user_service_1.UserService.deleteUserById(userId);
+        user = await user_service_1.UserService.softDeleteUser(userId, loggedInUser._id);
     }
     else {
-        user = await user_service_1.UserService.deleteUserById(userId);
+        user = await user_service_1.UserService.softDeleteUser(userId, loggedInUser._id);
     }
     (0, sendResponse_1.default)(res, {
         statusCode: http_status_1.default.OK,

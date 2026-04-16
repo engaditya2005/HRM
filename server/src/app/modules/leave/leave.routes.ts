@@ -1,13 +1,15 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import { LeaveController } from "./leave.controller";
 import { verifyToken, authorizeRoles } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
 import { z } from "zod";
 import mongoose from "mongoose";
 
-const router = Router();
+export function createLeaveRoutes(_cache: CacheService): Router {
+  const router = Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
 
 /* ============================= */
 /*     EMPLOYEE SELF SERVICE     */
@@ -136,4 +138,5 @@ router.patch(
   LeaveController.rejectLeave
 );
 
-export default router;
+  return router;
+}

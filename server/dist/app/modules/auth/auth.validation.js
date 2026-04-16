@@ -6,9 +6,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthValidations = exports.changePasswordValidationSchema = exports.refreshTokenValidationSchema = exports.loginValidationSchema = exports.registerValidationSchema = void 0;
 const zod_1 = require("zod");
 const mongoose_1 = __importDefault(require("mongoose"));
-/* =============================
-        REGISTER VALIDATION
-   ============================= */
 exports.registerValidationSchema = zod_1.z.object({
     body: zod_1.z.object({
         name: zod_1.z
@@ -42,9 +39,6 @@ exports.registerValidationSchema = zod_1.z.object({
             .nullable(),
     }),
 });
-/* =============================
-        LOGIN VALIDATION
-   ============================= */
 exports.loginValidationSchema = zod_1.z.object({
     body: zod_1.z.object({
         email: zod_1.z
@@ -55,18 +49,11 @@ exports.loginValidationSchema = zod_1.z.object({
             .min(6, { message: "Password must be at least 6 characters" }),
     }),
 });
-/* =============================
-       REFRESH TOKEN VALIDATION
-   ============================= */
-// refreshToken comes from httpOnly cookie; body field is optional fallback
 exports.refreshTokenValidationSchema = zod_1.z.object({
     body: zod_1.z.object({
         refreshToken: zod_1.z.string().optional(),
     }),
 });
-/* =============================
-       CHANGE PASSWORD VALIDATION
-   ============================= */
 exports.changePasswordValidationSchema = zod_1.z.object({
     body: zod_1.z.object({
         oldPassword: zod_1.z

@@ -59,13 +59,13 @@ export class BranchService {
         email: payload.email,
         password: payload.adminPassword || "Password@123",
         role: payload.adminRole || "JUNIOR_ADMIN",
-        company: payload.company as any,
-        branch: branch._id as any,
+        company: payload.company,
+        branch: branch._id,
         permissions: payload.adminRole === "HR" ? (payload.permissions || []) : ["USERS", "EMPLOYEE", "ATTENDANCE", "LEAVE", "REGULARIZATION", "PAYROLL"],
         isActive: true,
       };
 
-      await UserService.createNewUser(branchAdminPayload);
+      await UserService.createUser(branchAdminPayload);
     } catch (error) {
       await Branch.findByIdAndDelete(branch._id);
       throw error;

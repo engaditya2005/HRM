@@ -9,14 +9,9 @@ const router = Router();
 
 router.use(verifyToken);
 
-/**
- * GET /api/attendance/cron/trigger?daysAgo=1
- * POST /api/attendance/cron/trigger?daysAgo=1
- * Manually trigger the attendance absence cron job.
- * daysAgo: 1 = yesterday (default), 0 = today
- */
 const cronTriggerHandler = catchAsync(async (req, res) => {
-  const daysAgo = req.query.daysAgo !== undefined ? Number(req.query.daysAgo) : 1;
+  const daysAgo =
+    req.query.daysAgo !== undefined ? Number(req.query.daysAgo) : 1;
   const result = await runAttendanceCheck(daysAgo);
   sendResponse(res, {
     statusCode: httpStatus.OK,
@@ -26,7 +21,16 @@ const cronTriggerHandler = catchAsync(async (req, res) => {
   });
 });
 
-router.get("/cron/trigger", authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), cronTriggerHandler);
-router.post("/cron/trigger", authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"), cronTriggerHandler);
+router.get(
+  "/cron/trigger",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  cronTriggerHandler
+);
+router.post(
+  "/cron/trigger",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  cronTriggerHandler
+);
 
 export default router;
+

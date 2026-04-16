@@ -54,8 +54,8 @@ const attendanceSchema = new mongoose_1.Schema({
     },
     company: {
         type: mongoose_1.Schema.Types.ObjectId,
-        ref: "Company",
-        required: [true, "Company is required"],
+        ref: "Tenant",
+        required: [true, "Tenant is required"],
     },
     branch: {
         type: mongoose_1.Schema.Types.ObjectId,

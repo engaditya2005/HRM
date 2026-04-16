@@ -154,7 +154,7 @@ class CompanyService {
                 adminUpdates.email = normalizedEmail;
                 companyPayload.email = normalizedEmail;
             }
-            await user_service_1.UserService.updateUser({ _id: companyAdminUser._id }, adminUpdates);
+            await user_service_1.UserService.updateUser(companyAdminUser._id, adminUpdates);
         }
         const company = await company_model_1.default.findByIdAndUpdate(_id, companyPayload, { new: true })
             .select("-__v")

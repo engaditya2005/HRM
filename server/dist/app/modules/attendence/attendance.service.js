@@ -8,16 +8,13 @@ const attendance_model_1 = __importDefault(require("./attendance.model"));
 const employee_model_1 = __importDefault(require("../employee/employee.model"));
 const shift_model_1 = __importDefault(require("../shift/shift.model"));
 const branch_model_1 = __importDefault(require("../branch/branch.model"));
-const company_model_1 = __importDefault(require("../company/company.model"));
+const tenant_model_1 = __importDefault(require("../tenant/tenant.model"));
 const roster_model_1 = __importDefault(require("../roster/roster.model"));
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
 const timezone_1 = require("../../utils/timezone");
-/* =============================================
-   Haversine formula – returns distance in meters
-   ============================================= */
 function getDistanceMeters(lat1, lon1, lat2, lon2) {
-    const R = 6371000; // Earth radius in metres
+    const R = 6371000;
     const toRad = (deg) => (deg * Math.PI) / 180;
     const dLat = toRad(lat2 - lat1);
     const dLon = toRad(lon2 - lon1);
@@ -26,14 +23,10 @@ function getDistanceMeters(lat1, lon1, lat2, lon2) {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 class AttendanceService {
-    /* =============================
-            CHECK IN
-       ============================= */
     static async checkIn(payload, employeeId, createdBy) {
         var _a, _b, _c;
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        // Get employee details with populated workShift
         const employee = await employee_model_1.default.findById(employeeId).populate('workShift').lean();
         if (!employee) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
@@ -89,11 +82,11 @@ class AttendanceService {
                     }
                 }
                 else {
-                    const company = await company_model_1.default.findById(employee.company).lean();
-                    if ((company === null || company === void 0 ? void 0 : company.latitude) !== undefined && (company === null || company === void 0 ? void 0 : company.longitude) !== undefined) {
-                        refLat = company.latitude;
-                        refLon = company.longitude;
-                        refRadius = (_c = company.radius) !== null && _c !== void 0 ? _c : 10;
+                    const tenant = await tenant_model_1.default.findById(employee.company).lean();
+                    if ((tenant === null || tenant === void 0 ? void 0 : tenant.latitude) !== undefined && (tenant === null || tenant === void 0 ? void 0 : tenant.longitude) !== undefined) {
+                        refLat = tenant.latitude;
+                        refLon = tenant.longitude;
+                        refRadius = (_c = tenant.radius) !== null && _c !== void 0 ? _c : 10;
                         refLabel = "office";
                     }
                 }
@@ -216,11 +209,11 @@ class AttendanceService {
                     }
                 }
                 else {
-                    const company = await company_model_1.default.findById(empRecord === null || empRecord === void 0 ? void 0 : empRecord.company).lean();
-                    if ((company === null || company === void 0 ? void 0 : company.latitude) !== undefined && (company === null || company === void 0 ? void 0 : company.longitude) !== undefined) {
-                        refLat = company.latitude;
-                        refLon = company.longitude;
-                        refRadius = (_c = company.radius) !== null && _c !== void 0 ? _c : 10;
+                    const tenant = await tenant_model_1.default.findById(empRecord === null || empRecord === void 0 ? void 0 : empRecord.company).lean();
+                    if ((tenant === null || tenant === void 0 ? void 0 : tenant.latitude) !== undefined && (tenant === null || tenant === void 0 ? void 0 : tenant.longitude) !== undefined) {
+                        refLat = tenant.latitude;
+                        refLon = tenant.longitude;
+                        refRadius = (_c = tenant.radius) !== null && _c !== void 0 ? _c : 10;
                         refLabel = "office";
                     }
                 }
@@ -332,8 +325,12 @@ class AttendanceService {
         // If no roster, we could check employee's default shift (optional, but keep it consistent with check-in logic)
         let shiftInfo = roster === null || roster === void 0 ? void 0 : roster.shift;
         if (!shiftInfo) {
-            const employee = await employee_model_1.default.findById(employeeId).select('workShift company').lean();
-            if ((employee === null || employee === void 0 ? void 0 : employee.workShift) && employee.workShift !== "General") {
+            const employee = await employee_model_1.default.findById(employeeId)
+                .select("workShift company")
+                .lean();
+            if ((employee === null || employee === void 0 ? void 0 : employee.workShift) &&
+                typeof employee.workShift === "string" &&
+                employee.workShift !== "General") {
                 shiftInfo = await shift_model_1.default.findOne({
                     company: employee.company,
                     name: employee.workShift,

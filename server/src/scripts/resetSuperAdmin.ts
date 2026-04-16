@@ -6,13 +6,10 @@ dotenv.config();
 
 const MONGO_URI = process.env.DATABASE_URL;
 
-/* ============================= */
-/*    NEW SUPER ADMIN DATA       */
-/* ============================= */
 const SUPER_ADMIN_DATA = {
   name: "Super Admin",
   email: "superadmin@gmail.com",
-  password: "Fligo@#1992",  // Plain password - Model will hash it automatically
+  password: "Fligo@#1992",
   phone: "7632867948",
 };
 
@@ -26,15 +23,13 @@ const resetSuperAdmin = async () => {
     await mongoose.connect(MONGO_URI);
     console.log("MongoDB connected successfully!\n");
 
-    // Delete ALL existing super admins
     const deleted = await UserModel.deleteMany({ role: "SUPER_ADMIN" });
     console.log(`Deleted ${deleted.deletedCount} existing Super Admin(s)`);
 
-    // Create new super admin - Password will be hashed by model's pre-save hook
     const superAdmin = new UserModel({
       name: SUPER_ADMIN_DATA.name,
       email: SUPER_ADMIN_DATA.email.toLowerCase(),
-      password: SUPER_ADMIN_DATA.password,  // Plain password - NOT hashed here
+      password: SUPER_ADMIN_DATA.password,
       phone: SUPER_ADMIN_DATA.phone,
       role: "SUPER_ADMIN",
       isActive: true,

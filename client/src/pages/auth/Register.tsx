@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { APP_ROUTES } from '../../constants/routes';
 
 const Register = () => {
   return (
@@ -9,7 +10,7 @@ const Register = () => {
           User registration is managed by admins only.
         </p>
         <Link
-          to="/login"
+          to={APP_ROUTES.LOGIN}
           className="inline-flex px-5 py-2.5 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-medium"
         >
           Go to Login

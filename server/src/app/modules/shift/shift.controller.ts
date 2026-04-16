@@ -4,31 +4,14 @@ import AppError from "../../errors/AppError";
 import { catchAsync } from "../../utils/catchAsync";
 import sendResponse from "../../utils/sendResponse";
 import { ShiftService } from "./shift.service";
+import type { ITenantContext } from "../../../shared/interfaces/tenant-context.interface";
 
 export class ShiftController {
   static createShift = catchAsync(async (req, res) => {
     const payload = req.body;
-    const loggedInUser = res.locals.user;
+    const ctx = req.tenantContext as ITenantContext;
 
-    if (loggedInUser.role !== "SUPER_ADMIN") {
-      payload.company = loggedInUser.company;
-
-      if (loggedInUser.role === "ADMIN") {
-        payload.branch = null;
-      } else {
-        payload.branch = loggedInUser.branch;
-      }
-    }
-
-    if (!payload.company) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Company is required"
-      );
-    }
-
-    const shift = await ShiftService.createShift(payload, loggedInUser._id);
+    const shift = await ShiftService.createShift(ctx, payload);
 
     sendResponse(res, {
       statusCode: httpStatus.CREATED,
@@ -40,23 +23,17 @@ export class ShiftController {
 
   static getAllShifts = catchAsync(async (req, res) => {
     const { page, limit, search, company, branch, isActive } = req.query;
-    const loggedInUser = res.locals.user;
+    const ctx = req.tenantContext as ITenantContext;
 
     const filter: Record<string, unknown> = {};
 
-    if (loggedInUser.role !== "SUPER_ADMIN") {
-      filter.company = loggedInUser.company;
-
-      if (loggedInUser.role === "ADMIN") {
-        filter.branch = null;
-      } else {
-        filter.branch = loggedInUser.branch || "000000000000000000000000";
-      }
-    } else if (company) {
+    // Tenant scoping is enforced in the repository/service layer.
+    // SUPER_ADMIN can optionally filter by a specific tenant.
+    if (ctx.role === "SUPER_ADMIN" && company) {
       filter.company = company;
     }
 
-    if (branch && loggedInUser.role === "SUPER_ADMIN") filter.branch = branch;
+    if (branch && ctx.role === "SUPER_ADMIN") filter.branch = branch;
     if (isActive !== undefined) {
       filter.isActive = isActive === "true";
     }
@@ -68,7 +45,7 @@ export class ShiftController {
       ];
     }
 
-    const result = await ShiftService.getAllShifts(filter, {
+    const result = await ShiftService.getAllShifts(ctx, filter, {
       page: Number(page) || 1,
       limit: Number(limit) || 10,
     });
@@ -83,21 +60,10 @@ export class ShiftController {
 
   static getShiftById = catchAsync(async (req, res) => {
     const { id } = req.params;
-    const loggedInUser = res.locals.user;
+    const ctx = req.tenantContext as ITenantContext;
     const shiftId = Array.isArray(id) ? id[0] : id;
 
-    const shift = await ShiftService.getShiftById(shiftId);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      shift.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot access this shift"
-      );
-    }
+    const shift = await ShiftService.getShiftById(ctx, shiftId);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -110,23 +76,10 @@ export class ShiftController {
   static updateShift = catchAsync(async (req, res) => {
     const { id } = req.params;
     const payload = req.body;
-    const loggedInUser = res.locals.user;
+    const ctx = req.tenantContext as ITenantContext;
     const shiftId = Array.isArray(id) ? id[0] : id;
 
-    const existingShift = await ShiftService.getShiftById(shiftId);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingShift.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot update this shift"
-      );
-    }
-
-    const shift = await ShiftService.updateShift(shiftId, payload);
+    const shift = await ShiftService.updateShift(ctx, shiftId, payload);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -138,23 +91,10 @@ export class ShiftController {
 
   static deleteShift = catchAsync(async (req, res) => {
     const { id } = req.params;
-    const loggedInUser = res.locals.user;
+    const ctx = req.tenantContext as ITenantContext;
     const shiftId = Array.isArray(id) ? id[0] : id;
 
-    const existingShift = await ShiftService.getShiftById(shiftId);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingShift.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot delete this shift"
-      );
-    }
-
-    await ShiftService.deleteShift(shiftId);
+    await ShiftService.deleteShift(ctx, shiftId);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -167,23 +107,10 @@ export class ShiftController {
   static toggleShiftStatus = catchAsync(async (req, res) => {
     const { id } = req.params;
     const { isActive } = req.body;
-    const loggedInUser = res.locals.user;
+    const ctx = req.tenantContext as ITenantContext;
     const shiftId = Array.isArray(id) ? id[0] : id;
 
-    const existingShift = await ShiftService.getShiftById(shiftId);
-
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      existingShift.company?._id?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Forbidden",
-        "You cannot update this shift"
-      );
-    }
-
-    const shift = await ShiftService.toggleShiftStatus(shiftId, isActive);
+    const shift = await ShiftService.toggleShiftStatus(ctx, shiftId, isActive);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -194,32 +121,17 @@ export class ShiftController {
   });
 
   static getShiftDropdown = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
-    const companyQuery = req.query.company;
+    const ctx = req.tenantContext as ITenantContext;
     const branchQuery = req.query.branch;
-    const companyId = Array.isArray(companyQuery)
-      ? companyQuery[0]
-      : companyQuery || loggedInUser.company;
     const rawBranch = Array.isArray(branchQuery) ? branchQuery[0] : branchQuery;
-    let finalBranchId = typeof rawBranch === "string" ? rawBranch : undefined;
-    const filter: Record<string, any> = { company: companyId };
-    
-    if (loggedInUser.role === "ADMIN") {
-      filter.branch = null; // Force company-wide shifts only
-    } else if (loggedInUser.role !== "SUPER_ADMIN") {
-      filter.branch = (loggedInUser.branch as string) || "000000000000000000000000";
-    } else if (finalBranchId) {
+    const finalBranchId = typeof rawBranch === "string" ? rawBranch : undefined;
+
+    const filter: Record<string, any> = {};
+    if (ctx.role === "SUPER_ADMIN" && finalBranchId) {
       filter.branch = finalBranchId;
     }
 
-    if (
-      loggedInUser.role !== "SUPER_ADMIN" &&
-      companyId?.toString() !== loggedInUser.company?.toString()
-    ) {
-      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
-    }
-
-    const shifts = await ShiftService.getShiftDropdown(filter);
+    const shifts = await ShiftService.getShiftDropdown(ctx, filter);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,

@@ -2,17 +2,15 @@
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
-const routes_1 = __importDefault(require("./app/routes"));
+const cache_service_1 = require("./core/cache/cache.service");
+const routes_1 = require("./app/routes");
 const AppError_1 = __importDefault(require("./app/errors/AppError"));
 const app = (0, express_1.default)();
-/* ============================= */
-/*         MIDDLEWARE            */
-/* ============================= */
-// Request Logger
 app.use((req, res, next) => {
     const start = Date.now();
     res.on("finish", () => {
@@ -21,9 +19,6 @@ app.use((req, res, next) => {
     });
     next();
 });
-/* ============================= */
-/*        CORS FIX (IMPORTANT)   */
-/* ============================= */
 const allowedOrigins = [
     "https://fligohr.in",
     "https://www.fligohr.in",
@@ -43,18 +38,10 @@ app.use((0, cors_1.default)({
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
 }));
-// VERY IMPORTANT (Preflight fix)
-// Express/path-to-regexp now rejects bare "*" patterns, so use regex catch-all.
 app.options(/.*/, (0, cors_1.default)());
-/* ============================= */
-/*        OTHER MIDDLEWARE       */
-/* ============================= */
 app.use((0, cookie_parser_1.default)());
 app.use(express_1.default.json({ limit: "10mb" }));
 app.use(express_1.default.urlencoded({ extended: true, limit: "10mb" }));
-/* ============================= */
-/*          ROUTES               */
-/* ============================= */
 app.get("/", (_req, res) => {
     res.json({
         success: true,
@@ -62,19 +49,14 @@ app.get("/", (_req, res) => {
         version: "1.0.0",
     });
 });
-app.use("/api", routes_1.default);
-/* ============================= */
-/*       404 HANDLER             */
-/* ============================= */
+const cache = new cache_service_1.CacheService((_a = process.env.REDIS_URL) !== null && _a !== void 0 ? _a : "redis://localhost:6379", 300);
+app.use("/api", (0, routes_1.createAppRoutes)(cache));
 app.use((_req, res) => {
     res.status(404).json({
         success: false,
         message: "Route not found",
     });
 });
-/* ============================= */
-/*     GLOBAL ERROR HANDLER      */
-/* ============================= */
 app.use((err, _req, res, _next) => {
     console.error("🔥 Error:", err);
     if (err instanceof AppError_1.default) {

@@ -50,7 +50,7 @@ class BranchService {
                 permissions: payload.adminRole === "HR" ? (payload.permissions || []) : ["USERS", "EMPLOYEE", "ATTENDANCE", "LEAVE", "REGULARIZATION", "PAYROLL"],
                 isActive: true,
             };
-            await user_service_1.UserService.createNewUser(branchAdminPayload);
+            await user_service_1.UserService.createUser(branchAdminPayload);
         }
         catch (error) {
             await branch_model_1.default.findByIdAndDelete(branch._id);

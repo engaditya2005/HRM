@@ -2,14 +2,11 @@ import cron from "node-cron";
 import Employee from "../modules/employee/employee.model";
 import Attendance from "../modules/attendence/attendance.model";
 import Roster from "../modules/roster/roster.model";
+import Tenant from "../modules/tenant/tenant.model";
+import { logger } from "../../core/utils/logger.util";
 
 const APP_TIMEZONE = process.env.APP_TIMEZONE || "Asia/Kolkata";
 
-/**
- * Same logic as attendance controller's zonedDateTimeToUtc —
- * converts wall-clock time in a given timezone to UTC Date.
- * Works correctly on BOTH UTC and IST servers.
- */
 function zonedToUtc(year: number, month: number, day: number, h: number, m: number, s: number, ms: number, timeZone: string): Date {
   const dateUtc = new Date(Date.UTC(year, month - 1, day, h, m, s, ms));
   const utcStr = dateUtc.toLocaleString("en-US", { timeZone: "UTC" });
@@ -18,14 +15,9 @@ function zonedToUtc(year: number, month: number, day: number, h: number, m: numb
   return new Date(dateUtc.getTime() + offsetMs);
 }
 
-/**
- * Returns start/end of a day (in APP_TIMEZONE) as UTC Date objects for MongoDB.
- * @param daysAgo 0 = today, 1 = yesterday, etc.
- */
 function getDayRange(daysAgo = 0): { startOfDay: Date; endOfDay: Date } {
   const now = new Date();
 
-  // Get today's date parts in APP_TIMEZONE using Intl
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: APP_TIMEZONE,
     year: "numeric",
@@ -37,7 +29,6 @@ function getDayRange(daysAgo = 0): { startOfDay: Date; endOfDay: Date } {
   const month = Number(parts.find((p) => p.type === "month")?.value);
   const day   = Number(parts.find((p) => p.type === "day")?.value);
 
-  // Subtract daysAgo (using UTC Date to avoid DST issues)
   const target = new Date(Date.UTC(year, month - 1, day - daysAgo));
   const y = target.getUTCFullYear();
   const m = target.getUTCMonth() + 1;
@@ -49,77 +40,87 @@ function getDayRange(daysAgo = 0): { startOfDay: Date; endOfDay: Date } {
   return { startOfDay, endOfDay };
 }
 
-/**
- * Core logic — exported so it can be triggered manually via API for testing.
- * @param daysAgo - 1 = yesterday (default), 0 = today
- */
 export async function runAttendanceCheck(daysAgo = 1): Promise<{ markedCount: number }> {
   const { startOfDay, endOfDay } = getDayRange(daysAgo);
 
-  console.log(
-    `[CRON] Processing date range (IST): ${startOfDay.toISOString()} → ${endOfDay.toISOString()}`
+  logger.info(
+    { startOfDay: startOfDay.toISOString(), endOfDay: endOfDay.toISOString(), daysAgo },
+    "[CRON] Attendance check started"
   );
 
-  const activeEmployees = await Employee.find({ isActive: true, isDeleted: false });
   let markedCount = 0;
 
-  for (const emp of activeEmployees) {
-    // Check if employee already has attendance for this day
-    const existingAttendance = await Attendance.findOne({
-      employee: emp._id,
-      date: { $gte: startOfDay, $lte: endOfDay },
-    });
+  const tenants = await Tenant.find({ isActive: true, isDeleted: false })
+    .select("_id name")
+    .lean()
+    .exec();
 
-    if (existingAttendance) continue; // Already has a record — skip
-
-    // Check if a roster entry exists for this day
-    const rosterEntry = await Roster.findOne({
-      employee: emp._id,
-      rosterDate: { $gte: startOfDay, $lte: endOfDay },
+  for (const tenant of tenants) {
+    const activeEmployees = await Employee.find({
+      company: tenant._id,
+      isActive: true,
       isDeleted: false,
-    });
+    })
+      .select("_id company branch department")
+      .lean()
+      .exec();
 
-    let missingStatus: "Absent" | "Week-Off" | "Holiday" | "On-Leave" = "Absent";
+    for (const emp of activeEmployees) {
+      const existingAttendance = await Attendance.findOne({
+        company: tenant._id,
+        employee: emp._id,
+        date: { $gte: startOfDay, $lte: endOfDay },
+      })
+        .select("_id")
+        .lean()
+        .exec();
 
-    if (rosterEntry) {
-      // Employee has a roster → use roster status (Week-Off / Holiday / On-Leave / Absent)
-      if (rosterEntry.status === "Week-Off") missingStatus = "Week-Off";
-      else if (rosterEntry.status === "Holiday") missingStatus = "Holiday";
-      else if (rosterEntry.status === "On-Leave") missingStatus = "On-Leave";
-      // else: "Scheduled" with no check-in → Absent (default)
+      if (existingAttendance) continue;
+
+      const rosterEntry = await Roster.findOne({
+        company: tenant._id,
+        employee: emp._id,
+        rosterDate: { $gte: startOfDay, $lte: endOfDay },
+        isDeleted: false,
+      })
+        .select("status")
+        .lean()
+        .exec();
+
+      let missingStatus: "Absent" | "Week-Off" | "Holiday" | "On-Leave" = "Absent";
+      if (rosterEntry) {
+        if (rosterEntry.status === "Week-Off") missingStatus = "Week-Off";
+        else if (rosterEntry.status === "Holiday") missingStatus = "Holiday";
+        else if (rosterEntry.status === "On-Leave") missingStatus = "On-Leave";
+      }
+
+      await Attendance.create({
+        employee: emp._id,
+        company: tenant._id,
+        branch: emp.branch,
+        department: emp.department,
+        date: startOfDay,
+        status: missingStatus,
+        checkInMethod: "Manual",
+      });
+
+      markedCount++;
     }
-    // If NO roster entry exists → employee has no shift/roster assigned.
-    // They still need to check-in; if they didn't, mark Absent.
-    // (missingStatus is already "Absent" → falls through)
-
-    await Attendance.create({
-      employee: emp._id,
-      company: emp.company,
-      branch: emp.branch,
-      department: emp.department,
-      date: startOfDay,
-      status: missingStatus,
-      checkInMethod: "Manual",
-    });
-
-    markedCount++;
   }
 
-  console.log(`[CRON] Completed. ${markedCount} absent records created.`);
+  logger.info({ markedCount }, "[CRON] Attendance check completed");
   return { markedCount };
 }
 
 export const startAttendanceCron = () => {
-  // Run every day at 12:00 PM IST
-  // With timezone: "Asia/Kolkata", "0 12 * * *" = 12:00 PM IST = 06:30 AM UTC
   cron.schedule(
     "0 12 * * *",
     async () => {
-      console.log("[CRON] Running daily attendance check for missing check-ins...");
+      logger.info("[CRON] Running daily attendance check for missing check-ins...");
       try {
-        await runAttendanceCheck(1); // yesterday
+        await runAttendanceCheck(1);
       } catch (error) {
-        console.error("[CRON] Error running daily attendance check:", error);
+        logger.error({ err: error }, "[CRON] Error running daily attendance check");
       }
     },
     {
@@ -127,6 +128,6 @@ export const startAttendanceCron = () => {
     }
   );
 
-  console.log("[CRON] Attendance cron job scheduled — runs daily at 12:00 PM IST.");
+  logger.info("[CRON] Attendance cron job scheduled — runs daily at 12:00 PM IST.");
 };
 

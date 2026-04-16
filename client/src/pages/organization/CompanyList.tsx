@@ -15,6 +15,7 @@ import { Button, Card, Input, Badge, Table, Modal } from '../../components/ui';
 import type { Company } from '../../types';
 import api from '../../lib/api';
 import { Eye, EyeOff } from 'lucide-react';
+import { API_ROUTES } from '../../constants/routes';
 
 const companySchema = z.object({
   name: z.string().min(2, 'Company name must be at least 2 characters'),
@@ -71,7 +72,7 @@ const CompanyList = () => {
   const fetchCompanies = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get('/companies');
+      const response = await api.get(API_ROUTES.TENANTS.BASE);
       const payload = response.data?.data;
 
       // Backend shape:
@@ -157,7 +158,7 @@ const CompanyList = () => {
           adminEmail: data.adminEmail.trim(),
           ...(data.adminPassword ? { adminPassword: data.adminPassword } : {}),
         };
-        await api.put(`/companies/${editingCompany._id}`, updatePayload);
+        await api.patch(API_ROUTES.TENANTS.BY_ID(editingCompany._id), updatePayload);
         toast.success('Company updated successfully');
       } else {
         if (!data.adminPassword || data.adminPassword.length < 6) {
@@ -174,7 +175,7 @@ const CompanyList = () => {
           adminPassword: data.adminPassword,
           ...(data.code?.trim() ? { code: data.code.trim() } : {}),
         };
-        await api.post('/companies', createPayload);
+        await api.post(API_ROUTES.TENANTS.BASE, createPayload);
         toast.success('Company created successfully');
       }
       closeFormModal();
@@ -188,7 +189,7 @@ const CompanyList = () => {
   const handleDelete = async () => {
     if (!deleteModal.company) return;
     try {
-      await api.delete(`/companies/${deleteModal.company._id}`);
+      await api.delete(API_ROUTES.TENANTS.BY_ID(deleteModal.company._id));
       toast.success('Company deleted successfully');
       setDeleteModal({ open: false, company: null });
       fetchCompanies();

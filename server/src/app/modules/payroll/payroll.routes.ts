@@ -1,13 +1,15 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import { PayrollController } from "./payroll.controller";
 import { verifyToken, authorizeRoles, checkPermission } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
 import { z } from "zod";
 import mongoose from "mongoose";
 
-const router = Router();
+export function createPayrollRoutes(_cache: CacheService): Router {
+  const router = Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
 
 /* ============================= */
 /*     EMPLOYEE SELF SERVICE     */
@@ -156,5 +158,6 @@ router.patch(
   PayrollController.markAsPaid
 );
 
-export default router;
+  return router;
+}
 

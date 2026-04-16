@@ -1,23 +1,18 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "../config/env";
+import { Types } from "mongoose";
+import { env } from "../../core/config/env.config";
 import User from "../modules/user/user.model";
 
-/* ============================= */
-/*     JWT AUTH MIDDLEWARE       */
-/* ============================= */
-
 export interface JwtPayload {
-  id: string;
+  id?: string;
+  userId?: string;
   role: string;
   impersonatorId?: string;
   iat: number;
   exp: number;
 }
 
-/**
- * Verify JWT Token and attach user to res.locals.user
- */
 export const verifyToken = async (
   req: Request,
   res: Response,
@@ -34,29 +29,41 @@ export const verifyToken = async (
     }
 
     const token = authHeader.split(" ")[1];
+    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
 
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
+    const tokenUserId = decoded.userId || decoded.id;
+    if (!tokenUserId || !Types.ObjectId.isValid(tokenUserId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized: Invalid token payload",
+      });
+    }
 
-    // Fetch user from DB
-    const user = await User.findById(decoded.id)
+    const user = await User.findOne({
+      _id: new Types.ObjectId(tokenUserId),
+      isActive: true,
+      isDeleted: false,
+    })
       .select("-password -__v")
       .lean();
 
-    if (!user || user.isDeleted) {
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: "Unauthorized: User not found",
       });
     }
 
-    if (!user.isActive) {
-      return res.status(403).json({
+    if (
+      user.passwordChangedAt &&
+      new Date(user.passwordChangedAt).getTime() / 1000 > decoded.iat
+    ) {
+      return res.status(401).json({
         success: false,
-        message: "Forbidden: Your account is deactivated",
+        message: "Unauthorized: Session invalid. Please log in again.",
       });
     }
 
-    // Attach user to res.locals
     res.locals.user = user;
     if (decoded.impersonatorId) {
       res.locals.impersonatorId = decoded.impersonatorId;
@@ -76,10 +83,6 @@ export const verifyToken = async (
   }
 };
 
-/**
- * Role-based authorization middleware
- * @param allowedRoles - Array of roles allowed to access the route
- */
 export const authorizeRoles = (...allowedRoles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = res.locals.user;
@@ -102,10 +105,6 @@ export const authorizeRoles = (...allowedRoles: string[]) => {
   };
 };
 
-/**
- * Check if user has specific permission (for JUNIOR_ADMIN)
- * @param requiredPermission - Permission required to access the route
- */
 export const checkPermission = (requiredPermission: string) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = res.locals.user;
@@ -117,7 +116,6 @@ export const checkPermission = (requiredPermission: string) => {
       });
     }
 
-    // SUPER_ADMIN, ADMIN, and HR have all permissions
     if (
       user.role === "SUPER_ADMIN" ||
       user.role === "ADMIN" ||
@@ -126,9 +124,6 @@ export const checkPermission = (requiredPermission: string) => {
       return next();
     }
 
-    // Backward compatibility:
-    // Treat JUNIOR_ADMIN and BRANCH_ADMIN as branch-level admin for common views.
-    // This prevents UI breakage for old accounts where permissions were not assigned.
     if (
       (user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
       (requiredPermission === "EMPLOYEE_VIEW" ||
@@ -138,7 +133,6 @@ export const checkPermission = (requiredPermission: string) => {
       return next();
     }
 
-    // Branch-level attendance should not be blocked by missing permission flags
     if (
       (user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
       (requiredPermission === "ATTENDANCE_VIEW" || requiredPermission === "ATTENDANCE_MARK")
@@ -146,7 +140,6 @@ export const checkPermission = (requiredPermission: string) => {
       return next();
     }
 
-    // Check specific permission for JUNIOR_ADMIN
     if (
       user.permissions &&
       (user.permissions.includes("ALL") ||

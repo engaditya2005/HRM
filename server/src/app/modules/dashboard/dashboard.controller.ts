@@ -6,7 +6,7 @@ import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
 import Attendance from "../attendence/attendance.model";
 import Leave from "../leave/leave.model";
-import Company from "../company/company.model";
+import Tenant from "../tenant/tenant.model";
 import Branch from "../branch/branch.model";
 import Department from "../department/department.model";
 import Payroll from "../payroll/payroll.model";
@@ -15,7 +15,7 @@ import User from "../user/user.model";
 export class DashboardController {
   static getSuperAdminDashboard = catchAsync(async (_req, res) => {
     // Fetch all active company IDs first
-    const activeCompanies = await Company.find({ isDeleted: false }).select("_id").lean();
+    const activeCompanies = await Tenant.find({ isDeleted: false }).select("_id").lean();
     const activeCompanyIds = activeCompanies.map(c => c._id);
 
     const [
@@ -24,8 +24,8 @@ export class DashboardController {
       totalBranches,
       totalCompanyAdmins,
     ] = await Promise.all([
-      Company.countDocuments({ isDeleted: false }),
-      Company.countDocuments({ isDeleted: false, isActive: true }),
+      Tenant.countDocuments({ isDeleted: false }),
+      Tenant.countDocuments({ isDeleted: false, isActive: true }),
       Branch.countDocuments({ isDeleted: false, company: { $in: activeCompanyIds } }),
       User.countDocuments({ role: "ADMIN", isDeleted: false, company: { $in: activeCompanyIds } }),
     ]);
@@ -53,7 +53,7 @@ export class DashboardController {
     ]);
 
     const [recentCompanies, recentCompanyAdmins, recentBranchAdmins] = await Promise.all([
-      Company.find({ isDeleted: false })
+      Tenant.find({ isDeleted: false })
         .select("name code email isActive createdAt")
         .sort({ createdAt: -1 })
         .limit(5)

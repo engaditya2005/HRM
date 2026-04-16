@@ -38,9 +38,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const mongoose_1 = __importStar(require("mongoose"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
-/* ============================= */
-/*          SCHEMA               */
-/* ============================= */
+const roles_constant_1 = require("shared/constants/roles.constant");
+const SALT_ROUNDS = 12;
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 30 * 60 * 1000;
 const userSchema = new mongoose_1.Schema({
     name: {
         type: String,
@@ -64,22 +65,14 @@ const userSchema = new mongoose_1.Schema({
     },
     role: {
         type: String,
-        enum: [
-            "SUPER_ADMIN",
-            "ADMIN",
-            "BRANCH_ADMIN",
-            "JUNIOR_ADMIN",
-            "HR",
-            "MANAGER",
-            "EMPLOYEE",
-        ],
+        enum: Object.values(roles_constant_1.USER_ROLES),
         required: true,
     },
     company: {
         type: mongoose_1.Schema.Types.ObjectId,
-        ref: "Company",
+        ref: "Tenant",
         required: function () {
-            return this.role !== "SUPER_ADMIN";
+            return this.role !== roles_constant_1.USER_ROLES.SUPER_ADMIN;
         },
     },
     branch: {
@@ -90,12 +83,10 @@ const userSchema = new mongoose_1.Schema({
         type: mongoose_1.Schema.Types.ObjectId,
         ref: "Employee",
     },
-    // ✅ New Field for Module Based Access
     permissions: {
         type: [String],
         default: [],
     },
-    // ✅ New Field for Department Based Access
     accessibleDepartments: [
         {
             type: mongoose_1.Schema.Types.ObjectId,
@@ -106,6 +97,29 @@ const userSchema = new mongoose_1.Schema({
         type: Boolean,
         default: true,
     },
+    refreshTokenHash: {
+        type: String,
+        select: false,
+    },
+    passwordChangedAt: {
+        type: Date,
+    },
+    failedLoginAttempts: {
+        type: Number,
+        default: 0,
+        select: false,
+    },
+    lockUntil: {
+        type: Date,
+        select: false,
+    },
+    lastLoginAt: {
+        type: Date,
+    },
+    lastLoginIp: {
+        type: String,
+        select: false,
+    },
     isActive: {
         type: Boolean,
         default: true,
@@ -114,32 +128,91 @@ const userSchema = new mongoose_1.Schema({
         type: Boolean,
         default: false,
     },
+    deletedAt: {
+        type: Date,
+        default: null,
+    },
+    deletedBy: {
+        type: mongoose_1.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+    },
 }, {
     timestamps: true,
+    toJSON: {
+        virtuals: true,
+        transform(_doc, ret) {
+            const { password: _password, refreshTokenHash: _refreshTokenHash, failedLoginAttempts: _failedLoginAttempts, lockUntil: _lockUntil, lastLoginIp: _lastLoginIp, __v: _version, ...sanitized } = ret;
+            const { _id } = ret;
+            return {
+                ...sanitized,
+                id: _id,
+            };
+        },
+    },
 });
-/* ============================= */
-/*        INDEXES (Performance)  */
-/* ============================= */
-// Platform-wide unique email (recommended for SaaS)
 userSchema.index({ email: 1 }, { unique: true });
-// Fast filtering
-userSchema.index({ company: 1 });
-userSchema.index({ role: 1 });
+userSchema.index({ company: 1, isActive: 1, isDeleted: 1 });
+userSchema.index({ company: 1, branch: 1, role: 1 });
 userSchema.index({ employee: 1 }, { unique: true, sparse: true });
-/* ============================= */
-/*        PASSWORD HASHING       */
-/* ============================= */
+userSchema.index({ lockUntil: 1 }, { sparse: true });
 userSchema.pre("save", async function () {
     if (!this.isModified("password"))
         return;
-    const salt = await bcryptjs_1.default.genSalt(10);
+    const salt = await bcryptjs_1.default.genSalt(SALT_ROUNDS);
     this.password = await bcryptjs_1.default.hash(this.password, salt);
+    this.passwordChangedAt = new Date();
 });
-/* ============================= */
-/*     PASSWORD COMPARE METHOD   */
-/* ============================= */
 userSchema.methods.comparePassword = async function (candidatePassword) {
+    if (!this.password) {
+        throw new Error("Password field not loaded. Use .select('+password') in the query.");
+    }
     return bcryptjs_1.default.compare(candidatePassword, this.password);
+};
+userSchema.methods.isLocked = function () {
+    return !!(this.lockUntil && this.lockUntil > new Date());
+};
+userSchema.methods.incrementLoginAttempts = async function () {
+    // If lock expired, reset counter to 1 and clear lock.
+    if (this.lockUntil && this.lockUntil <= new Date()) {
+        await this.updateOne({
+            $set: { failedLoginAttempts: 1 },
+            $unset: { lockUntil: 1 },
+        }).exec();
+        return;
+    }
+    const updates = {
+        $inc: { failedLoginAttempts: 1 },
+    };
+    if (this.failedLoginAttempts + 1 >= MAX_LOGIN_ATTEMPTS) {
+        updates.$set = {
+            lockUntil: new Date(Date.now() + LOCK_DURATION_MS),
+        };
+    }
+    await this.updateOne(updates).exec();
+};
+userSchema.methods.resetLoginAttempts = async function () {
+    await this.updateOne({
+        $set: { failedLoginAttempts: 0 },
+        $unset: { lockUntil: 1 },
+    }).exec();
+};
+userSchema.methods.isTenantMember = function (tenantId) {
+    if (!this.company)
+        return false;
+    return this.company.equals(tenantId);
+};
+userSchema.statics.findByEmailForAuth = function (email) {
+    return this.findOne({ email, isActive: true, isDeleted: false })
+        .select("+password +failedLoginAttempts +lockUntil +refreshTokenHash")
+        .exec();
+};
+userSchema.statics.findByTenant = function (tenantId, filter = {}) {
+    return this.find({
+        company: tenantId,
+        isDeleted: false,
+        ...filter,
+    }).exec();
 };
 const User = mongoose_1.default.model("User", userSchema);
 exports.default = User;

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { ShiftController } from "./shift.controller";
@@ -7,10 +8,13 @@ import {
   verifyToken,
 } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
+import { tenantContextMiddleware } from "../../../core/middleware/tenant-context.middleware";
 
-const router = Router();
+export function createShiftRoutes(_cache: CacheService): Router {
+  const router = Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
+  router.use(tenantContextMiddleware);
 
 const daysSchema = z.enum([
   "Sunday",
@@ -127,4 +131,5 @@ router.delete(
   ShiftController.deleteShift
 );
 
-export default router;
+  return router;
+}

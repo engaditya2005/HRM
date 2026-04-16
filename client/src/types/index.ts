@@ -1,3 +1,5 @@
+import type { Role } from '../constants/roles';
+
 // // Common types
 // export interface PaginatedResponse<T> {
 //   success: boolean;
@@ -526,7 +528,7 @@ export interface User {
   _id: string;
   name: string;
   email: string;
-  role: 'SUPER_ADMIN' | 'ADMIN' | 'BRANCH_ADMIN' | 'JUNIOR_ADMIN' | 'HR' | 'MANAGER' | 'EMPLOYEE';
+  role: Role;
   company?: Company;
   branch?: Branch;
   employee?: Employee;

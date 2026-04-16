@@ -1,110 +1,91 @@
-import { Types, Document } from "mongoose";
+import { Types, Document, Model } from "mongoose";
+import { UserRole } from "shared/constants/roles.constant";
 
-/* ============================= */
-/*           ENUMS               */
-/* ============================= */
 
-export type UserRole =
-  | "SUPER_ADMIN"
-  | "ADMIN"
-  | "BRANCH_ADMIN"
-  | "JUNIOR_ADMIN"
-  | "HR"
-  | "MANAGER"
-  | "EMPLOYEE";
-
-/* ============================= */
-/*       MODULE KEYS ENUM        */
-/* ============================= */
-export type ModuleKey =
-  | "DASHBOARD"
-  | "USERS"
-  | "PAYROLL"
-  | "ATTENDANCE"
-  | "LEAVE"
-  | "REPORTS";
-
-/* ============================= */
-/*         INTERFACES            */
-/* ============================= */
-
-export interface IUser extends Document {
+export interface IUserDocument extends Document {
   _id: Types.ObjectId;
   name: string;
   email: string;
   password: string;
   phone?: string;
+  avatar?: string;
+
   role: UserRole;
   company?: Types.ObjectId;
   branch?: Types.ObjectId;
+  employee?: Types.ObjectId;
+
+  permissions: string[];
+  accessibleDepartments: Types.ObjectId[];
+  allDepartmentsAccess: boolean;
+
+  refreshTokenHash?: string;
+  passwordChangedAt?: Date;
+  failedLoginAttempts: number;
+  lockUntil?: Date;
+  lastLoginAt?: Date;
+  lastLoginIp?: string;
 
   isActive: boolean;
   isDeleted: boolean;
-
-  permissions?: ModuleKey[]; // Junior Admin ya future role ke liye
+  deletedAt?: Date;
+  deletedBy?: Types.ObjectId;
 
   createdAt: Date;
   updatedAt: Date;
 
   comparePassword(candidatePassword: string): Promise<boolean>;
+  isLocked(): boolean;
+  incrementLoginAttempts(): Promise<void>;
+  resetLoginAttempts(): Promise<void>;
+  isTenantMember(tenantId: Types.ObjectId): boolean;
 }
 
-/* ============================= */
-/*       CREATE / UPDATE DTOs     */
-/* ============================= */
-
-export interface ICreateUser {
-  name: string;
-  email: string;
-  password: string;
-  phone?: string;
-  role: UserRole;
-  company?: Types.ObjectId;
-  branch?: Types.ObjectId;
-  permissions?: ModuleKey[]; // optional, only for JUNIOR_ADMIN
+export interface IUserModel extends Model<IUserDocument> {
+  findByEmailForAuth(email: string): Promise<IUserDocument | null>;
+  findByTenant(
+    tenantId: Types.ObjectId,
+    filter?: Partial<Pick<IUserDocument, "role" | "branch" | "isActive">>
+  ): Promise<IUserDocument[]>;
 }
-
-export interface IUpdateUser {
-  name?: string;
-  email?: string;
-  phone?: string;
-  branch?: Types.ObjectId;
-  isActive?: boolean;
-  permissions?: ModuleKey[]; // optional, update Junior Admin permissions
-}
-
-/* ============================= */
-/*        RESPONSE DTOs           */
-/* ============================= */
 
 export interface IUserResponse {
-  _id: Types.ObjectId;
+  id: string;
   name: string;
   email: string;
   phone?: string;
+  avatar?: string;
   role: UserRole;
-  company?: Types.ObjectId;
-  branch?: Types.ObjectId;
+  company?: string;
+  branch?: string;
+  employee?: string;
+  permissions: string[];
   isActive: boolean;
-  permissions?: ModuleKey[];
-  createdAt: Date;
-  updatedAt: Date;
+  lastLoginAt?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-/* ============================= */
-/*        LOGIN / FILTER DTOs     */
-/* ============================= */
-
-export interface IUserLogin {
+export interface ICreateUserInput {
+  name: string;
   email: string;
   password: string;
+  phone?: string;
+  role: UserRole;
+  company?: string;
+  branch?: string;
+  permissions?: string[];
+  accessibleDepartments?: string[];
+  allDepartmentsAccess?: boolean;
 }
 
-export interface IUserFilter {
-  search?: string;
+export interface IUpdateUserInput {
+  name?: string;
+  phone?: string;
   role?: UserRole;
+  branch?: string;
+  permissions?: string[];
+  accessibleDepartments?: string[];
+  allDepartmentsAccess?: boolean;
   isActive?: boolean;
-  company?: Types.ObjectId;
-  branch?: Types.ObjectId;
-  permissions?: ModuleKey[]; // optional filter by module access
 }

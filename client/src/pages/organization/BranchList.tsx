@@ -19,6 +19,8 @@ import LocationPicker from '../../components/LocationPicker';
 import type { Branch } from '../../types';
 import api from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
+import { API_ROUTES } from '../../constants/routes';
+import { ROLES } from '../../constants/roles';
 
 const STAFF_PERMISSION_OPTIONS = [
   { value: 'EMPLOYEE_CREATE', label: 'Employee Create' },
@@ -98,7 +100,7 @@ const BranchList = () => {
   const fetchBranches = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get('/branches');
+      const response = await api.get(API_ROUTES.BRANCHES.BASE);
       const payload = response.data?.data;
 
       if (Array.isArray(payload?.branches)) {
@@ -122,7 +124,7 @@ const BranchList = () => {
 
   const fetchCompanies = async () => {
     try {
-      const response = await api.get('/companies');
+      const response = await api.get(API_ROUTES.TENANTS.BASE);
       const payload = response.data?.data;
       const data = Array.isArray(payload?.companies)
         ? payload.companies
@@ -148,7 +150,7 @@ const BranchList = () => {
 
     fetchBranches();
 
-    if (user.role === 'SUPER_ADMIN') {
+    if (user.role === ROLES.SUPER_ADMIN) {
       fetchCompanies();
     } else {
       setCompanies([]);
@@ -184,7 +186,7 @@ const BranchList = () => {
     setEditingBranch(null);
     setLocation(null);
     reset({
-      company: hasRole('SUPER_ADMIN') ? '' : currentCompanyId || '',
+      company: hasRole(ROLES.SUPER_ADMIN) ? '' : currentCompanyId || '',
     });
   };
 
@@ -204,7 +206,7 @@ const BranchList = () => {
         ...data,
         name: data.name.trim(),
         code: data.code.trim(),
-        company: hasRole('SUPER_ADMIN') ? data.company : currentCompanyId || data.company,
+        company: hasRole(ROLES.SUPER_ADMIN) ? data.company : currentCompanyId || data.company,
         email: data.email?.trim() || undefined,
         phone: data.phone?.trim() || undefined,
         address: data.address?.trim() || undefined,
@@ -236,10 +238,10 @@ const BranchList = () => {
       }
 
       if (editingBranch) {
-        await api.put(`/branches/${editingBranch._id}`, payload);
+        await api.put(`${API_ROUTES.BRANCHES.BASE}/${editingBranch._id}`, payload);
         toast.success('Branch updated successfully');
       } else {
-        await api.post('/branches', payload);
+        await api.post(API_ROUTES.BRANCHES.BASE, payload);
         toast.success('Branch created successfully');
       }
       closeFormModal();
@@ -253,7 +255,7 @@ const BranchList = () => {
   useEffect(() => {
     if (!formModal || !user || editingBranch) return;
 
-    if (hasRole('SUPER_ADMIN')) {
+    if (hasRole(ROLES.SUPER_ADMIN)) {
       setValue('company', '');
     } else {
       setValue('company', currentCompanyId || '');
@@ -263,7 +265,7 @@ const BranchList = () => {
   const handleDelete = async () => {
     if (!deleteModal.branch) return;
     try {
-      await api.delete(`/branches/${deleteModal.branch._id}`);
+      await api.delete(`${API_ROUTES.BRANCHES.BASE}/${deleteModal.branch._id}`);
       toast.success('Branch deleted successfully');
       setDeleteModal({ open: false, branch: null });
       fetchBranches();
@@ -353,7 +355,7 @@ const BranchList = () => {
       key: 'actions',
       header: 'Actions',
       render: (branch: Branch) =>
-        hasRole('SUPER_ADMIN', 'ADMIN') ? (
+        hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN) ? (
           <div className="flex items-center gap-2">
             <button
               onClick={(e) => {
@@ -392,7 +394,7 @@ const BranchList = () => {
             Manage organization branches
           </p>
         </div>
-        {hasRole('SUPER_ADMIN', 'ADMIN') && (
+        {hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN) && (
           <Button
             onClick={() => setFormModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}
@@ -487,7 +489,7 @@ const BranchList = () => {
             error={errors.code?.message}
             {...register('code')}
           />
-          {hasRole('SUPER_ADMIN') ? (
+          {hasRole(ROLES.SUPER_ADMIN) ? (
             <Select
               label="Company"
               options={companies}

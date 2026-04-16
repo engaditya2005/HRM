@@ -1,0 +1,104 @@
+import { Types } from "mongoose";
+import type { QueryFilter } from "mongoose";
+import { BaseRepository } from "../../../shared/base.repository";
+import {
+  DEFAULT_PAGINATION,
+  IPaginationOptions,
+} from "../../../shared/interfaces/pagination.interface";
+import { IEmployeeListFilter } from "./employee.types";
+import { ITenantContext } from "../../../shared/interfaces/tenant-context.interface";
+import Employee from "./employee.model";
+import type { IEmployeeDocument } from "./employee.types";
+
+export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
+  constructor() {
+    super(Employee, "Employee");
+  } 
+
+  async findWithFilters(
+    ctx: ITenantContext,
+    filters: IEmployeeListFilter,
+    pagination: IPaginationOptions
+  ) {
+    const query: QueryFilter<IEmployeeDocument> = {};
+
+    if (filters.branch) {
+      query.branch = new Types.ObjectId(filters.branch);
+    }
+    if (filters.department) {
+      query.department = new Types.ObjectId(filters.department);
+    }
+    if (filters.designation) {
+      query.designation = new Types.ObjectId(filters.designation);
+    }
+    if (filters.employmentType) {
+      query.employmentType = filters.employmentType;
+    }
+    if (filters.isActive !== undefined) {
+      query.isActive = filters.isActive;
+    }
+
+    return this.findPaginated(
+      ctx,
+      query,
+      {
+        ...DEFAULT_PAGINATION,
+        ...pagination,
+        searchFields: ["firstName", "lastName", "employeeId", "email", "phone"],
+      },
+      ["branch", "department", "designation"]
+    );
+  }
+
+  async findLatestEmployeeId(ctx: ITenantContext): Promise<string | null> {
+    const filter = this.scopedFilter(ctx);
+    const latest = await this.model
+      .findOne(filter)
+      .sort({ employeeId: -1 })
+      .select("employeeId")
+      .lean()
+      .exec();
+
+    return latest?.employeeId ?? null;
+  }
+
+  async findByEmail(
+    ctx: ITenantContext,
+    email: string
+  ): Promise<IEmployeeDocument | null> {
+    return this.findOne(ctx, { email });
+  }
+
+  async getActiveIdsByBranch(
+    ctx: ITenantContext,
+    branchId: Types.ObjectId
+  ): Promise<Types.ObjectId[]> {
+    const filter = this.scopedFilter(ctx, {
+      branch: branchId,
+      isActive: true,
+    });
+
+    const docs = await this.model
+      .find(filter)
+      .select("_id")
+      .lean()
+      .exec();
+
+    return docs.map((d) => d._id as Types.ObjectId);
+  }
+
+  async countByDepartment(
+    ctx: ITenantContext
+  ): Promise<Array<{ department: Types.ObjectId; count: number }>> {
+    const filter = this.buildTenantFilter(ctx);
+
+    return this.model
+      .aggregate<{ department: Types.ObjectId; count: number }>([
+        { $match: { ...filter, isActive: true, isDeleted: false } },
+        { $group: { _id: "$department", count: { $sum: 1 } } },
+        { $project: { department: "$_id", count: 1, _id: 0 } },
+        { $sort: { count: -1 } },
+      ])
+      .exec();
+  }
+}

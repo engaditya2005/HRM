@@ -1,0 +1,35 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createApiRouter = createApiRouter;
+const express_1 = require("express");
+const auth_routes_1 = require("../app/modules/auth/auth.routes");
+const user_routes_1 = require("../app/modules/user/user.routes");
+const tenant_routes_1 = require("../app/modules/tenant/tenant.routes");
+const branch_routes_1 = require("../app/modules/branch/branch.routes");
+const department_routes_1 = require("../app/modules/department/department.routes");
+const designation_routes_1 = require("../app/modules/designation/designation.routes");
+const employee_routes_1 = require("../app/modules/employee/employee.routes");
+const shift_routes_1 = require("../app/modules/shift/shift.routes");
+const roster_routes_1 = require("../app/modules/roster/roster.routes");
+const attendance_routes_1 = require("../app/modules/attendence/attendance.routes");
+const leave_routes_1 = require("../app/modules/leave/leave.routes");
+const payroll_routes_1 = require("../app/modules/payroll/payroll.routes");
+const dashboard_routes_1 = require("../app/modules/dashboard/dashboard.routes");
+function createApiRouter(cache, authenticate, tenantContext) {
+    const router = (0, express_1.Router)();
+    router.use("/auth", (0, auth_routes_1.createAuthRoutes)(cache));
+    router.use("/users", (0, user_routes_1.createUserRoutes)(cache));
+    router.use(authenticate, tenantContext);
+    router.use("/tenants", (0, tenant_routes_1.createTenantRoutes)(cache));
+    router.use("/branches", (0, branch_routes_1.createBranchRoutes)(cache));
+    router.use("/departments", (0, department_routes_1.createDepartmentRoutes)(cache));
+    router.use("/designations", (0, designation_routes_1.createDesignationRoutes)(cache));
+    router.use("/employees", (0, employee_routes_1.createEmployeeRoutes)(cache));
+    router.use("/shifts", (0, shift_routes_1.createShiftRoutes)(cache));
+    router.use("/rosters", (0, roster_routes_1.createRosterRoutes)(cache));
+    router.use("/attendance", (0, attendance_routes_1.createAttendanceRoutes)(cache));
+    router.use("/leaves", (0, leave_routes_1.createLeaveRoutes)(cache));
+    router.use("/payroll", (0, payroll_routes_1.createPayrollRoutes)(cache));
+    router.use("/dashboard", (0, dashboard_routes_1.createDashboardRoutes)(cache));
+    return router;
+}

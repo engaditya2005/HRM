@@ -1,37 +1,26 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.createAuthRoutes = createAuthRoutes;
 const express_1 = require("express");
 const auth_controller_1 = require("./auth.controller");
-const auth_validation_1 = require("./auth.validation");
-const auth_middleware_1 = require("../../middleware/auth.middleware");
-const jwtAuth_middleware_1 = require("../../middleware/jwtAuth.middleware");
-const user_model_1 = __importDefault(require("../user/user.model"));
-const router = (0, express_1.Router)();
-router.get("/check", (_req, res) => res.send("Auth API working"));
-// DEBUG route: keep only for dev environments.
-router.get("/debug/users", async (_req, res) => {
-    try {
-        const users = await user_model_1.default.find({})
-            .select("name email role isActive isDeleted")
-            .lean();
-        res.json({
-            success: true,
-            count: users.length,
-            users,
-        });
-    }
-    catch (err) {
-        res.status(500).json({ success: false, message: err.message });
-    }
-});
-router.post("/login", (0, auth_middleware_1.validateRequest)(auth_validation_1.loginValidationSchema), auth_controller_1.AuthController.login);
-router.post("/refresh-token", (0, auth_middleware_1.validateRequest)(auth_validation_1.refreshTokenValidationSchema), auth_controller_1.AuthController.refreshToken);
-router.get("/me", jwtAuth_middleware_1.verifyToken, auth_controller_1.AuthController.getMe);
-router.post("/change-password", jwtAuth_middleware_1.verifyToken, (0, auth_middleware_1.validateRequest)(auth_validation_1.changePasswordValidationSchema), auth_controller_1.AuthController.changePassword);
-router.post("/logout", jwtAuth_middleware_1.verifyToken, auth_controller_1.AuthController.logout);
-router.post("/switch-user/:userId", jwtAuth_middleware_1.verifyToken, (0, jwtAuth_middleware_1.authorizeRoles)("SUPER_ADMIN", "ADMIN"), auth_controller_1.AuthController.switchUser);
-router.post("/switch-back", jwtAuth_middleware_1.verifyToken, auth_controller_1.AuthController.switchBack);
-exports.default = router;
+const auth_service_1 = require("./auth.service");
+const validate_request_middleware_1 = require("core/middleware/validate-request.middleware");
+const no_store_cache_middleware_1 = require("core/middleware/no-store-cache.middleware");
+const authenticate_middleware_1 = require("core/middleware/authenticate.middleware");
+const tenant_context_middleware_1 = require("core/middleware/tenant-context.middleware");
+const authorize_middleware_1 = require("core/middleware/authorize.middleware");
+const auth_schema_1 = require("./auth.schema");
+const roles_constant_1 = require("shared/constants/roles.constant");
+function createAuthRoutes(cache) {
+    const router = (0, express_1.Router)();
+    router.use(no_store_cache_middleware_1.noStoreCache);
+    const service = new auth_service_1.AuthService(cache);
+    const controller = new auth_controller_1.AuthController(service);
+    const authenticate = (0, authenticate_middleware_1.createAuthenticateMiddleware)(cache);
+    router.post("/login", (0, validate_request_middleware_1.validateRequest)({ body: auth_schema_1.loginSchema }), controller.login);
+    router.post("/refresh", (0, validate_request_middleware_1.validateRequest)({ body: auth_schema_1.refreshTokenSchema }), controller.refresh);
+    router.post("/logout", authenticate, controller.logout);
+    router.get("/me", authenticate, tenant_context_middleware_1.tenantContextMiddleware, controller.me);
+    router.post("/switch-user", authenticate, tenant_context_middleware_1.tenantContextMiddleware, (0, authorize_middleware_1.authorizeRoles)(roles_constant_1.USER_ROLES.SUPER_ADMIN, roles_constant_1.USER_ROLES.ADMIN), (0, validate_request_middleware_1.validateRequest)({ body: auth_schema_1.switchUserSchema }), controller.switchUser);
+    return router;
+}

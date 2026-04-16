@@ -13,7 +13,7 @@ const axios_1 = require("axios");
 const employee_model_1 = __importDefault(require("../employee/employee.model"));
 const attendance_model_1 = __importDefault(require("../attendence/attendance.model"));
 const leave_model_1 = __importDefault(require("../leave/leave.model"));
-const company_model_1 = __importDefault(require("../company/company.model"));
+const tenant_model_1 = __importDefault(require("../tenant/tenant.model"));
 const branch_model_1 = __importDefault(require("../branch/branch.model"));
 const department_model_1 = __importDefault(require("../department/department.model"));
 const payroll_model_1 = __importDefault(require("../payroll/payroll.model"));
@@ -24,11 +24,11 @@ exports.DashboardController = DashboardController;
 _a = DashboardController;
 DashboardController.getSuperAdminDashboard = (0, catchAsync_1.catchAsync)(async (_req, res) => {
     // Fetch all active company IDs first
-    const activeCompanies = await company_model_1.default.find({ isDeleted: false }).select("_id").lean();
+    const activeCompanies = await tenant_model_1.default.find({ isDeleted: false }).select("_id").lean();
     const activeCompanyIds = activeCompanies.map(c => c._id);
     const [totalCompaniesCount, activeCompaniesCount, totalBranches, totalCompanyAdmins,] = await Promise.all([
-        company_model_1.default.countDocuments({ isDeleted: false }),
-        company_model_1.default.countDocuments({ isDeleted: false, isActive: true }),
+        tenant_model_1.default.countDocuments({ isDeleted: false }),
+        tenant_model_1.default.countDocuments({ isDeleted: false, isActive: true }),
         branch_model_1.default.countDocuments({ isDeleted: false, company: { $in: activeCompanyIds } }),
         user_model_1.default.countDocuments({ role: "ADMIN", isDeleted: false, company: { $in: activeCompanyIds } }),
     ]);
@@ -53,7 +53,7 @@ DashboardController.getSuperAdminDashboard = (0, catchAsync_1.catchAsync)(async 
         })
     ]);
     const [recentCompanies, recentCompanyAdmins, recentBranchAdmins] = await Promise.all([
-        company_model_1.default.find({ isDeleted: false })
+        tenant_model_1.default.find({ isDeleted: false })
             .select("name code email isActive createdAt")
             .sort({ createdAt: -1 })
             .limit(5)

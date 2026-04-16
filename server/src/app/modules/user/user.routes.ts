@@ -1,13 +1,15 @@
 import express from 'express';
+import { CacheService } from "core/cache/cache.service";
 import { UserController } from './user.controller';
 import { UserValidationsHRM } from './user.validation';
 import { verifyToken, authorizeRoles } from '../../middleware/jwtAuth.middleware';
 import { validateRequest } from '../../middleware/auth.middleware';
 import { z } from 'zod';
 
-const router = express.Router();
+export function createUserRoutes(_cache: CacheService): express.Router {
+  const router = express.Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
 
 // Create user
 router.post(
@@ -102,6 +104,6 @@ router.delete(
   UserController.deleteUser
 );
 
-export default router;
-
+  return router;
+}
 

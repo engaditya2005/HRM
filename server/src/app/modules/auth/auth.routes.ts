@@ -1,77 +1,57 @@
 import { Router } from "express";
 import { AuthController } from "./auth.controller";
-import {
-  loginValidationSchema,
-  refreshTokenValidationSchema,
-  changePasswordValidationSchema,
-} from "./auth.validation";
-import { validateRequest } from "../../middleware/auth.middleware";
-import { authorizeRoles, verifyToken } from "../../middleware/jwtAuth.middleware";
-import UserModel from "../user/user.model";
+import { AuthService } from "./auth.service";
+import { CacheService } from "core/cache/cache.service";
+import { validateRequest } from "core/middleware/validate-request.middleware";
+import { noStoreCache } from "core/middleware/no-store-cache.middleware";
+import { createAuthenticateMiddleware } from "core/middleware/authenticate.middleware";
+import { tenantContextMiddleware } from "core/middleware/tenant-context.middleware";
+import { authorizeRoles } from "core/middleware/authorize.middleware";
+import { loginSchema, refreshTokenSchema, switchUserSchema } from "./auth.schema";
+import { USER_ROLES } from "shared/constants/roles.constant";
 
-const router = Router();
+export function createAuthRoutes(cache: CacheService): Router {
+  const router = Router();
 
-router.get("/check", (_req, res) => res.send("Auth API working"));
+  router.use(noStoreCache);
 
-// DEBUG route: keep only for dev environments.
-router.get("/debug/users", async (_req, res) => {
-  try {
-    const users = await UserModel.find({})
-      .select("name email role isActive isDeleted")
-      .lean();
-    res.json({
-      success: true,
-      count: users.length,
-      users,
-    });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+  const service = new AuthService(cache);
+  const controller = new AuthController(service);
+  const authenticate = createAuthenticateMiddleware(cache);
 
-router.post(
-  "/login",
-  validateRequest(loginValidationSchema),
-  AuthController.login
-);
+  router.post(
+    "/login",
+    validateRequest({ body: loginSchema }),
+    controller.login
+  );
 
-router.post(
-  "/refresh-token",
-  validateRequest(refreshTokenValidationSchema),
-  AuthController.refreshToken
-);
+  router.post(
+    "/refresh",
+    validateRequest({ body: refreshTokenSchema }),
+    controller.refresh
+  );
 
-router.get(
-  "/me",
-  verifyToken,
-  AuthController.getMe
-);
+  router.post(
+    "/logout",
+    authenticate,
+    controller.logout
+  );
 
-router.post(
-  "/change-password",
-  verifyToken,
-  validateRequest(changePasswordValidationSchema),
-  AuthController.changePassword
-);
+  router.get(
+    "/me",
+    authenticate,
+    tenantContextMiddleware,
+    controller.me
+  );
 
-router.post(
-  "/logout",
-  verifyToken,
-  AuthController.logout
-);
+  router.post(
+    "/switch-user",
+    authenticate,
+    tenantContextMiddleware,
+    authorizeRoles(USER_ROLES.SUPER_ADMIN, USER_ROLES.ADMIN),
+    validateRequest({ body: switchUserSchema }),
+    controller.switchUser
+  );
 
-router.post(
-  "/switch-user/:userId",
-  verifyToken,
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
-  AuthController.switchUser
-);
-
-router.post(
-  "/switch-back",
-  verifyToken,
-  AuthController.switchBack
-);
-
-
-export default router;
+  return router;
+}

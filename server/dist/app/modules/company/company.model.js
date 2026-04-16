@@ -32,7 +32,9 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.Tenant = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 /* ============================= */
 /*          SCHEMA               */
@@ -142,4 +144,5 @@ companySchema.index({ email: 1 });
 companySchema.index({ isActive: 1 });
 companySchema.index({ isDeleted: 1 });
 const Company = mongoose_1.default.model("Company", companySchema);
+exports.Tenant = (_a = mongoose_1.default.models.Tenant) !== null && _a !== void 0 ? _a : mongoose_1.default.model("Tenant", companySchema, "companies");
 exports.default = Company;

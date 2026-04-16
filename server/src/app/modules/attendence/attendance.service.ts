@@ -2,7 +2,7 @@ import Attendance, { IAttendance } from "./attendance.model";
 import Employee from "../employee/employee.model";
 import Shift from "../shift/shift.model";
 import Branch from "../branch/branch.model";
-import Company from "../company/company.model";
+import Tenant from "../tenant/tenant.model";
 import Roster from "../roster/roster.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
@@ -13,14 +13,11 @@ import {
   getStartOfDayInTimeZone,
 } from "../../utils/timezone";
 
-/* =============================================
-   Haversine formula – returns distance in meters
-   ============================================= */
 function getDistanceMeters(
   lat1: number, lon1: number,
   lat2: number, lon2: number
 ): number {
-  const R = 6371000; // Earth radius in metres
+  const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
@@ -31,9 +28,6 @@ function getDistanceMeters(
 }
 
 export class AttendanceService {
-  /* =============================
-          CHECK IN
-     ============================= */
   static async checkIn(
     payload: Partial<IAttendance>,
     employeeId: Types.ObjectId,
@@ -41,8 +35,7 @@ export class AttendanceService {
   ) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-
-    // Get employee details with populated workShift
+      
     const employee = await Employee.findById(employeeId).populate('workShift').lean();
     if (!employee) {
       throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
@@ -101,9 +94,9 @@ export class AttendanceService {
             refLat = branch.latitude; refLon = branch.longitude; refRadius = branch.radius ?? 10; refLabel = "branch";
           }
         } else {
-          const company = await Company.findById(employee.company).lean();
-          if (company?.latitude !== undefined && company?.longitude !== undefined) {
-            refLat = company.latitude; refLon = company.longitude; refRadius = company.radius ?? 10; refLabel = "office";
+          const tenant = await Tenant.findById(employee.company).lean();
+          if (tenant?.latitude !== undefined && tenant?.longitude !== undefined) {
+            refLat = tenant.latitude; refLon = tenant.longitude; refRadius = tenant.radius ?? 10; refLabel = "office";
           }
         }
 
@@ -245,9 +238,9 @@ export class AttendanceService {
             refLat = branch.latitude; refLon = branch.longitude; refRadius = branch.radius ?? 10; refLabel = "branch";
           }
         } else {
-          const company = await Company.findById(empRecord?.company).lean();
-          if (company?.latitude !== undefined && company?.longitude !== undefined) {
-            refLat = company.latitude; refLon = company.longitude; refRadius = company.radius ?? 10; refLabel = "office";
+          const tenant = await Tenant.findById(empRecord?.company).lean();
+          if (tenant?.latitude !== undefined && tenant?.longitude !== undefined) {
+            refLat = tenant.latitude; refLon = tenant.longitude; refRadius = tenant.radius ?? 10; refLabel = "office";
           }
         }
 
@@ -371,8 +364,15 @@ export class AttendanceService {
     // If no roster, we could check employee's default shift (optional, but keep it consistent with check-in logic)
     let shiftInfo: any = roster?.shift;
     if (!shiftInfo) {
-      const employee = await Employee.findById(employeeId).select('workShift company').lean();
-      if (employee?.workShift && employee.workShift !== "General") {
+      const employee = await Employee.findById(employeeId)
+        .select("workShift company")
+        .lean<{ workShift?: unknown; company: Types.ObjectId } | null>();
+
+      if (
+        employee?.workShift &&
+        typeof employee.workShift === "string" &&
+        employee.workShift !== "General"
+      ) {
         shiftInfo = await Shift.findOne({
           company: employee.company,
           name: employee.workShift,

@@ -10,7 +10,10 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": "./src",
     "paths": {
-      "@app/*": ["app/*"]
+      "@app/*": ["app/*"],
+      "core/*": ["core/*"],
+      "shared/*": ["shared/*"],
+      "app/*": ["app/*"]
     }
   },
   "include": ["src/**/*"],

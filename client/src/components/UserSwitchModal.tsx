@@ -5,6 +5,8 @@ import type { Branch, Company, User } from '../types';
 import api from '../lib/api';
 import toast from 'react-hot-toast';
 import { Button, Modal, Badge } from './ui';
+import { API_ROUTES } from '../constants/routes';
+import { ROLES } from '../constants/roles';
 
 interface UserSwitchModalProps {
   isOpen: boolean;
@@ -20,7 +22,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
   const [loading, setLoading] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [switchingTargetId, setSwitchingTargetId] = useState('');
-  const canSwitchAccounts = currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'ADMIN';
+  const canSwitchAccounts = currentUser?.role === ROLES.SUPER_ADMIN || currentUser?.role === ROLES.ADMIN;
 
   useEffect(() => {
     if (isOpen && canSwitchAccounts) {
@@ -54,9 +56,9 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     setLoading(true);
     try {
       const [usersRes, branchesRes, companiesRes] = await Promise.all([
-        api.get('/users?limit=500'),
-        api.get('/branches?limit=500'),
-        currentUser.role === 'SUPER_ADMIN' ? api.get('/companies?limit=500') : Promise.resolve(null),
+        api.get(`${API_ROUTES.USERS.BASE}?limit=500`),
+        api.get(`${API_ROUTES.BRANCHES.BASE}?limit=500`),
+        currentUser.role === ROLES.SUPER_ADMIN ? api.get(`${API_ROUTES.TENANTS.BASE}?limit=500`) : Promise.resolve(null),
       ]);
 
       const userRows = toArray<User>(usersRes.data?.data, 'users');
@@ -64,8 +66,8 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
       const currentCompanyId = getCompanyId(currentUser.company);
 
       let companyRows: Company[] = [];
-      if (currentUser.role === 'SUPER_ADMIN') {
-        companyRows = toArray<Company>(companiesRes?.data?.data, 'companies').filter((c) => c.isActive);
+      if (currentUser.role === ROLES.SUPER_ADMIN) {
+        companyRows = toArray<Company>(companiesRes?.data?.data, 'tenants').filter((c) => c.isActive);
       } else if (currentCompanyId) {
         const branchCompany = branchRows.find((branch) => getCompanyId(branch.company) === currentCompanyId)?.company;
         const fallbackName = getCompanyName(branchCompany) || getCompanyName(currentUser.company) || 'My Company';
@@ -114,9 +116,9 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
   const filteredUsers = users.filter((user) =>
     user._id !== currentUser?._id &&
     user.isActive &&
-    user.role !== 'SUPER_ADMIN' &&
+    user.role !== ROLES.SUPER_ADMIN &&
     (
-      currentUser?.role === 'SUPER_ADMIN' ||
+      currentUser?.role === ROLES.SUPER_ADMIN ||
       getCompanyId(user.company) === getCompanyId(currentUser?.company)
     )
   );

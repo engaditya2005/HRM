@@ -95,8 +95,8 @@ const attendanceSchema = new Schema<IAttendance>(
     },
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
-      required: [true, "Company is required"],
+      ref: "Tenant",
+      required: [true, "Tenant is required"],
     },
     branch: {
       type: Schema.Types.ObjectId,

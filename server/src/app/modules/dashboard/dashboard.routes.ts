@@ -1,10 +1,12 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import { DashboardController } from "./dashboard.controller";
 import { verifyToken, authorizeRoles } from "../../middleware/jwtAuth.middleware";
 
-const router = Router();
+export function createDashboardRoutes(_cache: CacheService): Router {
+  const router = Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
 
 router.get(
   "/super-admin",
@@ -36,4 +38,5 @@ router.get(
   DashboardController.getEmployeeDashboard
 );
 
-export default router;
+  return router;
+}

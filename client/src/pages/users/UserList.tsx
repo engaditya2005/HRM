@@ -9,6 +9,8 @@ import { Button, Card, Input, Badge, Table, Modal, Select } from '../../componen
 import type { User, Company, Branch, Employee } from '../../types';
 import api from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
+import { API_ROUTES } from '../../constants/routes';
+import { ROLES } from '../../constants/roles';
 
 const EMPLOYMENT_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Intern', 'Probation'] as const;
 const STAFF_PERMISSION_OPTIONS = [
@@ -73,8 +75,8 @@ const getRoleBadgeVariant = (role: string): 'primary' | 'info' | 'success' => {
 const UserList = () => {
   const { hasRole } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isBranchAdmin = hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN');
-  const isJuniorAdmin = hasRole('JUNIOR_ADMIN');
+  const isBranchAdmin = hasRole(ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN);
+  const isJuniorAdmin = hasRole(ROLES.JUNIOR_ADMIN);
 
   const [users, setUsers] = useState<User[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -114,11 +116,11 @@ const UserList = () => {
   } = useForm<UserForm>({
     resolver: zodResolver(userSchema),
     defaultValues: {
-      role: hasRole('SUPER_ADMIN')
+      role: hasRole(ROLES.SUPER_ADMIN)
         ? 'ADMIN'
-        : hasRole('ADMIN')
+        : hasRole(ROLES.ADMIN)
           ? 'JUNIOR_ADMIN'
-          : hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN')
+          : hasRole(ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN)
             ? 'EMPLOYEE'
             : 'EMPLOYEE',
       employeeEmploymentType: 'Full-Time',
@@ -137,9 +139,9 @@ const UserList = () => {
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
-      const query = hasRole('SUPER_ADMIN')
+      const query = hasRole(ROLES.SUPER_ADMIN)
         ? '?role=ADMIN'
-        : hasRole('ADMIN')
+        : hasRole(ROLES.ADMIN)
           ? ''
           : '';
       const response = await api.get(`/users${query}`);
@@ -152,10 +154,10 @@ const UserList = () => {
   };
 
   const fetchCompanies = async () => {
-    if (!hasRole('SUPER_ADMIN')) return;
+    if (!hasRole(ROLES.SUPER_ADMIN)) return;
     try {
-      const response = await api.get('/companies');
-      setCompanies(response.data.data.companies || []);
+      const response = await api.get(API_ROUTES.TENANTS.BASE);
+      setCompanies(response.data.data.tenants || []);
     } catch {
       setCompanies([]);
     }
@@ -163,7 +165,7 @@ const UserList = () => {
 
   const fetchBranches = async () => {
     try {
-      const query = hasRole('SUPER_ADMIN') && selectedCompany ? `?company=${selectedCompany}` : '';
+      const query = hasRole(ROLES.SUPER_ADMIN) && selectedCompany ? `?company=${selectedCompany}` : '';
       const response = await api.get(`/branches${query}`);
       setBranches(response.data.data.branches || []);
     } catch {
@@ -225,7 +227,7 @@ const UserList = () => {
   }, [isBranchAdmin, searchParams, setSearchParams]);
 
   useEffect(() => {
-    if (!hasRole('SUPER_ADMIN')) return;
+    if (!hasRole(ROLES.SUPER_ADMIN)) return;
     fetchBranches();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCompany]);
@@ -272,11 +274,11 @@ const UserList = () => {
     setEditingUser(null);
     setShowPassword(false);
     reset({
-      role: hasRole('SUPER_ADMIN')
+      role: hasRole(ROLES.SUPER_ADMIN)
         ? 'ADMIN'
-        : hasRole('ADMIN')
+        : hasRole(ROLES.ADMIN)
           ? 'JUNIOR_ADMIN'
-          : hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN')
+          : hasRole(ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN)
             ? 'EMPLOYEE'
             : 'EMPLOYEE',
       employeeEmploymentType: 'Full-Time',
@@ -311,7 +313,7 @@ const UserList = () => {
     }
     if (!resetPasswordModal.user) return;
     try {
-      await api.put(`/users/${resetPasswordModal.user._id}/reset-password`, {
+      await api.put(API_ROUTES.USERS.RESET_PASSWORD(resetPasswordModal.user._id), {
         password: resetPassword,
         confirmPassword: resetConfirmPassword,
       });
@@ -416,7 +418,7 @@ const UserList = () => {
       if (!editingUser || data.password) payload.password = data.password;
       if (data.phone) payload.phone = data.phone;
 
-      if (hasRole('SUPER_ADMIN')) {
+      if (hasRole(ROLES.SUPER_ADMIN)) {
         if (data.role !== 'ADMIN') {
           toast.error('Super admin can create only company admin (ADMIN)');
           return;
@@ -428,7 +430,7 @@ const UserList = () => {
         payload.company = data.company;
       }
 
-      if (hasRole('ADMIN')) {
+      if (hasRole(ROLES.ADMIN)) {
         if (data.role !== 'JUNIOR_ADMIN' && data.role !== 'HR') {
           toast.error('Company admin can create only Junior Admin or HR');
           return;
@@ -452,10 +454,10 @@ const UserList = () => {
       }
 
       if (editingUser) {
-        await api.put(`/users/${editingUser._id}`, payload);
+        await api.put(API_ROUTES.USERS.BY_ID(editingUser._id), payload);
         toast.success('User updated successfully');
       } else {
-        await api.post('/users', payload);
+        await api.post(API_ROUTES.USERS.BASE, payload);
         toast.success('User created successfully');
       }
 
@@ -472,7 +474,7 @@ const UserList = () => {
     if (!deleteModal.user) return;
 
     try {
-      await api.delete(`/users/${deleteModal.user._id}`);
+      await api.delete(API_ROUTES.USERS.BY_ID(deleteModal.user._id));
       toast.success('User deleted successfully');
       setDeleteModal({ open: false, user: null });
       fetchUsers();

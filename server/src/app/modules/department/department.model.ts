@@ -37,8 +37,8 @@ const departmentSchema = new Schema<IDepartment>(
     },
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
-      required: [true, "Company is required"],
+      ref: "Tenant",
+      required: [true, "Tenant is required"],
     },
     branch: {
       type: Schema.Types.ObjectId,

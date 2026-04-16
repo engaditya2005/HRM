@@ -1,11 +1,29 @@
-import mongoose from "mongoose";
-import { HttpStatusCode } from "axios";
-import AppError from "../../errors/AppError";
-import User, { IUser } from "../user/user.model";
-import Employee from "../employee/employee.model";
-import { EmployeeService } from "../employee/employee.service";
 
-type CreateStaffRole = "HR" | "JUNIOR_ADMIN" | "EMPLOYEE" | "ADMIN" | "MANAGER";
+import User from "../user/user.model";
+import Employee from "../employee/employee.model";
+import { IEmployeeDocument } from "../employee/employee.types";
+import Branch from "../branch/branch.model";
+import Department from "../department/department.model";
+import { Types } from "mongoose";
+import { logger } from "../../../core/utils/logger.util";
+import { USER_ROLES, type UserRole } from "../../../shared/constants/roles.constant";
+import { IUserDocument } from "../user/user.types";
+
+function mapEmploymentType(value: string): IEmployeeDocument["employmentType"] {
+  switch (value) {
+    case "Full-Time":
+    case "Probation":
+      return "full-time";
+    case "Part-Time":
+      return "part-time";
+    case "Contract":
+      return "contract";
+    case "Intern":
+      return "intern";
+    default:
+      throw new Error(`Invalid employmentType: ${value}`);
+  }
+}
 
 interface IEmployeePayload {
   firstName: string;
@@ -16,7 +34,7 @@ interface IEmployeePayload {
   designation: string;
   joiningDate: string;
   basicSalary: number;
-  employmentType: "Full-Time" | "Part-Time" | "Contract" | "Intern" | "Probation";
+  employmentType: string;
   geofenceEnabled?: boolean;
 }
 
@@ -25,183 +43,308 @@ interface ICreateStaffPayload {
   email: string;
   phone: string;
   password: string;
-  role: CreateStaffRole;
+  role: UserRole;
   permissions?: string[];
   employee?: IEmployeePayload;
   accessibleDepartments?: string[];
   allDepartmentsAccess?: boolean;
+  company?: string | null;
+  branch?: string | null;
 }
 
 interface IAuthUser {
-  _id: mongoose.Types.ObjectId;
-  role: string;
-  company?: mongoose.Types.ObjectId;
-  branch?: mongoose.Types.ObjectId;
+  _id: Types.ObjectId;
+  role: UserRole;
+  company?: Types.ObjectId;
+  branch?: Types.ObjectId;
 }
-
-const sanitizeUser = (user: IUser) => {
-  const userObj = user.toObject();
-  delete (userObj as Record<string, unknown>).password;
-  return userObj;
-};
-
-const toObjectId = (value: string, fieldName: string) => {
-  if (!mongoose.Types.ObjectId.isValid(value)) {
-    throw new AppError(
-      HttpStatusCode.BadRequest,
-      "Request Failed",
-      `Invalid ${fieldName} id`
-    );
-  }
-  return new mongoose.Types.ObjectId(value);
-};
 
 export class BranchAdminService {
   static async createStaff(payload: ICreateStaffPayload, loggedInUser: IAuthUser) {
-    if (
-      loggedInUser.role !== "BRANCH_ADMIN" &&
-      loggedInUser.role !== "JUNIOR_ADMIN" &&
-      loggedInUser.role !== "HR" &&
-      loggedInUser.role !== "ADMIN"
-    ) {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Permission Denied",
-        "Only ADMIN/BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff"
-      );
+    const allowed = new Set<UserRole>([
+      USER_ROLES.ADMIN,
+      USER_ROLES.BRANCH_ADMIN,
+      USER_ROLES.JUNIOR_ADMIN,
+      USER_ROLES.HR,
+    ]);
+    if (!allowed.has(loggedInUser.role)) {
+      throw new Error("Permission denied");
     }
 
-    if (!loggedInUser.company) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Logged in admin must belong to a company"
-      );
+    const normalizedEmail = payload.email.toLowerCase().trim();
+
+    const companyId =
+      payload.company && Types.ObjectId.isValid(payload.company)
+        ? new Types.ObjectId(payload.company)
+        : loggedInUser.company;
+
+    const branchId =
+      payload.branch && Types.ObjectId.isValid(payload.branch)
+        ? new Types.ObjectId(payload.branch)
+        : loggedInUser.branch;
+
+    if (!companyId) {
+      throw new Error("Company is required");
     }
 
-    if (loggedInUser.role !== "ADMIN" && !loggedInUser.branch) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Staff creation requires a branch for this role"
-      );
+    if (loggedInUser.role !== "ADMIN" && !branchId) {
+      throw new Error("Branch is required for this role");
     }
 
-    const normalizedEmail = payload.email.toLowerCase();
     const existingUser = await User.findOne({ email: normalizedEmail })
       .select("_id isDeleted employee")
-      .lean();
+      .lean()
+      .exec();
 
-    if (existingUser) {
-      if (!existingUser.isDeleted) {
-        throw new AppError(
-          HttpStatusCode.BadRequest,
-          "Request Failed",
-          "User with this email already exists!"
-        );
-      }
+    if (existingUser && !existingUser.isDeleted) {
+      throw new Error("User with this email already exists");
+    }
 
-      // Cleanup stale soft-deleted account so same email can be reused.
-      await User.findByIdAndDelete(existingUser._id);
+    if (existingUser && existingUser.isDeleted) {
+      await User.findByIdAndDelete(existingUser._id).exec();
       if (existingUser.employee) {
-        await Employee.findByIdAndDelete(existingUser.employee);
+        await Employee.findByIdAndDelete(existingUser.employee).exec();
       }
     }
 
     if (payload.role !== "EMPLOYEE") {
-      const sanitizedPermissions = (payload.permissions || []).filter(Boolean);
-
       const user = await User.create({
         name: payload.name,
         email: normalizedEmail,
         phone: payload.phone,
         password: payload.password,
         role: payload.role,
-        permissions: sanitizedPermissions,
-        company: (payload as any).company || loggedInUser.company,
-        branch: (payload as any).branch || loggedInUser.branch,
-        accessibleDepartments: (payload as any).accessibleDepartments || [],
-        allDepartmentsAccess: (payload as any).allDepartmentsAccess ?? true,
+        permissions: (payload.permissions || []).filter(Boolean),
+        company: companyId,
+        branch: branchId,
+        accessibleDepartments: (payload.accessibleDepartments || [])
+          .filter((id) => Types.ObjectId.isValid(id))
+          .map((id) => new Types.ObjectId(id)),
+        allDepartmentsAccess: payload.allDepartmentsAccess ?? true,
       });
 
-      return {
-        user: sanitizeUser(user),
-      };
+      return { user: user.toJSON() };
     }
 
     if (!payload.employee) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Employee profile is required when role is EMPLOYEE"
-      );
+      throw new Error("Employee profile is required when role is EMPLOYEE");
     }
 
-    const existingEmployeeEmail = await Employee.findOne({
-      email: payload.employee.email.toLowerCase(),
-      isDeleted: false,
-      branch: loggedInUser.branch,
-    })
-      .select("_id")
-      .lean();
-
-    if (existingEmployeeEmail) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Employee with this email already exists in this branch!"
-      );
+    if (!branchId) {
+      throw new Error("Branch is required to create an employee");
     }
 
-    // Step 1: Create the User first
     const createdUser = await User.create({
       name: payload.name,
       email: normalizedEmail,
       phone: payload.phone,
       password: payload.password,
-      role: "EMPLOYEE",
+      role: USER_ROLES.EMPLOYEE,
       permissions: [],
-      company: loggedInUser.company,
-      branch: loggedInUser.branch,
+      company: companyId,
+      branch: branchId,
     });
 
-    let createdEmployee;
     try {
-      // Step 2: Create the Employee record linked to the User.
-      // EmployeeService handles safe employeeId generation and duplicate retries.
-      createdEmployee = await EmployeeService.createEmployee(
+      const joinDate = new Date(payload.employee.joiningDate);
+
+      const employee = await this.createEmployee(
         {
           firstName: payload.employee.firstName,
           lastName: payload.employee.lastName,
-          email: payload.employee.email.toLowerCase(),
+          email: payload.employee.email.toLowerCase().trim(),
           phone: payload.employee.phone,
-          gender: "Other",
-          department: toObjectId(payload.employee.department, "department"),
-          designation: toObjectId(payload.employee.designation, "designation"),
-          joiningDate: new Date(payload.employee.joiningDate),
+          department: new Types.ObjectId(payload.employee.department),
+          designation: new Types.ObjectId(payload.employee.designation),
+          dateOfJoining: joinDate,
+          joiningDate: joinDate,
+          geofenceEnabled: payload.employee.geofenceEnabled ?? false,
+          employmentType: mapEmploymentType(payload.employee.employmentType),
+          salary: {
+            basic: payload.employee.basicSalary,
+            hra: 0,
+            conveyance: 0,
+            medical: 0,
+            special: 0,
+            gross: payload.employee.basicSalary,
+          },
           basicSalary: payload.employee.basicSalary,
-          employmentType: payload.employee.employmentType,
-          geofenceEnabled: payload.employee.geofenceEnabled,
-          company: loggedInUser.company,
-          branch: loggedInUser.branch,
           user: createdUser._id,
         },
-        loggedInUser._id
+        companyId,
+        branchId
       );
 
-      // Step 3: Link the Employee back to the User
-      createdUser.employee = createdEmployee._id as mongoose.Types.ObjectId;
-      await createdUser.save();
+      await User.findByIdAndUpdate(createdUser._id, {
+        $set: { employee: employee._id },
+      }).exec();
 
-    } catch (error) {
-      // Manual rollback: if employee creation or linking fails, delete the created user
-      await User.findByIdAndDelete(createdUser._id);
-      throw error;
+      return { user: createdUser.toJSON(), employee: employee.toJSON() };
+    } catch (err) {
+      await User.findByIdAndDelete(createdUser._id).exec();
+      throw err;
+    }
+  }
+
+  static async getBranchStats(branchId: string | Types.ObjectId, companyId: string | Types.ObjectId) {
+    const [employeeCount, departmentCount, userCount] = await Promise.all([
+      Employee.countDocuments({
+        branch: new Types.ObjectId(branchId.toString()),
+        company: new Types.ObjectId(companyId.toString()),
+        isActive: true,
+        isDeleted: false,
+      }),
+      Department.countDocuments({
+        branch: new Types.ObjectId(branchId.toString()),
+        company: new Types.ObjectId(companyId.toString()),
+        isDeleted: false,
+      }),
+      User.countDocuments({
+        branch: new Types.ObjectId(branchId.toString()),
+        company: new Types.ObjectId(companyId.toString()),
+        isActive: true,
+        isDeleted: false,
+      }),
+    ]);
+
+    return { employeeCount, departmentCount, userCount };
+  }
+
+  static async listBranchEmployees(
+    branchId: string | Types.ObjectId,
+    companyId: string | Types.ObjectId,
+    filters: {
+      department?: string;
+      isActive?: boolean;
+      search?: string;
+      page?: number;
+      limit?: number;
+    } = {}
+  ) {
+    const {
+      department,
+      isActive = true,
+      search,
+      page = 1,
+      limit = 20,
+    } = filters;
+
+    const query: Record<string, any> = {
+      branch: new Types.ObjectId(branchId.toString()),
+      company: new Types.ObjectId(companyId.toString()),
+      isDeleted: false,
+    };
+
+    if (isActive !== undefined) query.isActive = isActive;
+    if (department) query.department = new Types.ObjectId(department);
+
+    if (search) {
+      query.$or = [
+        { firstName: new RegExp(search, "i") },
+        { lastName: new RegExp(search, "i") },
+        { employeeId: new RegExp(search, "i") },
+        { email: new RegExp(search, "i") },
+      ];
     }
 
+    const skip = (page - 1) * limit;
+
+    const [employees, total] = await Promise.all([
+      Employee.find(query)
+        .populate("department", "name")
+        .populate("designation", "name")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean()
+        .exec(),
+      Employee.countDocuments(query),
+    ]);
+
     return {
-      user: sanitizeUser(createdUser),
-      employee: createdEmployee.toObject(),
+      employees,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
     };
+  }
+
+  static async createEmployee(
+    data: Partial<IEmployeeDocument>,
+    companyId: string | Types.ObjectId,
+    branchId: string | Types.ObjectId
+  ): Promise<IEmployeeDocument> {
+    const year = new Date().getFullYear().toString().slice(-2);
+    const prefix = `EMP${year}`;
+
+    const latest = await Employee.findOne({
+      company: new Types.ObjectId(companyId.toString()),
+      employeeId: new RegExp(`^${prefix}`),
+    })
+      .sort({ employeeId: -1 })
+      .select("employeeId")
+      .lean()
+      .exec();
+
+    let nextNum = 1;
+    if (latest?.employeeId?.startsWith(prefix)) {
+      const current = parseInt(latest.employeeId.replace(prefix, ""), 10);
+      if (!isNaN(current)) nextNum = current + 1;
+    }
+
+    const employeeId = `${prefix}${nextNum.toString().padStart(4, "0")}`;
+
+    const salary = data.salary;
+    if (salary && !salary.gross) {
+      salary.gross =
+        (salary.basic || 0) +
+        (salary.hra || 0) +
+        (salary.conveyance || 0) +
+        (salary.medical || 0) +
+        (salary.special || 0);
+    }
+
+    const employee = new Employee({
+      ...data,
+      employeeId,
+      company: new Types.ObjectId(companyId.toString()),
+      branch: new Types.ObjectId(branchId.toString()),
+      basicSalary: salary?.basic || data.basicSalary || 0,
+      joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
+    });
+
+    const saved = await employee.save();
+
+    logger.info(
+      {
+        employeeId: saved._id.toString(),
+        employeeCode: employeeId,
+        branch: branchId.toString(),
+      },
+      "Employee created by branch admin"
+    );
+
+    return saved;
+  }
+
+  static async listBranchUsers(
+    branchId: string | Types.ObjectId,
+    companyId: string | Types.ObjectId
+  ): Promise<IUserDocument[]> {
+    const users = await User.find({
+      branch: new Types.ObjectId(branchId.toString()),
+      company: new Types.ObjectId(companyId.toString()),
+      isActive: true,
+      isDeleted: false,
+    })
+      .select("-password")
+      .populate("employee", "firstName lastName employeeId")
+      .lean<IUserDocument[]>()
+      .exec();
+
+    return users;
   }
 }

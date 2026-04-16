@@ -3,9 +3,6 @@ import mongoose from 'mongoose';
 
 const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'];
 
-/* =============================
-      CREATE USER (SUPER_ADMIN)
-   ============================= */
 const createUserValidationSchema = z.object({
   body: z.object({
     name: z

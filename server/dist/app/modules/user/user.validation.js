@@ -7,9 +7,6 @@ exports.UserValidationsHRM = void 0;
 const zod_1 = require("zod");
 const mongoose_1 = __importDefault(require("mongoose"));
 const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'];
-/* =============================
-      CREATE USER (SUPER_ADMIN)
-   ============================= */
 const createUserValidationSchema = zod_1.z.object({
     body: zod_1.z.object({
         name: zod_1.z

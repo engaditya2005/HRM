@@ -11,12 +11,6 @@ const sendResponse_1 = __importDefault(require("../../utils/sendResponse"));
 const http_status_1 = __importDefault(require("http-status"));
 const router = (0, express_1.Router)();
 router.use(jwtAuth_middleware_1.verifyToken);
-/**
- * GET /api/attendance/cron/trigger?daysAgo=1
- * POST /api/attendance/cron/trigger?daysAgo=1
- * Manually trigger the attendance absence cron job.
- * daysAgo: 1 = yesterday (default), 0 = today
- */
 const cronTriggerHandler = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const daysAgo = req.query.daysAgo !== undefined ? Number(req.query.daysAgo) : 1;
     const result = await (0, attendance_cron_1.runAttendanceCheck)(daysAgo);

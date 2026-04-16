@@ -1,13 +1,15 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import { DesignationController } from "./designation.controller";
 import { verifyToken, authorizeRoles } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
 import { z } from "zod";
 import mongoose from "mongoose";
 
-const router = Router();
+export function createDesignationRoutes(_cache: CacheService): Router {
+  const router = Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
 
 // Create designation
 router.post(
@@ -102,5 +104,6 @@ router.delete(
   DesignationController.deleteDesignation
 );
 
-export default router;
+  return router;
+}
 

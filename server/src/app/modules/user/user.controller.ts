@@ -138,7 +138,7 @@ export class UserController {
       );
     }
 
-    const newUser = await UserService.createNewUser(payload);
+    const newUser = await UserService.createUser(payload);
     if (loggedInUser.role === 'JUNIOR_ADMIN' && payload.employee) {
       await Employee.findByIdAndUpdate(payload.employee, { user: newUser._id });
     }
@@ -156,12 +156,18 @@ export class UserController {
     const loggedInUser = res.locals.user;
 
     const userId = Array.isArray(id) ? id[0] : id;
-    const user = await UserService.findUserById(userId);
+    const user = await UserService.findById(userId);
 
-    if (
-      loggedInUser.role !== 'SUPER_ADMIN' &&
-      user.company?._id?.toString() !== (loggedInUser.company?._id || loggedInUser.company)?.toString()
-    ) {
+    if (!user) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
+
+    const userCompanyId = user.company?.toString();
+    const requesterCompanyId =
+      (loggedInUser.company?._id || loggedInUser.company)?.toString?.() ??
+      loggedInUser.company?.toString?.();
+
+    if (loggedInUser.role !== "SUPER_ADMIN" && userCompanyId !== requesterCompanyId) {
       throw new AppError(
         HttpStatusCode.Forbidden,
         'Forbidden',
@@ -239,7 +245,7 @@ export class UserController {
       ];
     }
 
-    const result = await UserService.findUserList(filter, {
+    const result = await UserService.listUsers(filter, {
       page: Number(page) || 1,
       limit: Number(limit) || 10,
     });
@@ -258,7 +264,10 @@ export class UserController {
     const loggedInUser = res.locals.user;
 
     const userId = Array.isArray(id) ? id[0] : id;
-    const existingUser = await UserService.findUserById(userId);
+    const existingUser = await UserService.findById(userId);
+    if (!existingUser) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
 
     if (
       loggedInUser.role !== 'SUPER_ADMIN' &&
@@ -271,7 +280,7 @@ export class UserController {
       );
     }
 
-    const updatedUser = await UserService.updateUser({ _id: userId }, payload);
+    const updatedUser = await UserService.updateUser(userId, payload);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -295,7 +304,10 @@ export class UserController {
     }
 
     const userId = Array.isArray(id) ? id[0] : id;
-    const existingUser = await UserService.findUserById(userId);
+    const existingUser = await UserService.findById(userId);
+    if (!existingUser) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
 
     if (
       loggedInUser.role !== 'SUPER_ADMIN' &&
@@ -308,7 +320,7 @@ export class UserController {
       );
     }
 
-    await UserService.updateUser({ _id: userId }, { password });
+    await UserService.updateUser(userId, { password });
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -323,7 +335,10 @@ export class UserController {
     const loggedInUser = res.locals.user;
 
     const userId = Array.isArray(id) ? id[0] : id;
-    const existingUser = await UserService.findUserById(userId);
+    const existingUser = await UserService.findById(userId);
+    if (!existingUser) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "User not found!");
+    }
 
     if (
       loggedInUser.role !== 'SUPER_ADMIN' &&
@@ -339,9 +354,9 @@ export class UserController {
     let user;
     if (existingUser.role === 'EMPLOYEE') {
       await Employee.findOneAndDelete({ user: userId });
-      user = await UserService.deleteUserById(userId);
+      user = await UserService.softDeleteUser(userId, loggedInUser._id);
     } else {
-      user = await UserService.deleteUserById(userId);
+      user = await UserService.softDeleteUser(userId, loggedInUser._id);
     }
 
     sendResponse(res, {

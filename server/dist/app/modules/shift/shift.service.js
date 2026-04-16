@@ -6,135 +6,109 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ShiftService = void 0;
 const axios_1 = require("axios");
 const AppError_1 = __importDefault(require("../../errors/AppError"));
-const shift_model_1 = __importDefault(require("./shift.model"));
+const roles_constant_1 = require("../../../shared/constants/roles.constant");
+const shift_repository_1 = require("./shift.repository");
 class ShiftService {
-    static async createShift(payload, createdBy) {
-        var _a, _b;
-        const existingName = await shift_model_1.default.findOne({
-            company: payload.company,
-            name: payload.name,
-            isDeleted: false,
-        });
+    static async createShift(ctx, payload) {
+        var _a;
+        if (ctx.role === roles_constant_1.USER_ROLES.SUPER_ADMIN) {
+            if (!payload.company) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Tenant is required");
+            }
+        }
+        else if (!ctx.tenantId) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Tenant context is required");
+        }
+        const code = (_a = payload.code) === null || _a === void 0 ? void 0 : _a.toUpperCase();
+        const existingName = payload.name
+            ? await this.repo.findByName(ctx, payload.name)
+            : null;
         if (existingName) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this name already exists!");
         }
-        const existingCode = await shift_model_1.default.findOne({
-            company: payload.company,
-            code: (_a = payload.code) === null || _a === void 0 ? void 0 : _a.toUpperCase(),
-            isDeleted: false,
-        });
+        const existingCode = code ? await this.repo.findByCode(ctx, code) : null;
         if (existingCode) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this code already exists!");
         }
         if (payload.isDefault) {
-            await shift_model_1.default.updateMany({ company: payload.company, isDeleted: false }, { $set: { isDefault: false } });
+            await this.repo.unsetDefault(ctx);
         }
-        const shift = await shift_model_1.default.create({
+        const shift = await this.repo.create(ctx, {
             ...payload,
-            code: (_b = payload.code) === null || _b === void 0 ? void 0 : _b.toUpperCase(),
-            createdBy,
+            code,
+            createdBy: ctx.userId,
         });
         return shift;
     }
-    static async getAllShifts(filter = {}, query = { page: 1, limit: 10 }) {
+    static async getAllShifts(ctx, filter = {}, query = { page: 1, limit: 10 }) {
         const page = query.page || 1;
         const limit = query.limit || 10;
-        const skip = (page - 1) * limit;
-        const finalFilter = { ...filter, isDeleted: false };
-        const shifts = await shift_model_1.default.find(finalFilter)
-            .select("-__v")
-            .populate("company", "name code")
-            .populate("branch", "name code")
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(limit)
-            .lean();
-        const total = await shift_model_1.default.countDocuments(finalFilter);
-        return {
-            shifts,
-            total,
+        const result = await this.repo.findPaginated(ctx, filter, {
             page,
-            totalPages: Math.ceil(total / limit),
+            limit,
+            searchFields: ["name", "code"],
+        }, ["company", "branch"]);
+        return {
+            shifts: result.data,
+            total: result.pagination.total,
+            page: result.pagination.page,
+            totalPages: result.pagination.totalPages,
         };
     }
-    static async getShiftById(_id) {
-        const shift = await shift_model_1.default.findById(_id)
-            .select("-__v")
-            .populate("company", "name code")
-            .populate("branch", "name code")
-            .lean();
-        if (!shift || shift.isDeleted) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Shift not found!");
-        }
-        return shift;
-    }
-    static async updateShift(_id, payload) {
-        const existingShift = await shift_model_1.default.findById(_id).lean();
-        if (!existingShift || existingShift.isDeleted) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Shift not found!");
-        }
-        if (payload.name) {
-            const duplicateName = await shift_model_1.default.findOne({
-                company: existingShift.company,
-                name: payload.name,
-                _id: { $ne: _id },
-                isDeleted: false,
-            });
-            if (duplicateName) {
-                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this name already exists!");
-            }
-        }
-        if (payload.code) {
-            const duplicateCode = await shift_model_1.default.findOne({
-                company: existingShift.company,
-                code: payload.code.toUpperCase(),
-                _id: { $ne: _id },
-                isDeleted: false,
-            });
-            if (duplicateCode) {
-                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this code already exists!");
-            }
-            payload.code = payload.code.toUpperCase();
-        }
-        if (payload.isDefault) {
-            await shift_model_1.default.updateMany({ company: existingShift.company, _id: { $ne: _id }, isDeleted: false }, { $set: { isDefault: false } });
-        }
-        const shift = await shift_model_1.default.findByIdAndUpdate(_id, payload, { new: true })
-            .select("-__v")
-            .populate("company", "name code")
-            .populate("branch", "name code")
-            .lean();
-        if (!shift || shift.isDeleted) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Shift not found!");
-        }
-        return shift;
-    }
-    static async deleteShift(_id) {
-        const shift = await shift_model_1.default.findByIdAndUpdate(_id, { isDeleted: true, isActive: false, isDefault: false }, { new: true }).lean();
+    static async getShiftById(ctx, _id) {
+        const shift = await this.repo.findById(ctx, _id, ["company", "branch"]);
         if (!shift) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Shift not found!");
         }
         return shift;
     }
-    static async toggleShiftStatus(_id, isActive) {
-        const shift = await shift_model_1.default.findByIdAndUpdate(_id, { isActive }, { new: true })
-            .select("-__v")
-            .lean();
-        if (!shift || shift.isDeleted) {
+    static async updateShift(ctx, _id, payload) {
+        const existingShift = await this.getShiftById(ctx, _id);
+        if (payload.name) {
+            const duplicateName = await this.repo.findByName(ctx, payload.name, _id);
+            if (duplicateName) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this name already exists!");
+            }
+        }
+        if (payload.code) {
+            const nextCode = payload.code.toUpperCase();
+            const duplicateCode = await this.repo.findByCode(ctx, nextCode, _id);
+            if (duplicateCode) {
+                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this code already exists!");
+            }
+            payload.code = nextCode;
+        }
+        if (payload.isDefault) {
+            await this.repo.unsetDefault(ctx);
+        }
+        const updated = await this.repo.updateById(ctx, _id, payload);
+        if (!updated)
+            return existingShift;
+        // Keep response shape consistent with previous controller/service.
+        const hydrated = await this.repo.findById(ctx, _id, ["company", "branch"]);
+        return hydrated !== null && hydrated !== void 0 ? hydrated : updated;
+    }
+    static async deleteShift(ctx, _id) {
+        const deleted = await this.repo.softDelete(ctx, _id);
+        if (!deleted) {
             throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Shift not found!");
         }
-        return shift;
+        return deleted;
     }
-    static async getShiftDropdown(filter) {
+    static async toggleShiftStatus(ctx, _id, isActive) {
+        const updated = await this.repo.updateById(ctx, _id, { isActive });
+        if (!updated) {
+            throw new AppError_1.default(axios_1.HttpStatusCode.NotFound, "Request Failed", "Shift not found!");
+        }
+        return updated;
+    }
+    static async getShiftDropdown(ctx, filter) {
         const finalFilter = {
             ...filter,
-            isDeleted: false,
             isActive: true,
         };
-        return shift_model_1.default.find(finalFilter)
-            .select("name code startTime endTime isNightShift")
-            .sort({ name: 1 })
-            .lean();
+        return this.repo.findDropdown(ctx, finalFilter);
     }
 }
 exports.ShiftService = ShiftService;
+ShiftService.repo = new shift_repository_1.ShiftRepository();

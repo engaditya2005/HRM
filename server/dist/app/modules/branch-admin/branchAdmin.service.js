@@ -4,127 +4,251 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BranchAdminService = void 0;
-const mongoose_1 = __importDefault(require("mongoose"));
-const axios_1 = require("axios");
-const AppError_1 = __importDefault(require("../../errors/AppError"));
 const user_model_1 = __importDefault(require("../user/user.model"));
 const employee_model_1 = __importDefault(require("../employee/employee.model"));
-const employee_service_1 = require("../employee/employee.service");
-const sanitizeUser = (user) => {
-    const userObj = user.toObject();
-    delete userObj.password;
-    return userObj;
-};
-const toObjectId = (value, fieldName) => {
-    if (!mongoose_1.default.Types.ObjectId.isValid(value)) {
-        throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Invalid ${fieldName} id`);
+const department_model_1 = __importDefault(require("../department/department.model"));
+const mongoose_1 = require("mongoose");
+const logger_util_1 = require("../../../core/utils/logger.util");
+const roles_constant_1 = require("../../../shared/constants/roles.constant");
+function mapEmploymentType(value) {
+    switch (value) {
+        case "Full-Time":
+        case "Probation":
+            return "full-time";
+        case "Part-Time":
+            return "part-time";
+        case "Contract":
+            return "contract";
+        case "Intern":
+            return "intern";
+        default:
+            throw new Error(`Invalid employmentType: ${value}`);
     }
-    return new mongoose_1.default.Types.ObjectId(value);
-};
+}
 class BranchAdminService {
     static async createStaff(payload, loggedInUser) {
-        var _a;
-        if (loggedInUser.role !== "BRANCH_ADMIN" &&
-            loggedInUser.role !== "JUNIOR_ADMIN" &&
-            loggedInUser.role !== "HR" &&
-            loggedInUser.role !== "ADMIN") {
-            throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Permission Denied", "Only ADMIN/BRANCH_ADMIN/JUNIOR_ADMIN/HR can create staff");
+        var _a, _b;
+        const allowed = new Set([
+            roles_constant_1.USER_ROLES.ADMIN,
+            roles_constant_1.USER_ROLES.BRANCH_ADMIN,
+            roles_constant_1.USER_ROLES.JUNIOR_ADMIN,
+            roles_constant_1.USER_ROLES.HR,
+        ]);
+        if (!allowed.has(loggedInUser.role)) {
+            throw new Error("Permission denied");
         }
-        if (!loggedInUser.company) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Logged in admin must belong to a company");
+        const normalizedEmail = payload.email.toLowerCase().trim();
+        const companyId = payload.company && mongoose_1.Types.ObjectId.isValid(payload.company)
+            ? new mongoose_1.Types.ObjectId(payload.company)
+            : loggedInUser.company;
+        const branchId = payload.branch && mongoose_1.Types.ObjectId.isValid(payload.branch)
+            ? new mongoose_1.Types.ObjectId(payload.branch)
+            : loggedInUser.branch;
+        if (!companyId) {
+            throw new Error("Company is required");
         }
-        if (loggedInUser.role !== "ADMIN" && !loggedInUser.branch) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Staff creation requires a branch for this role");
+        if (loggedInUser.role !== "ADMIN" && !branchId) {
+            throw new Error("Branch is required for this role");
         }
-        const normalizedEmail = payload.email.toLowerCase();
         const existingUser = await user_model_1.default.findOne({ email: normalizedEmail })
             .select("_id isDeleted employee")
-            .lean();
-        if (existingUser) {
-            if (!existingUser.isDeleted) {
-                throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "User with this email already exists!");
-            }
-            // Cleanup stale soft-deleted account so same email can be reused.
-            await user_model_1.default.findByIdAndDelete(existingUser._id);
+            .lean()
+            .exec();
+        if (existingUser && !existingUser.isDeleted) {
+            throw new Error("User with this email already exists");
+        }
+        if (existingUser && existingUser.isDeleted) {
+            await user_model_1.default.findByIdAndDelete(existingUser._id).exec();
             if (existingUser.employee) {
-                await employee_model_1.default.findByIdAndDelete(existingUser.employee);
+                await employee_model_1.default.findByIdAndDelete(existingUser.employee).exec();
             }
         }
         if (payload.role !== "EMPLOYEE") {
-            const sanitizedPermissions = (payload.permissions || []).filter(Boolean);
             const user = await user_model_1.default.create({
                 name: payload.name,
                 email: normalizedEmail,
                 phone: payload.phone,
                 password: payload.password,
                 role: payload.role,
-                permissions: sanitizedPermissions,
-                company: payload.company || loggedInUser.company,
-                branch: payload.branch || loggedInUser.branch,
-                accessibleDepartments: payload.accessibleDepartments || [],
+                permissions: (payload.permissions || []).filter(Boolean),
+                company: companyId,
+                branch: branchId,
+                accessibleDepartments: (payload.accessibleDepartments || [])
+                    .filter((id) => mongoose_1.Types.ObjectId.isValid(id))
+                    .map((id) => new mongoose_1.Types.ObjectId(id)),
                 allDepartmentsAccess: (_a = payload.allDepartmentsAccess) !== null && _a !== void 0 ? _a : true,
             });
-            return {
-                user: sanitizeUser(user),
-            };
+            return { user: user.toJSON() };
         }
         if (!payload.employee) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Employee profile is required when role is EMPLOYEE");
+            throw new Error("Employee profile is required when role is EMPLOYEE");
         }
-        const existingEmployeeEmail = await employee_model_1.default.findOne({
-            email: payload.employee.email.toLowerCase(),
-            isDeleted: false,
-            branch: loggedInUser.branch,
-        })
-            .select("_id")
-            .lean();
-        if (existingEmployeeEmail) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Employee with this email already exists in this branch!");
+        if (!branchId) {
+            throw new Error("Branch is required to create an employee");
         }
-        // Step 1: Create the User first
         const createdUser = await user_model_1.default.create({
             name: payload.name,
             email: normalizedEmail,
             phone: payload.phone,
             password: payload.password,
-            role: "EMPLOYEE",
+            role: roles_constant_1.USER_ROLES.EMPLOYEE,
             permissions: [],
-            company: loggedInUser.company,
-            branch: loggedInUser.branch,
+            company: companyId,
+            branch: branchId,
         });
-        let createdEmployee;
         try {
-            // Step 2: Create the Employee record linked to the User.
-            // EmployeeService handles safe employeeId generation and duplicate retries.
-            createdEmployee = await employee_service_1.EmployeeService.createEmployee({
+            const joinDate = new Date(payload.employee.joiningDate);
+            const employee = await this.createEmployee({
                 firstName: payload.employee.firstName,
                 lastName: payload.employee.lastName,
-                email: payload.employee.email.toLowerCase(),
+                email: payload.employee.email.toLowerCase().trim(),
                 phone: payload.employee.phone,
-                gender: "Other",
-                department: toObjectId(payload.employee.department, "department"),
-                designation: toObjectId(payload.employee.designation, "designation"),
-                joiningDate: new Date(payload.employee.joiningDate),
+                department: new mongoose_1.Types.ObjectId(payload.employee.department),
+                designation: new mongoose_1.Types.ObjectId(payload.employee.designation),
+                dateOfJoining: joinDate,
+                joiningDate: joinDate,
+                geofenceEnabled: (_b = payload.employee.geofenceEnabled) !== null && _b !== void 0 ? _b : false,
+                employmentType: mapEmploymentType(payload.employee.employmentType),
+                salary: {
+                    basic: payload.employee.basicSalary,
+                    hra: 0,
+                    conveyance: 0,
+                    medical: 0,
+                    special: 0,
+                    gross: payload.employee.basicSalary,
+                },
                 basicSalary: payload.employee.basicSalary,
-                employmentType: payload.employee.employmentType,
-                geofenceEnabled: payload.employee.geofenceEnabled,
-                company: loggedInUser.company,
-                branch: loggedInUser.branch,
                 user: createdUser._id,
-            }, loggedInUser._id);
-            // Step 3: Link the Employee back to the User
-            createdUser.employee = createdEmployee._id;
-            await createdUser.save();
+            }, companyId, branchId);
+            await user_model_1.default.findByIdAndUpdate(createdUser._id, {
+                $set: { employee: employee._id },
+            }).exec();
+            return { user: createdUser.toJSON(), employee: employee.toJSON() };
         }
-        catch (error) {
-            // Manual rollback: if employee creation or linking fails, delete the created user
-            await user_model_1.default.findByIdAndDelete(createdUser._id);
-            throw error;
+        catch (err) {
+            await user_model_1.default.findByIdAndDelete(createdUser._id).exec();
+            throw err;
         }
-        return {
-            user: sanitizeUser(createdUser),
-            employee: createdEmployee.toObject(),
+    }
+    static async getBranchStats(branchId, companyId) {
+        const [employeeCount, departmentCount, userCount] = await Promise.all([
+            employee_model_1.default.countDocuments({
+                branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+                company: new mongoose_1.Types.ObjectId(companyId.toString()),
+                isActive: true,
+                isDeleted: false,
+            }),
+            department_model_1.default.countDocuments({
+                branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+                company: new mongoose_1.Types.ObjectId(companyId.toString()),
+                isDeleted: false,
+            }),
+            user_model_1.default.countDocuments({
+                branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+                company: new mongoose_1.Types.ObjectId(companyId.toString()),
+                isActive: true,
+                isDeleted: false,
+            }),
+        ]);
+        return { employeeCount, departmentCount, userCount };
+    }
+    static async listBranchEmployees(branchId, companyId, filters = {}) {
+        const { department, isActive = true, search, page = 1, limit = 20, } = filters;
+        const query = {
+            branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+            company: new mongoose_1.Types.ObjectId(companyId.toString()),
+            isDeleted: false,
         };
+        if (isActive !== undefined)
+            query.isActive = isActive;
+        if (department)
+            query.department = new mongoose_1.Types.ObjectId(department);
+        if (search) {
+            query.$or = [
+                { firstName: new RegExp(search, "i") },
+                { lastName: new RegExp(search, "i") },
+                { employeeId: new RegExp(search, "i") },
+                { email: new RegExp(search, "i") },
+            ];
+        }
+        const skip = (page - 1) * limit;
+        const [employees, total] = await Promise.all([
+            employee_model_1.default.find(query)
+                .populate("department", "name")
+                .populate("designation", "name")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean()
+                .exec(),
+            employee_model_1.default.countDocuments(query),
+        ]);
+        return {
+            employees,
+            pagination: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+            },
+        };
+    }
+    static async createEmployee(data, companyId, branchId) {
+        var _a;
+        const year = new Date().getFullYear().toString().slice(-2);
+        const prefix = `EMP${year}`;
+        const latest = await employee_model_1.default.findOne({
+            company: new mongoose_1.Types.ObjectId(companyId.toString()),
+            employeeId: new RegExp(`^${prefix}`),
+        })
+            .sort({ employeeId: -1 })
+            .select("employeeId")
+            .lean()
+            .exec();
+        let nextNum = 1;
+        if ((_a = latest === null || latest === void 0 ? void 0 : latest.employeeId) === null || _a === void 0 ? void 0 : _a.startsWith(prefix)) {
+            const current = parseInt(latest.employeeId.replace(prefix, ""), 10);
+            if (!isNaN(current))
+                nextNum = current + 1;
+        }
+        const employeeId = `${prefix}${nextNum.toString().padStart(4, "0")}`;
+        const salary = data.salary;
+        if (salary && !salary.gross) {
+            salary.gross =
+                (salary.basic || 0) +
+                    (salary.hra || 0) +
+                    (salary.conveyance || 0) +
+                    (salary.medical || 0) +
+                    (salary.special || 0);
+        }
+        const employee = new employee_model_1.default({
+            ...data,
+            employeeId,
+            company: new mongoose_1.Types.ObjectId(companyId.toString()),
+            branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+            basicSalary: (salary === null || salary === void 0 ? void 0 : salary.basic) || data.basicSalary || 0,
+            joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
+        });
+        const saved = await employee.save();
+        logger_util_1.logger.info({
+            employeeId: saved._id.toString(),
+            employeeCode: employeeId,
+            branch: branchId.toString(),
+        }, "Employee created by branch admin");
+        return saved;
+    }
+    static async listBranchUsers(branchId, companyId) {
+        const users = await user_model_1.default.find({
+            branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+            company: new mongoose_1.Types.ObjectId(companyId.toString()),
+            isActive: true,
+            isDeleted: false,
+        })
+            .select("-password")
+            .populate("employee", "firstName lastName employeeId")
+            .lean()
+            .exec();
+        return users;
     }
 }
 exports.BranchAdminService = BranchAdminService;

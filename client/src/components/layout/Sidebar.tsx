@@ -16,6 +16,8 @@ import {
   Tag,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { APP_ROUTES } from '../../constants/routes';
+import { ROLES } from '../../constants/roles';
 import {
   Sidebar,
   SidebarContent,
@@ -34,30 +36,30 @@ const AppSidebar = () => {
   const menuSections = [
     {
       title: 'Main',
-      items: [{ icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' }],
+      items: [{ icon: LayoutDashboard, label: 'Dashboard', path: APP_ROUTES.DASHBOARD }],
     },
     {
       title: 'Workforce',
       items: [
         // Employees: only for ADMIN and below (NOT SUPER_ADMIN)
-        ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
+        ...(hasRole(ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR)
           ? [{ icon: Users, label: 'Employees', path: '/employees' }]
           : []),
-        ...(hasRole('EMPLOYEE')
+        ...(hasRole(ROLES.EMPLOYEE)
           ? [
             { icon: UserCircle2, label: 'My Profile', path: '/my-profile' },
             { icon: CalendarDays, label: 'My Roster', path: '/my-roster' },
           ]
           : []),
         // Attendance & Leave: only for ADMIN and below (NOT SUPER_ADMIN)
-        ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR', 'EMPLOYEE')
+        ...(hasRole(ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR, ROLES.EMPLOYEE)
           ? [
             { icon: UserCheck, label: 'Attendance', path: '/attendance' },
             { icon: CalendarOff, label: 'Leave', path: '/leave' },
           ]
           : []),
         // Leave Types: only Company Admin can manage
-        ...(hasRole('ADMIN')
+        ...(hasRole(ROLES.ADMIN)
           ? [{ icon: Tag, label: 'Leave Types', path: '/leave-types' }]
           : []),
         // { icon: Wallet, label: 'Payroll', path: '/payroll' },
@@ -67,7 +69,7 @@ const AppSidebar = () => {
       title: 'Scheduling',
       // Shifts & Roster: only for ADMIN and below (NOT SUPER_ADMIN)
       items: [
-        ...(hasRole('ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')
+        ...(hasRole(ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR)
           ? [
             { icon: Clock, label: 'Shifts', path: '/shifts' },
             // { icon: Coffee, label: 'Break Shift', path: '/break-shift' },
@@ -79,12 +81,12 @@ const AppSidebar = () => {
     {
       title: 'Organization',
       items: [
-        ...(hasRole('SUPER_ADMIN') ? [{ icon: Building2, label: 'Companies', path: '/companies' }] : []),
-        ...(hasRole('SUPER_ADMIN', 'ADMIN')
+        ...(hasRole(ROLES.SUPER_ADMIN) ? [{ icon: Building2, label: 'Companies', path: APP_ROUTES.COMPANIES }] : []),
+        ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN)
           ? [{ icon: GitBranch, label: 'Branches', path: '/branches' }]
           : []),
         // Departments & Designations: NOT for SUPER_ADMIN
-        ...(hasRole('ADMIN', 'HR', 'BRANCH_ADMIN', 'JUNIOR_ADMIN')
+        ...(hasRole(ROLES.ADMIN, ROLES.HR, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN)
           ? [
             { icon: Briefcase, label: 'Departments', path: '/departments' },
             { icon: Award, label: 'Designations', path: '/designations' },
@@ -95,11 +97,11 @@ const AppSidebar = () => {
     {
       title: 'Administration',
       items: [
-        ...(hasRole('SUPER_ADMIN', 'ADMIN')
+        ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN)
           ? [{ icon: Users, label: 'Users', path: '/users' }]
           : []),
         // Settings: only for SUPER_ADMIN and EMPLOYEE
-        ...(hasRole('SUPER_ADMIN', 'EMPLOYEE')
+        ...(hasRole(ROLES.SUPER_ADMIN, ROLES.EMPLOYEE)
           ? [{ icon: Settings, label: 'Settings', path: '/settings' }]
           : []),
       ],

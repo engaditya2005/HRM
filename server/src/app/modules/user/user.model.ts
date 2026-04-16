@@ -1,169 +1,224 @@
-import mongoose, { Document, Schema } from "mongoose";
+import mongoose, { Schema, Types } from "mongoose";
 import bcrypt from "bcryptjs";
+import { USER_ROLES } from "shared/constants/roles.constant";
+import { IUserDocument, IUserModel } from "./user.types";
 
-/* ============================= */
-/*        USER INTERFACE         */
-/* ============================= */
+const SALT_ROUNDS = 12;
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 30 * 60 * 1000;
 
-export type UserRole =
-  | "SUPER_ADMIN"
-  | "ADMIN"
-  | "BRANCH_ADMIN"
-  | "JUNIOR_ADMIN"
-  | "HR"
-  | "MANAGER"
-  | "EMPLOYEE";
-
-export interface IUser extends Document {
-  name: string;
-  email: string;
-  password: string;
-  phone?: string;
-  role: UserRole;
-
-  company?: mongoose.Types.ObjectId; // Not required for SUPER_ADMIN
-  branch?: mongoose.Types.ObjectId;  // Optional
-  employee?: mongoose.Types.ObjectId;
-
-  permissions: string[]; // ✅ Dynamic module permissions (for Junior Admin)
-  accessibleDepartments: mongoose.Types.ObjectId[]; // New: for department-based sub-accounts
-  allDepartmentsAccess: boolean; // New: toggle for all departments
-
-  isActive: boolean;
-  isDeleted: boolean;
-
-  comparePassword(candidatePassword: string): Promise<boolean>;
-}
-
-/* ============================= */
-/*          SCHEMA               */
-/* ============================= */
-
-const userSchema = new Schema<IUser>(
+const userSchema = new Schema<IUserDocument, IUserModel>(
   {
     name: {
       type: String,
       required: true,
       trim: true,
     },
-
     email: {
       type: String,
       required: true,
       lowercase: true,
       trim: true,
     },
-
     password: {
       type: String,
       required: true,
       minlength: 6,
       select: false,
     },
-
     phone: {
       type: String,
     },
-
     role: {
       type: String,
-      enum: [
-        "SUPER_ADMIN",
-        "ADMIN",
-        "BRANCH_ADMIN",
-        "JUNIOR_ADMIN",
-        "HR",
-        "MANAGER",
-        "EMPLOYEE",
-      ],
+      enum: Object.values(USER_ROLES),
       required: true,
     },
-
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
-      required: function (this: IUser) {
-        return this.role !== "SUPER_ADMIN";
+      ref: "Tenant",
+      required: function (this: IUserDocument) {
+        return this.role !== USER_ROLES.SUPER_ADMIN;
       },
     },
-
     branch: {
       type: Schema.Types.ObjectId,
       ref: "Branch",
     },
-
     employee: {
       type: Schema.Types.ObjectId,
       ref: "Employee",
     },
-
-    // ✅ New Field for Module Based Access
     permissions: {
       type: [String],
       default: [],
     },
-
-    // ✅ New Field for Department Based Access
     accessibleDepartments: [
       {
         type: Schema.Types.ObjectId,
         ref: "Department",
       },
     ],
-
     allDepartmentsAccess: {
       type: Boolean,
       default: true,
+    },
+
+    refreshTokenHash: {
+      type: String,
+      select: false,
+    },
+    passwordChangedAt: {
+      type: Date,
+    },
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+    lockUntil: {
+      type: Date,
+      select: false,
+    },
+    lastLoginAt: {
+      type: Date,
+    },
+    lastLoginIp: {
+      type: String,
+      select: false,
     },
 
     isActive: {
       type: Boolean,
       default: true,
     },
-
     isDeleted: {
       type: Boolean,
       default: false,
     },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    deletedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
   },
   {
     timestamps: true,
+    toJSON: {
+      virtuals: true,
+      transform(_doc, ret) {
+        const {
+          password: _password,
+          refreshTokenHash: _refreshTokenHash,
+          failedLoginAttempts: _failedLoginAttempts,
+          lockUntil: _lockUntil,
+          lastLoginIp: _lastLoginIp,
+          __v: _version,
+          ...sanitized
+        } = ret as Record<string, unknown> & { _id?: unknown };
+
+        const { _id } = ret as { _id?: unknown };
+        return {
+          ...sanitized,
+          id: _id,
+        };
+      },
+    },
   }
 );
 
-/* ============================= */
-/*        INDEXES (Performance)  */
-/* ============================= */
-
-// Platform-wide unique email (recommended for SaaS)
 userSchema.index({ email: 1 }, { unique: true });
-
-// Fast filtering
-userSchema.index({ company: 1 });
-userSchema.index({ role: 1 });
+userSchema.index({ company: 1, isActive: 1, isDeleted: 1 });
+userSchema.index({ company: 1, branch: 1, role: 1 });
 userSchema.index({ employee: 1 }, { unique: true, sparse: true });
+userSchema.index({ lockUntil: 1 }, { sparse: true });
 
-/* ============================= */
-/*        PASSWORD HASHING       */
-/* ============================= */
-
-userSchema.pre("save", async function (this: IUser) {
+userSchema.pre("save", async function (this: IUserDocument): Promise<void> {
   if (!this.isModified("password")) return;
 
-  const salt = await bcrypt.genSalt(10);
+  const salt = await bcrypt.genSalt(SALT_ROUNDS);
   this.password = await bcrypt.hash(this.password, salt);
+  this.passwordChangedAt = new Date();
 });
-
-/* ============================= */
-/*     PASSWORD COMPARE METHOD   */
-/* ============================= */
 
 userSchema.methods.comparePassword = async function (
   candidatePassword: string
 ): Promise<boolean> {
+  if (!this.password) {
+    throw new Error(
+      "Password field not loaded. Use .select('+password') in the query."
+    );
+  }
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-const User = mongoose.model<IUser>("User", userSchema);
+userSchema.methods.isLocked = function (): boolean {
+  return !!(this.lockUntil && this.lockUntil > new Date());
+};
 
+userSchema.methods.incrementLoginAttempts = async function (
+  this: IUserDocument
+): Promise<void> {
+  // If lock expired, reset counter to 1 and clear lock.
+  if (this.lockUntil && this.lockUntil <= new Date()) {
+    await this.updateOne({
+      $set: { failedLoginAttempts: 1 },
+      $unset: { lockUntil: 1 },
+    }).exec();
+    return;
+  }
+
+  const updates: Record<string, unknown> = {
+    $inc: { failedLoginAttempts: 1 },
+  };
+
+  if (this.failedLoginAttempts + 1 >= MAX_LOGIN_ATTEMPTS) {
+    updates.$set = {
+      lockUntil: new Date(Date.now() + LOCK_DURATION_MS),
+    };
+  }
+
+  await this.updateOne(updates).exec();
+};
+
+userSchema.methods.resetLoginAttempts = async function (
+  this: IUserDocument
+): Promise<void> {
+  await this.updateOne({
+    $set: { failedLoginAttempts: 0 },
+    $unset: { lockUntil: 1 },
+  }).exec();
+};
+
+userSchema.methods.isTenantMember = function (
+  tenantId: Types.ObjectId
+): boolean {
+  if (!this.company) return false;
+  return this.company.equals(tenantId);
+};
+
+userSchema.statics.findByEmailForAuth = function (
+  email: string
+): Promise<IUserDocument | null> {
+  return this.findOne({ email, isActive: true, isDeleted: false })
+    .select("+password +failedLoginAttempts +lockUntil +refreshTokenHash")
+    .exec();
+};
+
+userSchema.statics.findByTenant = function (
+  tenantId: Types.ObjectId,
+  filter: Partial<Pick<IUserDocument, "role" | "branch" | "isActive">> = {}
+): Promise<IUserDocument[]> {
+  return this.find({
+    company: tenantId,
+    isDeleted: false,
+    ...filter,
+  }).exec();
+};
+
+const User = mongoose.model<IUserDocument, IUserModel>("User", userSchema);
 export default User;
