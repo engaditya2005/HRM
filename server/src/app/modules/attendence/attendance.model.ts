@@ -53,6 +53,7 @@ export interface IAttendance extends Document {
   regularizationReason?: string;
   regularizedBy?: mongoose.Types.ObjectId;
   regularizedAt?: Date;
+  manualStatusOverride?: boolean;
   
   // Notes
   notes?: string;

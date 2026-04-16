@@ -294,7 +294,9 @@ class AttendanceService {
             totalHours,
             breakDuration,
             overtimeHours,
-            status
+            status,
+            checkOutLocation: payload.checkOutLocation,
+            checkOutMethod: payload.checkOutMethod || "Web",
         };
         if (isFinalCheckout) {
             updateData.checkOut = now;
@@ -457,15 +459,20 @@ class AttendanceService {
         });
         if (existingAttendance) {
             // Update existing — preserve snapshot if already set
-            const updated = await attendance_model_1.default.findByIdAndUpdate(existingAttendance._id, {
+            const updateData = {
                 ...payload,
                 ...snapshotFields,
                 date: dateObj,
-                checkInMethod: "Manual",
                 isRegularized: true,
                 regularizedBy: createdBy,
                 regularizedAt: new Date(),
-            }, { new: true });
+                manualStatusOverride: true,
+            };
+            // If status is being set manually and no checkout, set checkout = checkin so MCO won't re-trigger
+            if (payload.status && payload.status !== 'MCO' && existingAttendance.checkIn && !existingAttendance.checkOut && !payload.checkOut) {
+                updateData.checkOut = existingAttendance.checkIn;
+            }
+            const updated = await attendance_model_1.default.findByIdAndUpdate(existingAttendance._id, updateData, { new: true });
             return updated;
         }
         // Create new

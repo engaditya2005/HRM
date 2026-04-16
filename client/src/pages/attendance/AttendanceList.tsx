@@ -433,11 +433,11 @@ const AttendanceList = () => {
         return (
         <select
             disabled={isUpdating}
-            value={attendance.checkIn && !attendance.checkOut && !manuallyOverriddenIds.has(attendance._id) ? 'MCO' : attendance.status}
+            value={attendance.checkIn && !attendance.checkOut && !attendance.manualStatusOverride && !manuallyOverriddenIds.has(attendance._id) ? 'MCO' : attendance.status}
             onChange={(e) => handleStatusChange(e.target.value)}
             className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
               ${
-                attendance.checkIn && !attendance.checkOut && !manuallyOverriddenIds.has(attendance._id) ? 'bg-orange-50 text-orange-700 border-orange-300' :
+                attendance.checkIn && !attendance.checkOut && !attendance.manualStatusOverride && !manuallyOverriddenIds.has(attendance._id) ? 'bg-orange-50 text-orange-700 border-orange-300' :
                 attendance.status === 'Present' ? 'bg-green-50 text-green-700 border-green-200' :
                 attendance.status === 'Absent'  ? 'bg-red-50 text-red-700 border-red-200' :
                 attendance.status === 'Half-Day'? 'bg-amber-50 text-amber-700 border-amber-200' :

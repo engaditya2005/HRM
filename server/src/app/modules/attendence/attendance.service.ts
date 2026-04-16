@@ -327,7 +327,9 @@ export class AttendanceService {
       totalHours,
       breakDuration,
       overtimeHours,
-      status
+      status,
+      checkOutLocation: payload.checkOutLocation,
+      checkOutMethod: payload.checkOutMethod || "Web",
     };
 
     if (isFinalCheckout) {
@@ -524,17 +526,22 @@ export class AttendanceService {
 
     if (existingAttendance) {
       // Update existing — preserve snapshot if already set
+      const updateData: any = {
+        ...payload,
+        ...snapshotFields,
+        date: dateObj,
+        isRegularized: true,
+        regularizedBy: createdBy,
+        regularizedAt: new Date(),
+        manualStatusOverride: true,
+      };
+      // If status is being set manually and no checkout, set checkout = checkin so MCO won't re-trigger
+      if (payload.status && payload.status !== 'MCO' && existingAttendance.checkIn && !existingAttendance.checkOut && !payload.checkOut) {
+        updateData.checkOut = existingAttendance.checkIn;
+      }
       const updated = await Attendance.findByIdAndUpdate(
         existingAttendance._id,
-        {
-          ...payload,
-          ...snapshotFields,
-          date: dateObj,
-          checkInMethod: "Manual",
-          isRegularized: true,
-          regularizedBy: createdBy,
-          regularizedAt: new Date(),
-        },
+        updateData,
         { new: true }
       );
       return updated;

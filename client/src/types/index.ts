@@ -419,7 +419,7 @@ export interface Attendance {
   date: string;
   checkIn?: string;
   checkOut?: string;
-  status: 'Present' | 'Absent' | 'Half-Day' | 'Late' | 'On-Leave' | 'Holiday' | 'Week-Off';
+  status: 'Present' | 'Absent' | 'Half-Day' | 'Late' | 'On-Leave' | 'Holiday' | 'Week-Off' | 'MCO';
   workingHours?: number;
   totalHours?: number;
   overtime?: number;
@@ -438,6 +438,7 @@ export interface Attendance {
   notes?: string;
   punches?: Punch[];
   breakDuration?: number;
+  manualStatusOverride?: boolean;
   createdAt: string;
 }
 

@@ -435,20 +435,28 @@ const EmployeeSelfDashboard = () => {
 
               return null;
             })()}
-            {todayAttendance && (
-              <div className="ml-2">
-                {todayAttendance.checkIn && !todayAttendance.checkOut ? (
-                  <span
-                    title="Missed Checkout"
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300"
-                  >
-                    MCO
-                  </span>
-                ) : (
-                  getStatusBadge(todayAttendance.status)
-                )}
-              </div>
-            )}
+            {todayAttendance && (() => {
+              // Calculate afterCheckOutWindow here for the badge
+              const win = getShiftWindow();
+              const checkOutClosesAt = win?.checkOutClosesAt || null;
+              const missedWindow = checkOutClosesAt ? now > checkOutClosesAt : false;
+              const isMissedCheckout = todayAttendance.checkIn && !todayAttendance.checkOut && missedWindow;
+
+              return (
+                <div className="ml-2">
+                  {isMissedCheckout ? (
+                    <span
+                      title="Missed Checkout"
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300"
+                    >
+                      MCO
+                    </span>
+                  ) : (
+                    getStatusBadge(todayAttendance.status)
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </Card>
       </div>
