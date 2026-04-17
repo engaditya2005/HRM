@@ -48,15 +48,12 @@ const STAFF_PERMISSION_OPTIONS = [
 const EmployeeList = () => {
   const navigate = useNavigate();
   const { hasRole, hasPermission } = useAuthStore();
-  const isBranchAdmin = hasRole("ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
+  const canManageStaff = hasRole("ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
+  const isBranchScopedRole = hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [staffUsers, setStaffUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  const [staffRoleFilter, _setStaffRoleFilter] = useState<"EMPLOYEE" | "HR">(
-    "EMPLOYEE",
-  );
   const [deleteModal, setDeleteModal] = useState<{
     open: boolean;
     employee: Employee | null;
@@ -128,14 +125,6 @@ const EmployeeList = () => {
   const fetchEmployees = async () => {
     setIsLoading(true);
     try {
-      if (isBranchAdmin) {
-        const response = await api.get(`/users?role=${staffRoleFilter}`);
-        const rawUsers = (response.data?.data?.users || []) as User[];
-        const filtered = rawUsers.filter((u) => u.role === staffRoleFilter);
-        setStaffUsers(filtered);
-        return;
-      }
-
       const params = new URLSearchParams({
         page: pagination.page.toString(),
         limit: pagination.limit.toString(),
@@ -168,11 +157,7 @@ const EmployeeList = () => {
     } catch (err) {
       console.error("Failed to fetch employees:", err);
       toast.error("Failed to load employees");
-      if (isBranchAdmin) {
-        setStaffUsers([]);
-      } else {
-        setEmployees([]);
-      }
+      setEmployees([]);
     } finally {
       setIsLoading(false);
     }
@@ -218,13 +203,13 @@ const EmployeeList = () => {
 
   useEffect(() => {
     fetchEmployees();
-  }, [pagination.page, filters, staffRoleFilter, isBranchAdmin]);
+  }, [pagination.page, filters]);
 
   useEffect(() => {
-    if (!isBranchAdmin || !showCreateStaffModal) return;
+    if (!canManageStaff || !showCreateStaffModal) return;
     fetchDepartmentsDropdown();
     fetchDesignationsDropdown();
-  }, [isBranchAdmin, showCreateStaffModal]);
+  }, [canManageStaff, showCreateStaffModal]);
 
   const handleSearch = () => {
     setPagination((prev) => ({ ...prev, page: 1 }));
@@ -305,27 +290,6 @@ const EmployeeList = () => {
     }
   };
 
-  const openStaffView = async (u: User) => {
-    setStaffViewUser(u);
-
-    const employeeId =
-      typeof u.employee === "object" && u.employee
-        ? (u.employee as { _id?: string })._id
-        : (u.employee as string | undefined);
-
-    if (!employeeId) return;
-
-    try {
-      const response = await api.get(`/employees/${employeeId}`);
-      const employee = response.data?.data;
-      if (employee) {
-        setStaffViewUser((prev) => (prev ? { ...prev, employee } : prev));
-      }
-    } catch {
-      // Keep the basic user details if full employee fetch fails.
-    }
-  };
-
   const staffEmployee = staffViewUser?.employee;
   const staffEmployeeId =
     staffEmployee && typeof staffEmployee === "object"
@@ -333,7 +297,7 @@ const EmployeeList = () => {
       : undefined;
   const canManualAttendance =
     Boolean(staffEmployeeId) &&
-    (isBranchAdmin || hasPermission("ATTENDANCE_MARK")) &&
+    (isBranchScopedRole || hasPermission("ATTENDANCE_MARK")) &&
     staffViewUser?.role === "EMPLOYEE";
   const departmentLabel =
     typeof staffEmployee?.department === "object" &&
@@ -435,76 +399,6 @@ const EmployeeList = () => {
     } finally {
       setIsManualCheckOutLoading(false);
     }
-  };
-
-  const openStaffEditModal = async (u: User) => {
-    setStaffEditingUser(u);
-    setStaffRole(u.role === "HR" ? "HR" : "EMPLOYEE");
-
-    let employeeData = u.employee;
-    const employeeId =
-      typeof u.employee === "object" && u.employee
-        ? (u.employee as { _id?: string })._id
-        : (u.employee as string | undefined);
-
-    if (employeeId) {
-      try {
-        const response = await api.get(`/employees/${employeeId}`);
-        if (response.data?.data) {
-          employeeData = response.data.data;
-        }
-      } catch {
-        // Fallback to existing user-embedded employee data.
-      }
-    }
-
-    const getIdOrString = (
-      value: unknown,
-      key: "department" | "designation",
-    ) => {
-      if (!value) return "";
-      if (typeof value === "string") return value;
-      if (typeof value === "object") {
-        const obj = value as { _id?: string; name?: string; title?: string };
-        if (obj._id) return obj._id;
-        if (key === "department" && obj.name) return obj.name;
-        if (key === "designation" && obj.title) return obj.title;
-      }
-      return "";
-    };
-
-    setStaffForm({
-      name: u.name || "",
-      email: u.email || "",
-      phone:
-        (u as User & { phone?: string }).phone ||
-        (employeeData as Employee | undefined)?.phone ||
-        "",
-      password: "",
-      permissions: u.permissions || [],
-      department: getIdOrString(
-        (employeeData as Employee | undefined)?.department,
-        "department",
-      ),
-      designation: getIdOrString(
-        (employeeData as Employee | undefined)?.designation,
-        "designation",
-      ),
-      joiningDate:
-        employeeData && typeof employeeData === "object"
-          ? (employeeData as Employee).joiningDate?.slice(0, 10) || ""
-          : "",
-      employmentType:
-        employeeData && typeof employeeData === "object"
-          ? ((employeeData as Employee).employmentType as EmploymentType) ||
-            EMPLOYMENT_TYPES[0]
-          : EMPLOYMENT_TYPES[0],
-      geofenceEnabled:
-        employeeData && typeof employeeData === "object"
-          ? ((employeeData as any).geofenceEnabled ?? true)
-          : true,
-    });
-    setShowCreateStaffModal(true);
   };
 
   const submitCreateStaff = async () => {
@@ -747,83 +641,6 @@ const EmployeeList = () => {
       ),
     },
   ];
-  const staffColumns = [
-    {
-      key: "user",
-      header: "User",
-      render: (u: User) => (
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center text-white font-bold shadow-lg shadow-teal-500/25">
-            {u.name.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <p className="font-bold text-slate-900 dark:text-slate-100">
-              {u.name}
-            </p>
-            <p className="text-xs text-slate-500">{u.email}</p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "role",
-      header: "Role",
-      render: (u: User) => (
-        <Badge variant={u.role === "HR" ? "info" : "success"} size="sm">
-          {u.role === "HR" ? "HR" : "Employee"}
-        </Badge>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (u: User) => (
-        <Badge variant={u.isActive ? "success" : "danger"} size="sm">
-          {u.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      render: (u: User) => (
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => openStaffView(u)}
-            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
-            title="View"
-          >
-            <Eye className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => openStaffEditModal(u)}
-            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
-            title="Edit"
-          >
-            <Edit className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => {
-              setStaffDeleteUser(u);
-              setShowStaffDeleteModal(true);
-            }}
-            className="p-2 rounded-lg hover:bg-danger/10 text-slate-500 hover:text-danger transition-colors"
-            title="Delete"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
-
-  const filteredStaffUsers = staffUsers.filter((u) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
-    );
-  });
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -847,7 +664,7 @@ const EmployeeList = () => {
           >
             Export
           </Button>
-          {hasRole("ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR") && (
+          {canManageStaff && (
             <Button
               className="w-full sm:w-auto"
               onClick={() => setShowCreateStaffModal(true)}
@@ -886,23 +703,21 @@ const EmployeeList = () => {
           </div>
 
           <div className="flex flex-row gap-3">
-            {!isBranchAdmin && (
-              <Button
-                className="flex-1 sm:flex-none"
-                variant="outline"
-                leftIcon={<Filter className="w-4 h-4" />}
-                onClick={() => setShowFilters(!showFilters)}
-              >
-                Filters
-              </Button>
-            )}
+            <Button
+              className="flex-1 sm:flex-none"
+              variant="outline"
+              leftIcon={<Filter className="w-4 h-4" />}
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              Filters
+            </Button>
             <Button className="flex-1 sm:flex-none" onClick={handleSearch}>
               Search
             </Button>
           </div>
         </div>
 
-        {!isBranchAdmin && showFilters && (
+        {showFilters && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-border">
             <Select
               label="Status"
@@ -947,151 +762,85 @@ const EmployeeList = () => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {isBranchAdmin ? (
-          <>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "300ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                Total Staff
-              </p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
-                {filteredStaffUsers.length}
-              </p>
-            </Card>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "350ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                Active
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {filteredStaffUsers.filter((u) => u.isActive).length}
-              </p>
-            </Card>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "400ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                HR
-              </p>
-              <p className="text-2xl font-bold text-primary mt-1">
-                {filteredStaffUsers.filter((u) => u.role === "HR").length}
-              </p>
-            </Card>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "450ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                Employees
-              </p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">
-                {filteredStaffUsers.filter((u) => u.role === "EMPLOYEE").length}
-              </p>
-            </Card>
-          </>
-        ) : (
-          <>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "300ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                Total Employees
-              </p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
-                {pagination.total || employees.length}
-              </p>
-            </Card>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "350ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                Active
-              </p>
-              <p className="text-2xl font-bold text-green-500 mt-1">
-                {employees.filter((e) => e.isActive).length}
-              </p>
-            </Card>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "400ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                Full-Time
-              </p>
-              <p className="text-2xl font-bold text-primary mt-1">
-                {
-                  employees.filter((e) => e.employmentType === "Full-Time")
-                    .length
-                }
-              </p>
-            </Card>
-            <Card
-              variant="stat"
-              padding="sm"
-              className="animate-fadeIn"
-              style={{ animationDelay: "450ms" }}
-            >
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                New This Month
-              </p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">
-                {
-                  employees.filter(
-                    (e) =>
-                      new Date(e.createdAt).getMonth() ===
-                      new Date().getMonth(),
-                  ).length
-                }
-              </p>
-            </Card>
-          </>
-        )}
+        <>
+          <Card
+            variant="stat"
+            padding="sm"
+            className="animate-fadeIn"
+            style={{ animationDelay: "300ms" }}
+          >
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+              Total Employees
+            </p>
+            <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+              {pagination.total || employees.length}
+            </p>
+          </Card>
+          <Card
+            variant="stat"
+            padding="sm"
+            className="animate-fadeIn"
+            style={{ animationDelay: "350ms" }}
+          >
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+              Active
+            </p>
+            <p className="text-2xl font-bold text-green-500 mt-1">
+              {employees.filter((e) => e.isActive).length}
+            </p>
+          </Card>
+          <Card
+            variant="stat"
+            padding="sm"
+            className="animate-fadeIn"
+            style={{ animationDelay: "400ms" }}
+          >
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+              Full-Time
+            </p>
+            <p className="text-2xl font-bold text-primary mt-1">
+              {
+                employees.filter(
+                  (e) => e.employmentType?.toLowerCase?.() === "full-time",
+                ).length
+              }
+            </p>
+          </Card>
+          <Card
+            variant="stat"
+            padding="sm"
+            className="animate-fadeIn"
+            style={{ animationDelay: "450ms" }}
+          >
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+              New This Month
+            </p>
+            <p className="text-2xl font-bold text-blue-500 mt-1">
+              {
+                employees.filter(
+                  (e) =>
+                    new Date(e.createdAt).getMonth() ===
+                    new Date().getMonth(),
+                ).length
+              }
+            </p>
+          </Card>
+        </>
       </div>
 
       {/* Table */}
       <div className="animate-fadeIn" style={{ animationDelay: "500ms" }}>
-        {isBranchAdmin ? (
-          <Table<User>
-            data={filteredStaffUsers}
-            columns={staffColumns}
-            isLoading={isLoading}
-            emptyMessage="No staff found"
-            onRowClick={undefined}
-          />
-        ) : (
-          <Table<Employee>
-            data={employees}
-            columns={columns}
-            isLoading={isLoading}
-            emptyMessage="No employees found"
-            onRowClick={undefined}
-          />
-        )}
+        <Table<Employee>
+          data={employees}
+          columns={columns}
+          isLoading={isLoading}
+          emptyMessage="No employees found"
+          onRowClick={undefined}
+        />
       </div>
 
       {/* Pagination */}
-      {!isBranchAdmin && pagination.totalPages > 1 && (
+      {pagination.totalPages > 1 && (
         <div
           className="flex flex-col sm:flex-row items-center justify-between gap-4 animate-fadeIn"
           style={{ animationDelay: "600ms" }}

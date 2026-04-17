@@ -94,6 +94,11 @@ RosterController.getAllRosters = (0, catchAsync_1.catchAsync)(async (req, res) =
     else if (company) {
         filter.company = company;
     }
+    if (loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "BRANCH_ADMIN" ||
+        (loggedInUser.role === "HR" && loggedInUser.branch)) {
+        filter.branch = loggedInUser.branch;
+    }
     if (employee)
         filter.employee = employee;
     if (shift)

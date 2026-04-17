@@ -138,6 +138,14 @@ export class RosterController {
       filter.company = company;
     }
 
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      filter.branch = loggedInUser.branch;
+    }
+
     if (employee) filter.employee = employee;
     if (shift) filter.shift = shift;
     if (status) filter.status = status;

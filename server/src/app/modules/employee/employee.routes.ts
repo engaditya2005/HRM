@@ -31,7 +31,6 @@ export function createEmployeeRoutes(cache: CacheService): Router {
       USER_ROLES.HR,
       USER_ROLES.MANAGER
     ),
-    checkPermission(PERMISSIONS.EMPLOYEE_VIEW),
     validateRequest({ query: listEmployeesQuerySchema }),
     controller.list
   );
@@ -56,7 +55,6 @@ export function createEmployeeRoutes(cache: CacheService): Router {
       USER_ROLES.MANAGER,
       USER_ROLES.EMPLOYEE
     ),
-    checkPermission(PERMISSIONS.EMPLOYEE_VIEW),
     validateRequest({ params: employeeParamsSchema }),
     controller.getById
   );

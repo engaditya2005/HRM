@@ -4,6 +4,33 @@ import path from "path";
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
+const mongoUriSchema = z.string().refine((value) => {
+  if (!value) return false;
+
+  if (value.startsWith("mongodb+srv://")) {
+    try {
+      const parsed = new URL(value);
+      return Boolean(parsed.hostname);
+    } catch {
+      return false;
+    }
+  }
+
+  if (!value.startsWith("mongodb://")) {
+    return false;
+  }
+
+  const remainder = value.slice("mongodb://".length);
+  const [authority] = remainder.split("/", 1);
+  if (!authority) return false;
+
+  const hosts = authority.includes("@")
+    ? authority.split("@").pop()
+    : authority;
+
+  return Boolean(hosts && hosts.split(",").every((host) => host.trim().length > 0));
+}, "Must be a valid MongoDB URI");
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "staging", "production", "test"])
@@ -13,8 +40,8 @@ const envSchema = z.object({
     .transform(Number)
     .pipe(z.number().int().positive())
     .default(5000),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a valid MongoDB URI"),
-  DATABASE_READ_URL: z.string().url().optional(),
+  DATABASE_URL: mongoUriSchema,
+  DATABASE_READ_URL: mongoUriSchema.optional(),
 
   REDIS_URL: z
     .string()

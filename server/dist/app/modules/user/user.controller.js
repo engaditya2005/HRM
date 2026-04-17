@@ -181,7 +181,10 @@ UserController.getUserList = (0, catchAsync_1.catchAsync)(async (req, res) => {
         statusCode: http_status_1.default.OK,
         success: true,
         message: 'Users fetched successfully',
-        data: result,
+        data: {
+            users: result.data,
+            pagination: result.pagination,
+        },
     });
 });
 UserController.updateUser = (0, catchAsync_1.catchAsync)(async (req, res) => {

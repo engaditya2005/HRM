@@ -8,6 +8,30 @@ const zod_1 = require("zod");
 const dotenv_1 = __importDefault(require("dotenv"));
 const path_1 = __importDefault(require("path"));
 dotenv_1.default.config({ path: path_1.default.resolve(process.cwd(), ".env") });
+const mongoUriSchema = zod_1.z.string().refine((value) => {
+    if (!value)
+        return false;
+    if (value.startsWith("mongodb+srv://")) {
+        try {
+            const parsed = new URL(value);
+            return Boolean(parsed.hostname);
+        }
+        catch {
+            return false;
+        }
+    }
+    if (!value.startsWith("mongodb://")) {
+        return false;
+    }
+    const remainder = value.slice("mongodb://".length);
+    const [authority] = remainder.split("/", 1);
+    if (!authority)
+        return false;
+    const hosts = authority.includes("@")
+        ? authority.split("@").pop()
+        : authority;
+    return Boolean(hosts && hosts.split(",").every((host) => host.trim().length > 0));
+}, "Must be a valid MongoDB URI");
 const envSchema = zod_1.z.object({
     NODE_ENV: zod_1.z
         .enum(["development", "staging", "production", "test"])
@@ -17,8 +41,8 @@ const envSchema = zod_1.z.object({
         .transform(Number)
         .pipe(zod_1.z.number().int().positive())
         .default(5000),
-    DATABASE_URL: zod_1.z.string().url("DATABASE_URL must be a valid MongoDB URI"),
-    DATABASE_READ_URL: zod_1.z.string().url().optional(),
+    DATABASE_URL: mongoUriSchema,
+    DATABASE_READ_URL: mongoUriSchema.optional(),
     REDIS_URL: zod_1.z
         .string()
         .url("REDIS_URL must be a valid Redis URI")
