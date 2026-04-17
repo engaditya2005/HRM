@@ -23,6 +23,12 @@ export function createEmployeeRoutes(cache: CacheService): Router {
   const controller = new EmployeeController(service);
 
   router.get(
+    "/me",
+    authorizeRoles(USER_ROLES.EMPLOYEE),
+    controller.getMe
+  );
+
+  router.get(
     "/",
     authorizeRoles(
       USER_ROLES.ADMIN,

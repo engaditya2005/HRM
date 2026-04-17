@@ -18,6 +18,13 @@ export class EmployeeController {
     return ApiResponse.created(res, employee, "Employee created successfully");
   });
 
+  getMe = asyncHandler(async (req: Request, res: Response) => {
+    const employee = await this.employeeService.getMyEmployee(
+      req.tenantContext
+    );
+    return ApiResponse.ok(res, employee);
+  });
+
   getById = asyncHandler(async (req: Request, res: Response) => {
     const id = this.getParamAsString(req.params.id);
     const employee = await this.employeeService.getEmployeeById(

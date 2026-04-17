@@ -119,6 +119,13 @@ class EmployeeService {
         }
         return employee;
     }
+    async getMyEmployee(ctx) {
+        const employee = await this.employeeRepo.findOne(ctx, { user: ctx.userId }, ["branch", "department", "designation", "shift", "reportingManager"]);
+        if (!employee) {
+            throw new not_found_error_1.NotFoundError("Employee profile not found");
+        }
+        return employee;
+    }
     async listEmployees(ctx, filters, pagination) {
         return this.employeeRepo.findWithFilters(ctx, filters, pagination);
     }

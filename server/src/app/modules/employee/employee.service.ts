@@ -154,6 +154,22 @@ export class EmployeeService {
     return employee;
   }
 
+  async getMyEmployee(
+    ctx: ITenantContext
+  ): Promise<IEmployeeDocument> {
+    const employee = await this.employeeRepo.findOne(
+      ctx,
+      { user: ctx.userId } as any,
+      ["branch", "department", "designation", "shift", "reportingManager"]
+    );
+
+    if (!employee) {
+      throw new NotFoundError("Employee profile not found");
+    }
+
+    return employee;
+  }
+
   async listEmployees(
     ctx: ITenantContext,
     filters: IEmployeeListFilter,

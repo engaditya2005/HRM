@@ -10,6 +10,10 @@ class EmployeeController {
             const employee = await this.employeeService.createEmployee(req.tenantContext, req.body);
             return api_response_util_1.ApiResponse.created(res, employee, "Employee created successfully");
         });
+        this.getMe = (0, async_handler_middleware_1.asyncHandler)(async (req, res) => {
+            const employee = await this.employeeService.getMyEmployee(req.tenantContext);
+            return api_response_util_1.ApiResponse.ok(res, employee);
+        });
         this.getById = (0, async_handler_middleware_1.asyncHandler)(async (req, res) => {
             const id = this.getParamAsString(req.params.id);
             const employee = await this.employeeService.getEmployeeById(req.tenantContext, id);

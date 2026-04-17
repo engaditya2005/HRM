@@ -16,6 +16,7 @@ function createEmployeeRoutes(cache) {
     const repository = new employee_repository_1.EmployeeRepository();
     const service = new employee_service_1.EmployeeService(repository, cache);
     const controller = new employee_controller_1.EmployeeController(service);
+    router.get("/me", (0, authorize_middleware_1.authorizeRoles)(roles_constant_1.USER_ROLES.EMPLOYEE), controller.getMe);
     router.get("/", (0, authorize_middleware_1.authorizeRoles)(roles_constant_1.USER_ROLES.ADMIN, roles_constant_1.USER_ROLES.BRANCH_ADMIN, roles_constant_1.USER_ROLES.JUNIOR_ADMIN, roles_constant_1.USER_ROLES.HR, roles_constant_1.USER_ROLES.MANAGER), (0, validate_request_middleware_1.validateRequest)({ query: employee_schema_1.listEmployeesQuerySchema }), controller.list);
     router.get("/count", (0, authorize_middleware_1.authorizeRoles)(roles_constant_1.USER_ROLES.ADMIN, roles_constant_1.USER_ROLES.BRANCH_ADMIN, roles_constant_1.USER_ROLES.HR), controller.getCount);
     router.get("/:id", (0, authorize_middleware_1.authorizeRoles)(roles_constant_1.USER_ROLES.ADMIN, roles_constant_1.USER_ROLES.BRANCH_ADMIN, roles_constant_1.USER_ROLES.JUNIOR_ADMIN, roles_constant_1.USER_ROLES.HR, roles_constant_1.USER_ROLES.MANAGER, roles_constant_1.USER_ROLES.EMPLOYEE), (0, validate_request_middleware_1.validateRequest)({ params: employee_schema_1.employeeParamsSchema }), controller.getById);
