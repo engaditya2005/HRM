@@ -12,7 +12,7 @@ export interface IEmployeeDocument extends Document {
   gender?: "male" | "female" | "other";
   avatar?: string;
   company: Types.ObjectId;
-  branch: Types.ObjectId;
+  branch?: Types.ObjectId;
   department: Types.ObjectId;
   designation: Types.ObjectId;
   reportingManager?: Types.ObjectId;
@@ -72,7 +72,7 @@ export interface ICreateEmployeeInput {
   phone: string;
   dateOfBirth?: string;
   gender?: "male" | "female" | "other";
-  branch: string;
+  branch?: string;
   department: string;
   designation: string;
   shift?: string;

@@ -55,7 +55,9 @@ export class EmployeeService {
           ? new Date(input.dateOfBirth)
           : undefined,
         gender: input.gender,
-        branch: new Types.ObjectId(input.branch),
+        ...(input.branch
+          ? { branch: new Types.ObjectId(input.branch) }
+          : {}),
         department: new Types.ObjectId(input.department),
         designation: new Types.ObjectId(input.designation),
         shift: input.shift ? new Types.ObjectId(input.shift) : undefined,
@@ -79,7 +81,9 @@ export class EmployeeService {
           phone: input.phone,
           role: USER_ROLES.EMPLOYEE,
           company: ctx.tenantId,
-          branch: new Types.ObjectId(input.branch),
+          ...(input.branch
+            ? { branch: new Types.ObjectId(input.branch) }
+            : {}),
           employee: employee._id,
         });
         await user.save({ session });
@@ -103,7 +107,9 @@ export class EmployeeService {
     eventBus.emit("employee:created", {
       employeeId: result._id as Types.ObjectId,
       tenantId: ctx.tenantId!,
-      branchId: new Types.ObjectId(input.branch),
+      ...(input.branch
+        ? { branchId: new Types.ObjectId(input.branch) }
+        : {}),
       employeeCode: employeeId,
     });
 

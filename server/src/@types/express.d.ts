@@ -7,6 +7,7 @@ declare global {
       user?: IUserDocument;
       tenantContext: ITenantContext;
       requestId: string;
+      validatedQuery?: Record<string, unknown>;
     }
   }
 }

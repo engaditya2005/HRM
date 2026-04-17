@@ -42,7 +42,9 @@ class EmployeeService {
                     ? new Date(input.dateOfBirth)
                     : undefined,
                 gender: input.gender,
-                branch: new mongoose_1.Types.ObjectId(input.branch),
+                ...(input.branch
+                    ? { branch: new mongoose_1.Types.ObjectId(input.branch) }
+                    : {}),
                 department: new mongoose_1.Types.ObjectId(input.department),
                 designation: new mongoose_1.Types.ObjectId(input.designation),
                 shift: input.shift ? new mongoose_1.Types.ObjectId(input.shift) : undefined,
@@ -64,7 +66,9 @@ class EmployeeService {
                     phone: input.phone,
                     role: roles_constant_1.USER_ROLES.EMPLOYEE,
                     company: ctx.tenantId,
-                    branch: new mongoose_1.Types.ObjectId(input.branch),
+                    ...(input.branch
+                        ? { branch: new mongoose_1.Types.ObjectId(input.branch) }
+                        : {}),
                     employee: employee._id,
                 });
                 await user.save({ session });
@@ -84,7 +88,9 @@ class EmployeeService {
         event_bus_1.eventBus.emit("employee:created", {
             employeeId: result._id,
             tenantId: ctx.tenantId,
-            branchId: new mongoose_1.Types.ObjectId(input.branch),
+            ...(input.branch
+                ? { branchId: new mongoose_1.Types.ObjectId(input.branch) }
+                : {}),
             employeeCode: employeeId,
         });
         logger_util_1.logger.info({

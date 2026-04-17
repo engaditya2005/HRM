@@ -132,5 +132,7 @@ const branchSchema = new mongoose_1.Schema({
 branchSchema.index({ company: 1, code: 1 }, { unique: true });
 branchSchema.index({ company: 1 });
 branchSchema.index({ isActive: 1 });
+branchSchema.index({ company: 1, isDeleted: 1, createdAt: -1 });
+branchSchema.index({ company: 1, isDeleted: 1, isActive: 1 });
 const Branch = mongoose_1.default.model("Branch", branchSchema);
 exports.default = Branch;

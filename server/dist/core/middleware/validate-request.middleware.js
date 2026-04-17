@@ -18,7 +18,15 @@ function validateRequest(schemas) {
                 }
             }
             else {
-                req[source] = result.data;
+                if (source === "query") {
+                    req.validatedQuery = result.data;
+                }
+                else if (source === "body") {
+                    req.body = result.data;
+                }
+                else {
+                    req.params = result.data;
+                }
             }
         }
         if (issues.length > 0) {

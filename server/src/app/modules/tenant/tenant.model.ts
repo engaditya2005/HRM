@@ -130,6 +130,8 @@ const tenantSchema = new Schema<ITenant>(
 tenantSchema.index({ email: 1 });
 tenantSchema.index({ isActive: 1 });
 tenantSchema.index({ isDeleted: 1 });
+tenantSchema.index({ isDeleted: 1, createdAt: -1 });
+tenantSchema.index({ isDeleted: 1, isActive: 1, createdAt: -1 });
 
 const Tenant = mongoose.model<ITenant>("Tenant", tenantSchema, "companies");
 

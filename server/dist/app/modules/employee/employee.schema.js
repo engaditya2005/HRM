@@ -39,7 +39,7 @@ exports.createEmployeeSchema = zod_1.z.object({
         .trim(),
     dateOfBirth: zod_1.z.string().datetime().optional(),
     gender: zod_1.z.enum(["male", "female", "other"]).optional(),
-    branch: objectId,
+    branch: objectId.optional(),
     department: objectId,
     designation: objectId,
     shift: objectId.optional(),

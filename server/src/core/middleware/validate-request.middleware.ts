@@ -1,11 +1,11 @@
 import { Request, Response, NextFunction } from "express";
-import { ZodSchema, ZodError } from "zod";
+import { z } from "zod";
 import { ValidationError, ValidationIssue } from "../errors/validation.error";
 
 interface ValidationSchemas {
-  body?: ZodSchema;
-  query?: ZodSchema;
-  params?: ZodSchema;
+  body?: z.ZodType;
+  query?: z.ZodType;
+  params?: z.ZodType;
 }
 
 export function validateRequest(schemas: ValidationSchemas) {
@@ -14,7 +14,7 @@ export function validateRequest(schemas: ValidationSchemas) {
 
     for (const [source, schema] of Object.entries(schemas) as [
       keyof ValidationSchemas,
-      ZodSchema
+      z.ZodType
     ][]) {
       if (!schema) continue;
 
@@ -28,7 +28,13 @@ export function validateRequest(schemas: ValidationSchemas) {
           });
         }
       } else {
-        (req as any)[source] = result.data;
+        if (source === "query") {
+          req.validatedQuery = result.data as Record<string, unknown>;
+        } else if (source === "body") {
+          req.body = result.data;
+        } else {
+          req.params = result.data as Request["params"];
+        }
       }
     }
 

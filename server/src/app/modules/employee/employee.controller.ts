@@ -28,6 +28,7 @@ export class EmployeeController {
   });
 
   list = asyncHandler(async (req: Request, res: Response) => {
+    const query = (req.validatedQuery as any) ?? (req.query as any);
     const {
       page,
       limit,
@@ -35,7 +36,7 @@ export class EmployeeController {
       sortOrder,
       search,
       ...filters
-    } = req.query as any;
+    } = query;
 
     const result = await this.employeeService.listEmployees(
       req.tenantContext,

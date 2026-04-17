@@ -82,8 +82,11 @@ const createEmployeeValidationSchema = zod_1.z.object({
             .string({ message: 'Company ID is required' })
             .refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), { message: 'Company ID is invalid' }),
         branch: zod_1.z
-            .string({ message: 'Branch ID is required' })
-            .refine((val) => mongoose_1.default.Types.ObjectId.isValid(val), { message: 'Branch ID is invalid' }),
+            .string()
+            .optional()
+            .refine((val) => !val || mongoose_1.default.Types.ObjectId.isValid(val), {
+            message: 'Branch ID is invalid',
+        }),
         department: zod_1.z.string().max(50).optional(),
         designation: zod_1.z.string().max(50).optional(),
         joiningDate: zod_1.z.string().optional(),

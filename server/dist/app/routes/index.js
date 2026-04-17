@@ -5,6 +5,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createAppRoutes = createAppRoutes;
 const express_1 = require("express");
+const authenticate_middleware_1 = require("core/middleware/authenticate.middleware");
+const tenant_context_middleware_1 = require("core/middleware/tenant-context.middleware");
 const auth_routes_1 = require("../modules/auth/auth.routes");
 const user_routes_1 = require("../modules/user/user.routes");
 const tenant_routes_1 = require("../modules/tenant/tenant.routes");
@@ -32,6 +34,9 @@ function createAppRoutes(cache) {
         });
     });
     router.use("/auth", (0, auth_routes_1.createAuthRoutes)(cache));
+    const authenticate = (0, authenticate_middleware_1.createAuthenticateMiddleware)(cache);
+    router.use(authenticate);
+    router.use(tenant_context_middleware_1.tenantContextMiddleware);
     router.use("/users", (0, user_routes_1.createUserRoutes)(cache));
     router.use("/tenants", (0, tenant_routes_1.createTenantRoutes)(cache));
     router.use("/branches", (0, branch_routes_1.createBranchRoutes)(cache));

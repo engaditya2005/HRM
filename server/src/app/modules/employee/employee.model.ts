@@ -160,6 +160,36 @@ employeeSchema.index({
 });
 
 employeeSchema.index({ company: 1, branch: 1, isActive: 1 });
+employeeSchema.index({ company: 1, isDeleted: 1, isActive: 1, createdAt: -1 });
+employeeSchema.index({
+  company: 1,
+  branch: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({
+  company: 1,
+  department: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({
+  company: 1,
+  designation: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({
+  company: 1,
+  employmentType: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({ company: 1, isDeleted: 1, employeeId: -1 });
 
 employeeSchema.index({ user: 1 }, { sparse: true });
 

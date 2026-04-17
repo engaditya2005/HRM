@@ -10,15 +10,9 @@ const cookie_parser_1 = __importDefault(require("cookie-parser"));
 const cache_service_1 = require("./core/cache/cache.service");
 const routes_1 = require("./app/routes");
 const AppError_1 = __importDefault(require("./app/errors/AppError"));
+const app_error_1 = require("./core/errors/app.error");
+const request_logger_middleware_1 = require("./core/middleware/request-logger.middleware");
 const app = (0, express_1.default)();
-app.use((req, res, next) => {
-    const start = Date.now();
-    res.on("finish", () => {
-        const duration = Date.now() - start;
-        console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode} - ${duration}ms`);
-    });
-    next();
-});
 const allowedOrigins = [
     "https://fligohr.in",
     "https://www.fligohr.in",
@@ -36,12 +30,18 @@ app.use((0, cors_1.default)({
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "Cache-Control",
+        "Pragma",
+    ],
 }));
 app.options(/.*/, (0, cors_1.default)());
 app.use((0, cookie_parser_1.default)());
 app.use(express_1.default.json({ limit: "10mb" }));
 app.use(express_1.default.urlencoded({ extended: true, limit: "10mb" }));
+app.use(request_logger_middleware_1.requestLoggerMiddleware);
 app.get("/", (_req, res) => {
     res.json({
         success: true,
@@ -58,8 +58,13 @@ app.use((_req, res) => {
     });
 });
 app.use((err, _req, res, _next) => {
-    console.error("🔥 Error:", err);
     if (err instanceof AppError_1.default) {
+        return res.status(err.statusCode).json({
+            success: false,
+            message: err.message,
+        });
+    }
+    if (err instanceof app_error_1.AppError) {
         return res.status(err.statusCode).json({
             success: false,
             message: err.message,

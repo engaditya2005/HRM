@@ -62,7 +62,7 @@ export interface EventMap {
   "employee:created": {
     employeeId: Types.ObjectId;
     tenantId: Types.ObjectId;
-    branchId: Types.ObjectId;
+    branchId?: Types.ObjectId;
     employeeCode: string;
   };
 

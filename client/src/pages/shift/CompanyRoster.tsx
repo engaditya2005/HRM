@@ -82,12 +82,12 @@ const CompanyRoster = () => {
             const start = format(monthStart, 'yyyy-MM-dd');
             const end = format(monthEnd, 'yyyy-MM-dd');
 
-            const params: Record<string, string> = { startDate: start, endDate: end, limit: '200' };
+            const params: Record<string, string> = { startDate: start, endDate: end, limit: '50' };
             if (selectedBranch) params.branch = selectedBranch;
 
             const [rosterRes, empRes, shiftRes] = await Promise.all([
                 api.get('/rosters', { params }),
-                api.get('/employees', { params: { limit: '200', ...(selectedBranch ? { branch: selectedBranch } : {}), ...(selectedDept ? { department: selectedDept } : {}) } }),
+                api.get('/employees', { params: { limit: '50', ...(selectedBranch ? { branch: selectedBranch } : {}), ...(selectedDept ? { department: selectedDept } : {}) } }),
                 api.get('/shifts/dropdown'),
             ]);
 

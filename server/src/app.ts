@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import { CacheService } from "./core/cache/cache.service";
 import { createAppRoutes } from "./app/routes";
 import AppError from "./app/errors/AppError";
+import { AppError as CoreAppError } from "./core/errors/app.error";
 import { requestLoggerMiddleware } from "./core/middleware/request-logger.middleware";
 
 const app = express();
@@ -63,9 +64,14 @@ app.use((_req: Request, res: Response) => {
 });
 
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  console.error("🔥 Error:", err);
-
   if (err instanceof AppError) {
+    return res.status(err.statusCode).json({
+      success: false,
+      message: err.message,
+    });
+  }
+
+  if (err instanceof CoreAppError) {
     return res.status(err.statusCode).json({
       success: false,
       message: err.message,

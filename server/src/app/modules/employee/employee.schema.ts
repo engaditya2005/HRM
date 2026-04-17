@@ -41,7 +41,7 @@ export const createEmployeeSchema = z.object({
     .trim(),
   dateOfBirth: z.string().datetime().optional(),
   gender: z.enum(["male", "female", "other"]).optional(),
-  branch: objectId,
+  branch: objectId.optional(),
   department: objectId,
   designation: objectId,
   shift: objectId.optional(),

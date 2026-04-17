@@ -254,7 +254,10 @@ export class UserController {
       statusCode: httpStatus.OK,
       success: true,
       message: 'Users fetched successfully',
-      data: result,
+      data: {
+        users: result.data,
+        pagination: result.pagination,
+      },
     });
   });
 

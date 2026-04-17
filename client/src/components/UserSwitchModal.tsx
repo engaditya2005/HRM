@@ -56,9 +56,9 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     setLoading(true);
     try {
       const [usersRes, branchesRes, companiesRes] = await Promise.all([
-        api.get(`${API_ROUTES.USERS.BASE}?limit=500`),
-        api.get(`${API_ROUTES.BRANCHES.BASE}?limit=500`),
-        currentUser.role === ROLES.SUPER_ADMIN ? api.get(`${API_ROUTES.TENANTS.BASE}?limit=500`) : Promise.resolve(null),
+        api.get(`${API_ROUTES.USERS.BASE}?limit=50`),
+        api.get(`${API_ROUTES.BRANCHES.BASE}?limit=50`),
+        currentUser.role === ROLES.SUPER_ADMIN ? api.get(`${API_ROUTES.TENANTS.BASE}?limit=50`) : Promise.resolve(null),
       ]);
 
       const userRows = toArray<User>(usersRes.data?.data, 'users');

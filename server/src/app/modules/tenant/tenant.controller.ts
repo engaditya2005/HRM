@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { ApiResponse } from "core/utils/api-response.util";
 import { asyncHandler } from "core/middleware/async-handler.middleware";
 import { TenantService } from "./tenant.service";
+import { ListTenantsQuery, TenantListFilter } from "./tenant.types";
 
 export class TenantController {
   constructor(private readonly tenantService: TenantService) {}
@@ -16,8 +17,8 @@ export class TenantController {
   });
 
   list = asyncHandler(async (req: Request, res: Response) => {
-    const { page, limit, search, isActive } = req.query as any;
-    const filter: Record<string, any> = {};
+    const { page, limit, search, isActive } = req.query as ListTenantsQuery;
+    const filter: TenantListFilter = {};
 
     if (isActive !== undefined) {
       filter.isActive = isActive === "true";

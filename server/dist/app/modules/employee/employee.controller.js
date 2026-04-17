@@ -16,7 +16,9 @@ class EmployeeController {
             return api_response_util_1.ApiResponse.ok(res, employee);
         });
         this.list = (0, async_handler_middleware_1.asyncHandler)(async (req, res) => {
-            const { page, limit, sortBy, sortOrder, search, ...filters } = req.query;
+            var _a;
+            const query = (_a = req.validatedQuery) !== null && _a !== void 0 ? _a : req.query;
+            const { page, limit, sortBy, sortOrder, search, ...filters } = query;
             const result = await this.employeeService.listEmployees(req.tenantContext, filters, { page, limit, sortBy, sortOrder, search });
             return api_response_util_1.ApiResponse.paginated(res, result.data, result.pagination, "Employees retrieved successfully");
         });

@@ -145,7 +145,8 @@ const UserList = () => {
           ? ''
           : '';
       const response = await api.get(`/users${query}`);
-      setUsers(response.data.data.users || []);
+      const users = response.data?.data?.users;
+      setUsers(Array.isArray(users) ? users : []);
     } catch {
       setUsers([]);
     } finally {

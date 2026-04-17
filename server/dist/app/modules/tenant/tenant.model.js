@@ -135,5 +135,7 @@ const tenantSchema = new mongoose_1.Schema({
 tenantSchema.index({ email: 1 });
 tenantSchema.index({ isActive: 1 });
 tenantSchema.index({ isDeleted: 1 });
+tenantSchema.index({ isDeleted: 1, createdAt: -1 });
+tenantSchema.index({ isDeleted: 1, isActive: 1, createdAt: -1 });
 const Tenant = mongoose_1.default.model("Tenant", tenantSchema, "companies");
 exports.default = Tenant;
