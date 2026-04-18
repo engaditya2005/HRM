@@ -9,6 +9,7 @@ import { IEmployeeListFilter } from "./employee.types";
 import { ITenantContext } from "../../../shared/interfaces/tenant-context.interface";
 import Employee from "./employee.model";
 import type { IEmployeeDocument } from "./employee.types";
+import { USER_ROLES } from "../../../shared/constants/roles.constant";
 
 export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
   constructor() {
@@ -24,6 +25,8 @@ export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
 
     if (filters.branch) {
       query.branch = new Types.ObjectId(filters.branch);
+    } else if (ctx.role === USER_ROLES.ADMIN) {
+      query.branch = null;
     }
     if (filters.department) {
       query.department = new Types.ObjectId(filters.department);

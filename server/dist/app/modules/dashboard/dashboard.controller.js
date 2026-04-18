@@ -107,34 +107,29 @@ DashboardController.getAdminDashboard = (0, catchAsync_1.catchAsync)(async (req,
     today.setHours(0, 0, 0, 0);
     const currentMonth = today.getMonth() + 1;
     const currentYear = today.getFullYear();
-    const [totalEmployees, activeEmployees, totalBranches, totalDepartments, totalBranchAdmins, todayPresent, todayAbsent, todayOnLeave, pendingLeaves, monthlyPayroll,] = await Promise.all([
-        employee_model_1.default.countDocuments({ company: companyId, isDeleted: false }),
-        employee_model_1.default.countDocuments({
-            company: companyId,
-            isDeleted: false,
-            isActive: true,
-            employmentStatus: "Active",
-        }),
+    const [totalBranches, todayPresent, todayAbsent, todayOnLeave, pendingLeaves, monthlyPayroll,] = await Promise.all([
         branch_model_1.default.countDocuments({ company: companyId, isDeleted: false }),
-        department_model_1.default.countDocuments({ company: companyId, isDeleted: false }),
-        user_model_1.default.countDocuments({ company: companyId, role: "JUNIOR_ADMIN", isDeleted: false }),
         attendance_model_1.default.countDocuments({
             company: companyId,
+            branch: null,
             date: today,
             status: { $in: ["Present", "Late"] },
         }),
         attendance_model_1.default.countDocuments({
             company: companyId,
+            branch: null,
             date: today,
             status: "Absent",
         }),
         attendance_model_1.default.countDocuments({
             company: companyId,
+            branch: null,
             date: today,
             status: "On-Leave",
         }),
         leave_model_1.default.countDocuments({
             company: companyId,
+            branch: null,
             status: "Pending",
         }),
         payroll_model_1.default.aggregate([
@@ -167,22 +162,14 @@ DashboardController.getAdminDashboard = (0, catchAsync_1.catchAsync)(async (req,
         employee_model_1.default.countDocuments({
             company: companyId,
             isDeleted: false,
-            $or: [
-                { branch: { $exists: false } },
-                { branch: null },
-                { branch: { $in: activeBranchIds } }
-            ]
+            branch: null,
         }),
         employee_model_1.default.countDocuments({
             company: companyId,
             isDeleted: false,
             isActive: true,
             employmentStatus: "Active",
-            $or: [
-                { branch: { $exists: false } },
-                { branch: null },
-                { branch: { $in: activeBranchIds } }
-            ]
+            branch: null,
         }),
         department_model_1.default.countDocuments({
             company: companyId,
@@ -198,11 +185,7 @@ DashboardController.getAdminDashboard = (0, catchAsync_1.catchAsync)(async (req,
         employee_model_1.default.find({
             company: companyId,
             isDeleted: false,
-            $or: [
-                { branch: { $exists: false } },
-                { branch: null },
-                { branch: { $in: activeBranchIds } }
-            ]
+            branch: null,
         })
             .select("employeeId firstName lastName email joiningDate department")
             .populate("department", "name")
@@ -212,11 +195,7 @@ DashboardController.getAdminDashboard = (0, catchAsync_1.catchAsync)(async (req,
         leave_model_1.default.find({
             company: companyId,
             status: "Pending",
-            $or: [
-                { branch: { $exists: false } },
-                { branch: null },
-                { branch: { $in: activeBranchIds } }
-            ]
+            branch: null,
         })
             .select("leaveType startDate endDate totalDays reason")
             .populate("employee", "firstName lastName employeeId")

@@ -248,7 +248,10 @@ class EmployeeService {
         if (!ctx.tenantId) {
             return this.employeeRepo.count(ctx, { isActive: true });
         }
-        return this.cache.getOrSet(cache_keys_1.CacheKeys.employee.count(ctx.tenantId), () => this.employeeRepo.count(ctx, { isActive: true }), 600);
+        const countFilter = ctx.role === roles_constant_1.USER_ROLES.ADMIN
+            ? { isActive: true, branch: null }
+            : { isActive: true };
+        return this.cache.getOrSet(cache_keys_1.CacheKeys.employee.count(ctx.tenantId), () => this.employeeRepo.count(ctx, countFilter), 600);
     }
 }
 exports.EmployeeService = EmployeeService;

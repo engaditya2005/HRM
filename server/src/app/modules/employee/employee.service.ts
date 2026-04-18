@@ -336,9 +336,14 @@ export class EmployeeService {
       return this.employeeRepo.count(ctx, { isActive: true } as any);
     }
 
+    const countFilter =
+      ctx.role === USER_ROLES.ADMIN
+        ? ({ isActive: true, branch: null } as any)
+        : ({ isActive: true } as any);
+
     return this.cache.getOrSet(
       CacheKeys.employee.count(ctx.tenantId),
-      () => this.employeeRepo.count(ctx, { isActive: true } as any),
+      () => this.employeeRepo.count(ctx, countFilter),
       600
     );
   }

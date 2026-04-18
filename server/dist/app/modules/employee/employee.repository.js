@@ -8,6 +8,7 @@ const mongoose_1 = require("mongoose");
 const base_repository_1 = require("../../../shared/base.repository");
 const pagination_interface_1 = require("../../../shared/interfaces/pagination.interface");
 const employee_model_1 = __importDefault(require("./employee.model"));
+const roles_constant_1 = require("../../../shared/constants/roles.constant");
 class EmployeeRepository extends base_repository_1.BaseRepository {
     constructor() {
         super(employee_model_1.default, "Employee");
@@ -16,6 +17,9 @@ class EmployeeRepository extends base_repository_1.BaseRepository {
         const query = {};
         if (filters.branch) {
             query.branch = new mongoose_1.Types.ObjectId(filters.branch);
+        }
+        else if (ctx.role === roles_constant_1.USER_ROLES.ADMIN) {
+            query.branch = null;
         }
         if (filters.department) {
             query.department = new mongoose_1.Types.ObjectId(filters.department);

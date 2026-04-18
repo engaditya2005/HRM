@@ -118,44 +118,35 @@ export class DashboardController {
     const currentYear = today.getFullYear();
 
     const [
-      totalEmployees,
-      activeEmployees,
       totalBranches,
-      totalDepartments,
-      totalBranchAdmins,
       todayPresent,
       todayAbsent,
       todayOnLeave,
       pendingLeaves,
       monthlyPayroll,
     ] = await Promise.all([
-      Employee.countDocuments({ company: companyId, isDeleted: false }),
-      Employee.countDocuments({
-        company: companyId,
-        isDeleted: false,
-        isActive: true,
-        employmentStatus: "Active",
-      }),
       Branch.countDocuments({ company: companyId, isDeleted: false }),
-      Department.countDocuments({ company: companyId, isDeleted: false }),
-      User.countDocuments({ company: companyId, role: "JUNIOR_ADMIN", isDeleted: false }),
       Attendance.countDocuments({
         company: companyId,
+        branch: null,
         date: today,
         status: { $in: ["Present", "Late"] },
       }),
       Attendance.countDocuments({
         company: companyId,
+        branch: null,
         date: today,
         status: "Absent",
       }),
       Attendance.countDocuments({
         company: companyId,
+        branch: null,
         date: today,
         status: "On-Leave",
       }),
       Leave.countDocuments({
         company: companyId,
+        branch: null,
         status: "Pending",
       }),
       Payroll.aggregate([
@@ -190,22 +181,14 @@ export class DashboardController {
       Employee.countDocuments({ 
         company: companyId, 
         isDeleted: false,
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       }),
       Employee.countDocuments({ 
         company: companyId, 
         isDeleted: false,
         isActive: true,
         employmentStatus: "Active",
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       }),
       Department.countDocuments({ 
         company: companyId, 
@@ -222,11 +205,7 @@ export class DashboardController {
       Employee.find({
         company: companyId,
         isDeleted: false,
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       })
         .select("employeeId firstName lastName email joiningDate department")
         .populate("department", "name")
@@ -236,11 +215,7 @@ export class DashboardController {
       Leave.find({
         company: companyId,
         status: "Pending",
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       })
         .select("leaveType startDate endDate totalDays reason")
         .populate("employee", "firstName lastName employeeId")
