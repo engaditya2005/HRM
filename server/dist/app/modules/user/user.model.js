@@ -87,6 +87,11 @@ const userSchema = new mongoose_1.Schema({
         type: [String],
         default: [],
     },
+    adminRole: {
+        type: mongoose_1.Schema.Types.ObjectId,
+        ref: "AdminRole",
+        default: null,
+    },
     accessibleDepartments: [
         {
             type: mongoose_1.Schema.Types.ObjectId,
@@ -205,6 +210,7 @@ userSchema.methods.isTenantMember = function (tenantId) {
 userSchema.statics.findByEmailForAuth = function (email) {
     return this.findOne({ email, isActive: true, isDeleted: false })
         .select("+password +failedLoginAttempts +lockUntil +refreshTokenHash")
+        .populate("adminRole", "name permissions isActive")
         .exec();
 };
 userSchema.statics.findByTenant = function (tenantId, filter = {}) {

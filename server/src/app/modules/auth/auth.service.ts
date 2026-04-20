@@ -21,6 +21,22 @@ import { logger } from "core/utils/logger.util";
 import { USER_ROLES, UserRole, isHigherRole, normalizeUserRole } from "shared/constants/roles.constant";
 import { ITenantContext } from "shared/interfaces/tenant-context.interface";
 
+function mergePermissions(user: IUserDocument): string[] {
+  const rolePermissions = Array.isArray((user as any).adminRole?.permissions)
+    ? ((user as any).adminRole.permissions as string[])
+    : null;
+  const directPermissions = Array.isArray(user.permissions)
+    ? (user.permissions as string[])
+    : [];
+
+  // Custom admin roles should only inherit the template permissions that were selected for the role.
+  if (rolePermissions) {
+    return [...new Set(rolePermissions)];
+  }
+
+  return [...new Set(directPermissions)];
+}
+
 export class AuthService {
   constructor(private readonly cache: CacheService) {}
 
@@ -87,6 +103,7 @@ export class AuthService {
 
     const user = await User.findById(payload.userId)
       .select("+refreshTokenHash")
+      .populate("adminRole", "name permissions isActive")
       .exec();
 
     if (!user || !user.isActive || user.isDeleted) {
@@ -146,6 +163,7 @@ export class AuthService {
 
     const targetUser = await User.findById(targetUserId)
       .select("+permissions")
+      .populate("adminRole", "name permissions isActive")
       .exec();
 
     if (!targetUser || !targetUser.isActive || targetUser.isDeleted) {
@@ -249,9 +267,19 @@ export class AuthService {
         name: user.name,
         email: user.email,
         role: normalizedRole,
+        roleLabel: (user as any).adminRole?.name,
         company: user.company?.toString(),
         branch: user.branch?.toString(),
-        permissions: user.permissions || [],
+        permissions: mergePermissions(user),
+        adminRole: (user as any).adminRole
+          ? {
+              id: (user as any).adminRole._id?.toString?.() || (user as any).adminRole.id,
+              name: (user as any).adminRole.name,
+              permissions: Array.isArray((user as any).adminRole.permissions)
+                ? (user as any).adminRole.permissions
+                : [],
+            }
+          : null,
       },
       tokens,
     };

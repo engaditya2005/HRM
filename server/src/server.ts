@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import app from "./app";
 import { startAttendanceCron } from "./app/jobs/attendance.cron";
+import { runMigrations } from "./core/database/migration.runner";
 
 dotenv.config();
 async function main() {
@@ -10,6 +11,9 @@ async function main() {
     const dbUrl = process.env.DATABASE_URL || "mongodb://localhost:27017/hrm";
     await mongoose.connect(dbUrl);
     console.log("MongoDB Connected Successfully");
+
+    await runMigrations();
+    console.log("Database migrations completed");
 
     // Start Cron Jobs
     startAttendanceCron();

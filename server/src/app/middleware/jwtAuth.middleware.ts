@@ -5,6 +5,27 @@ import { env } from "../../core/config/env.config";
 import User from "../modules/user/user.model";
 import { normalizeUserRole } from "../../shared/constants/roles.constant";
 
+function mergeAdminPermissions(user: any) {
+  const rolePermissions = Array.isArray(user?.adminRole?.permissions)
+    ? user.adminRole.permissions
+    : null;
+  const directPermissions = Array.isArray(user?.permissions) ? user.permissions : [];
+
+  if (rolePermissions) {
+    return [...new Set(rolePermissions)];
+  }
+
+  return [...new Set(directPermissions)];
+}
+
+function resolveEffectiveRole(user: any) {
+  const normalizedRole = normalizeUserRole(user?.role);
+  if (user?.adminRole && normalizedRole !== "SUPER_ADMIN") {
+    return "ADMIN";
+  }
+  return normalizedRole ?? user?.role;
+}
+
 export interface JwtPayload {
   id?: string;
   userId?: string;
@@ -65,8 +86,15 @@ export const verifyToken = async (
       });
     }
 
-    const normalizedRole = normalizeUserRole(user.role);
-    res.locals.user = normalizedRole ? { ...user, role: normalizedRole } : user;
+    const normalizedRole = resolveEffectiveRole(user);
+    const mergedPermissions = mergeAdminPermissions(user);
+    const adminRoleName =
+      typeof user.adminRole === "object" && user.adminRole && "name" in user.adminRole
+        ? user.adminRole.name
+        : undefined;
+    res.locals.user = normalizedRole
+      ? { ...user, role: normalizedRole, permissions: mergedPermissions, roleLabel: adminRoleName }
+      : { ...user, permissions: mergedPermissions, roleLabel: adminRoleName };
     if (decoded.impersonatorId) {
       res.locals.impersonatorId = decoded.impersonatorId;
     }
@@ -122,15 +150,21 @@ export const checkPermission = (requiredPermission: string) => {
 
     const userRole = normalizeUserRole(user.role) ?? user.role;
 
+    const hasCustomAdminRole = !!user.adminRole;
+
     if (
       userRole === "SUPER_ADMIN" ||
-      userRole === "ADMIN" ||
-      userRole === "HR"
+      (!hasCustomAdminRole &&
+        (userRole === "ADMIN" ||
+          userRole === "HR" ||
+          userRole === "BRANCH_ADMIN" ||
+          userRole === "JUNIOR_ADMIN"))
     ) {
       return next();
     }
 
     if (
+      !hasCustomAdminRole &&
       (userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
       (requiredPermission === "EMPLOYEE_VIEW" ||
         requiredPermission === "ATTENDANCE_VIEW" ||
@@ -140,6 +174,7 @@ export const checkPermission = (requiredPermission: string) => {
     }
 
     if (
+      !hasCustomAdminRole &&
       (userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
       (requiredPermission === "ATTENDANCE_VIEW" || requiredPermission === "ATTENDANCE_MARK")
     ) {

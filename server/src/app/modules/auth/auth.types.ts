@@ -33,9 +33,15 @@ export interface IAuthResponse {
     name: string;
     email: string;
     role: UserRole;
+    roleLabel?: string;
     company?: string;
     branch?: string;
     permissions: string[];
+    adminRole?: {
+      id: string;
+      name: string;
+      permissions: string[];
+    } | null;
   };
   tokens: IAuthTokens;
 }

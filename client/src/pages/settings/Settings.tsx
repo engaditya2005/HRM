@@ -365,7 +365,7 @@ const Settings = () => {
                   </div>
                   <div>
                     <p className="text-sm font-medium">{user?.name}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{user?.role?.replace('_', ' ')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{user?.roleLabel || user?.role?.replace('_', ' ')}</p>
                     <button
                       type="button"
                       onClick={() => toast('Avatar upload coming soon', { icon: '🖼️' })}

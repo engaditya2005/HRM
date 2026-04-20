@@ -40,15 +40,32 @@ class AuthController {
             return api_response_util_1.ApiResponse.ok(res, result, "Switched to user successfully");
         });
         this.me = (0, async_handler_middleware_1.asyncHandler)(async (req, res) => {
-            var _a, _b;
+            var _a, _b, _c, _d, _e, _f;
+            const adminRolePermissions = Array.isArray((_a = req.user.adminRole) === null || _a === void 0 ? void 0 : _a.permissions)
+                ? req.user.adminRole.permissions
+                : null;
+            const directPermissions = Array.isArray(req.user.permissions) ? req.user.permissions : [];
+            const effectivePermissions = adminRolePermissions
+                ? [...new Set(adminRolePermissions)]
+                : [...new Set(directPermissions)];
             return api_response_util_1.ApiResponse.ok(res, {
                 id: req.user._id.toString(),
                 name: req.user.name,
                 email: req.user.email,
                 role: req.user.role,
-                company: (_a = req.user.company) === null || _a === void 0 ? void 0 : _a.toString(),
-                branch: (_b = req.user.branch) === null || _b === void 0 ? void 0 : _b.toString(),
-                permissions: req.user.permissions || [],
+                roleLabel: ((_b = req.user.adminRole) === null || _b === void 0 ? void 0 : _b.name) || req.user.roleLabel,
+                company: (_c = req.user.company) === null || _c === void 0 ? void 0 : _c.toString(),
+                branch: (_d = req.user.branch) === null || _d === void 0 ? void 0 : _d.toString(),
+                permissions: effectivePermissions,
+                adminRole: req.user.adminRole
+                    ? {
+                        id: ((_f = (_e = req.user.adminRole._id) === null || _e === void 0 ? void 0 : _e.toString) === null || _f === void 0 ? void 0 : _f.call(_e)) || req.user.adminRole.id,
+                        name: req.user.adminRole.name,
+                        permissions: Array.isArray(req.user.adminRole.permissions)
+                            ? req.user.adminRole.permissions
+                            : [],
+                    }
+                    : null,
             });
         });
     }

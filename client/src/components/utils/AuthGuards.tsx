@@ -41,14 +41,36 @@ export const CatchAllRedirect = () => {
 export const RoleRoute = ({
   children,
   roles,
+  permissions,
 }: {
   children: ReactNode;
   roles: Role[];
+  permissions?: string[];
 }) => {
-  const { user, hasRole, isInitializing } = useAuth();
+  const { user, hasRole, hasPermission, isInitializing } = useAuth();
 
   if (isInitializing) return <AuthLoadingScreen />;
-  if (!user || !hasRole(...roles)) {
+  if (!user) {
+    return <Navigate to={APP_ROUTES.DASHBOARD} replace />;
+  }
+
+  const isCustomAdminRole = !!user.adminRole;
+
+  if (permissions && permissions.length > 0) {
+    const allowedByPermission = permissions.some((permission) =>
+      hasPermission(permission)
+    );
+
+    if (allowedByPermission) {
+      return <>{children}</>;
+    }
+
+    if (isCustomAdminRole) {
+      return <Navigate to={APP_ROUTES.DASHBOARD} replace />;
+    }
+  }
+
+  if (!hasRole(...roles)) {
     return <Navigate to={APP_ROUTES.DASHBOARD} replace />;
   }
 

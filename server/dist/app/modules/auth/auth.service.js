@@ -15,6 +15,20 @@ const forbidden_error_1 = require("core/errors/forbidden.error");
 const not_found_error_1 = require("core/errors/not-found.error");
 const logger_util_1 = require("core/utils/logger.util");
 const roles_constant_1 = require("shared/constants/roles.constant");
+function mergePermissions(user) {
+    var _a;
+    const rolePermissions = Array.isArray((_a = user.adminRole) === null || _a === void 0 ? void 0 : _a.permissions)
+        ? user.adminRole.permissions
+        : null;
+    const directPermissions = Array.isArray(user.permissions)
+        ? user.permissions
+        : [];
+    // Custom admin roles should only inherit the template permissions that were selected for the role.
+    if (rolePermissions) {
+        return [...new Set(rolePermissions)];
+    }
+    return [...new Set(directPermissions)];
+}
 class AuthService {
     constructor(cache) {
         this.cache = cache;
@@ -62,6 +76,7 @@ class AuthService {
         }
         const user = await user_model_1.default.findById(payload.userId)
             .select("+refreshTokenHash")
+            .populate("adminRole", "name permissions isActive")
             .exec();
         if (!user || !user.isActive || user.isDeleted) {
             throw new unauthorized_error_1.UnauthorizedError("User not found or deactivated");
@@ -101,6 +116,7 @@ class AuthService {
         }
         const targetUser = await user_model_1.default.findById(targetUserId)
             .select("+permissions")
+            .populate("adminRole", "name permissions isActive")
             .exec();
         if (!targetUser || !targetUser.isActive || targetUser.isDeleted) {
             throw new not_found_error_1.NotFoundError("Target user not found");
@@ -160,7 +176,7 @@ class AuthService {
         return crypto_1.default.createHash("sha256").update(token).digest("hex");
     }
     buildAuthResponse(user, tokens) {
-        var _a, _b;
+        var _a, _b, _c, _d, _e;
         const normalizedRole = this.resolveUserRole(user.role, "User role is invalid in auth response");
         return {
             user: {
@@ -168,9 +184,19 @@ class AuthService {
                 name: user.name,
                 email: user.email,
                 role: normalizedRole,
-                company: (_a = user.company) === null || _a === void 0 ? void 0 : _a.toString(),
-                branch: (_b = user.branch) === null || _b === void 0 ? void 0 : _b.toString(),
-                permissions: user.permissions || [],
+                roleLabel: (_a = user.adminRole) === null || _a === void 0 ? void 0 : _a.name,
+                company: (_b = user.company) === null || _b === void 0 ? void 0 : _b.toString(),
+                branch: (_c = user.branch) === null || _c === void 0 ? void 0 : _c.toString(),
+                permissions: mergePermissions(user),
+                adminRole: user.adminRole
+                    ? {
+                        id: ((_e = (_d = user.adminRole._id) === null || _d === void 0 ? void 0 : _d.toString) === null || _e === void 0 ? void 0 : _e.call(_d)) || user.adminRole.id,
+                        name: user.adminRole.name,
+                        permissions: Array.isArray(user.adminRole.permissions)
+                            ? user.adminRole.permissions
+                            : [],
+                    }
+                    : null,
             },
             tokens,
         };

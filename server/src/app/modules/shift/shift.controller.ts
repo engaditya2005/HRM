@@ -127,7 +127,7 @@ export class ShiftController {
     const finalBranchId = typeof rawBranch === "string" ? rawBranch : undefined;
 
     const filter: Record<string, any> = {};
-    if (ctx.role === "SUPER_ADMIN" && finalBranchId) {
+    if ((ctx.role === "SUPER_ADMIN" || ctx.role === "ADMIN") && finalBranchId) {
       filter.branch = finalBranchId;
     }
 

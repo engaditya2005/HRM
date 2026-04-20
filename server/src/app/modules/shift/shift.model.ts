@@ -134,11 +134,11 @@ const shiftSchema = new Schema<IShift>(
 );
 
 shiftSchema.index(
-  { company: 1, name: 1 },
+  { company: 1, branch: 1, name: 1 },
   { unique: true, partialFilterExpression: { isDeleted: false } }
 );
 shiftSchema.index(
-  { company: 1, code: 1 },
+  { company: 1, branch: 1, code: 1 },
   { unique: true, partialFilterExpression: { isDeleted: false } }
 );
 shiftSchema.index({ company: 1, branch: 1, isActive: 1 });

@@ -24,16 +24,19 @@ function authorizeRoles(...allowedRoles) {
 }
 function checkPermission(...requiredPermissions) {
     return (req, _res, next) => {
-        var _a;
+        var _a, _b;
         if (!req.user) {
             throw new unauthorized_error_1.UnauthorizedError("Authentication required");
         }
         const userRole = (_a = (0, roles_constant_1.normalizeUserRole)(req.user.role)) !== null && _a !== void 0 ? _a : req.user.role;
-        // Trusted admin roles bypass granular permission checks
+        const hasCustomAdminRole = !!((_b = req.user) === null || _b === void 0 ? void 0 : _b.adminRole);
+        // Legacy admin roles keep broad access, but custom admin templates must honor permissions.
         if (userRole === roles_constant_1.USER_ROLES.SUPER_ADMIN ||
-            userRole === roles_constant_1.USER_ROLES.ADMIN ||
-            userRole === roles_constant_1.USER_ROLES.BRANCH_ADMIN ||
-            userRole === roles_constant_1.USER_ROLES.JUNIOR_ADMIN) {
+            (!hasCustomAdminRole &&
+                (userRole === roles_constant_1.USER_ROLES.ADMIN ||
+                    userRole === roles_constant_1.USER_ROLES.BRANCH_ADMIN ||
+                    userRole === roles_constant_1.USER_ROLES.JUNIOR_ADMIN ||
+                    userRole === roles_constant_1.USER_ROLES.HR))) {
             return next();
         }
         const userPermissions = new Set(req.tenantContext.permissions);

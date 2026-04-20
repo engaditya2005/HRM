@@ -43,13 +43,24 @@ class LeaveService {
         }
         // Check leave balance from EmployeeLeaveBalance
         const year = startDate.getFullYear();
-        const leaveBalance = await employeeLeaveBalance_model_1.default.findOne({
+        const leaveBalance = await employeeLeaveBalance_model_1.default.findOneAndUpdate({
             employee: employeeId,
             leaveType: payload.leaveType,
             year,
-        });
+        }, {
+            $setOnInsert: {
+                employee: employeeId,
+                company: employee.company,
+                branch: employee.branch,
+                leaveType: leaveType._id,
+                year,
+                totalLeaves: leaveType.totalLeaves,
+                usedLeaves: 0,
+                remainingLeaves: leaveType.totalLeaves,
+            },
+        }, { upsert: true, new: true });
         if (!leaveBalance) {
-            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `No leave balance found for '${leaveType.name}'. Please contact your admin.`);
+            throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Failed to prepare leave balance", `No leave balance found for '${leaveType.name}'. Please contact your admin.`);
         }
         if (leaveBalance.remainingLeaves < totalDays) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", `Insufficient '${leaveType.name}' balance! Available: ${leaveBalance.remainingLeaves} days, Requested: ${totalDays} days`);

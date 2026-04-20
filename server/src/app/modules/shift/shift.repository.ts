@@ -1,12 +1,42 @@
 import { Types } from "mongoose";
 import type { QueryFilter } from "mongoose";
 import { BaseRepository } from "../../../shared/base.repository";
+import { ForbiddenError } from "../../../core/errors/forbidden.error";
+import { BRANCH_SCOPED_ROLES, USER_ROLES } from "../../../shared/constants/roles.constant";
 import type { ITenantContext } from "../../../shared/interfaces/tenant-context.interface";
 import Shift, { type IShift } from "./shift.model";
 
 export class ShiftRepository extends BaseRepository<IShift> {
   constructor() {
     super(Shift, "Shift");
+  }
+
+  protected buildTenantFilter(ctx: ITenantContext) {
+    if (ctx.role === USER_ROLES.SUPER_ADMIN) {
+      return {} as any;
+    }
+
+    if (!ctx.tenantId) {
+      throw new ForbiddenError("Tenant context is required for this operation");
+    }
+
+    const filter: QueryFilter<IShift> = {
+      company: ctx.tenantId,
+      isDeleted: false,
+    } as QueryFilter<IShift>;
+
+    // Company admin should only see company-level shifts.
+    // Branch-specific shifts stay with the branch dashboard.
+    if (ctx.role === USER_ROLES.ADMIN) {
+      (filter as any).branch = null;
+      return filter;
+    }
+
+    if (ctx.branchId && BRANCH_SCOPED_ROLES.has(ctx.role)) {
+      filter.branch = ctx.branchId as any;
+    }
+
+    return filter;
   }
 
   async findByName(

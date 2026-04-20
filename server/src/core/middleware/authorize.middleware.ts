@@ -36,12 +36,16 @@ export function checkPermission(...requiredPermissions: Permission[]) {
     const userRole =
       normalizeUserRole(req.user.role) ?? (req.user.role as UserRole);
 
-    // Trusted admin roles bypass granular permission checks
+    const hasCustomAdminRole = !!(req.user as any)?.adminRole;
+
+    // Legacy admin roles keep broad access, but custom admin templates must honor permissions.
     if (
       userRole === USER_ROLES.SUPER_ADMIN ||
-      userRole === USER_ROLES.ADMIN ||
-      userRole === USER_ROLES.BRANCH_ADMIN ||
-      userRole === USER_ROLES.JUNIOR_ADMIN
+      (!hasCustomAdminRole &&
+        (userRole === USER_ROLES.ADMIN ||
+          userRole === USER_ROLES.BRANCH_ADMIN ||
+          userRole === USER_ROLES.JUNIOR_ADMIN ||
+          userRole === USER_ROLES.HR))
     ) {
       return next();
     }

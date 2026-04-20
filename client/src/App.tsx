@@ -28,6 +28,7 @@ import CompanyList from "./pages/organization/CompanyList";
 import BranchList from "./pages/organization/BranchList";
 import UserList from "./pages/users/UserList";
 import AdminAccountList from "./pages/users/AdminAccountList";
+import AdminAccessPage from "./pages/admin-access/AdminAccessPage";
 import Settings from "./pages/settings/Settings";
 import { APP_ROUTES } from "./constants/routes";
 import { ROLES } from "./constants/roles";
@@ -74,6 +75,7 @@ function App() {
                 path="employees"
                 element={
                   <RoleRoute
+                    permissions={["EMPLOYEE_VIEW"]}
                     roles={[
                       ROLES.SUPER_ADMIN,
                       ROLES.ADMIN,
@@ -90,6 +92,7 @@ function App() {
                 path="employees/new"
                 element={
                   <RoleRoute
+                    permissions={["EMPLOYEE_CREATE"]}
                     roles={[
                       ROLES.SUPER_ADMIN,
                       ROLES.ADMIN,
@@ -106,6 +109,7 @@ function App() {
                 path="employees/:id"
                 element={
                   <RoleRoute
+                    permissions={["EMPLOYEE_VIEW", "EMPLOYEE_UPDATE"]}
                     roles={[
                       ROLES.SUPER_ADMIN,
                       ROLES.ADMIN,
@@ -122,6 +126,7 @@ function App() {
                 path="employees/:id/edit"
                 element={
                   <RoleRoute
+                    permissions={["EMPLOYEE_UPDATE"]}
                     roles={[
                       ROLES.SUPER_ADMIN,
                       ROLES.ADMIN,
@@ -151,22 +156,44 @@ function App() {
                 }
               />
 
-              <Route path="attendance" element={<AttendanceList />} />
-              <Route path="leave" element={<LeaveList />} />
+              <Route
+                path="attendance"
+                element={
+                  <RoleRoute permissions={["ATTENDANCE_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR, ROLES.EMPLOYEE]}>
+                    <AttendanceList />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="leave"
+                element={
+                  <RoleRoute permissions={["LEAVE_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR, ROLES.EMPLOYEE]}>
+                    <LeaveList />
+                  </RoleRoute>
+                }
+              />
               <Route
                 path="leave-types"
                 element={
-                  <RoleRoute roles={[ROLES.ADMIN]}>
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
                     <LeaveTypeList />
                   </RoleRoute>
                 }
               />
-              <Route path="payroll" element={<PayrollList />} />
+              <Route
+                path="payroll"
+                element={
+                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                    <PayrollList />
+                  </RoleRoute>
+                }
+              />
 
               <Route
                 path="shifts"
                 element={
                   <RoleRoute
+                    permissions={["SHIFT_MANAGE"]}
                     roles={[
                       ROLES.SUPER_ADMIN,
                       ROLES.ADMIN,
@@ -183,6 +210,7 @@ function App() {
                 path="roster"
                 element={
                   <RoleRoute
+                    permissions={["SHIFT_MANAGE"]}
                     roles={[
                       ROLES.SUPER_ADMIN,
                       ROLES.ADMIN,
@@ -204,8 +232,22 @@ function App() {
               }
             /> */}
 
-              <Route path="departments" element={<DepartmentList />} />
-              <Route path="designations" element={<DesignationList />} />
+              <Route
+                path="departments"
+                element={
+                  <RoleRoute permissions={["DEPARTMENT_MANAGE"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
+                    <DepartmentList />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="designations"
+                element={
+                  <RoleRoute permissions={["DESIGNATION_MANAGE"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
+                    <DesignationList />
+                  </RoleRoute>
+                }
+              />
 
               <Route
                 path="companies"
@@ -215,12 +257,20 @@ function App() {
                   </RoleRoute>
                 }
               />
-              <Route path="branches" element={<BranchList />} />
+              <Route
+                path="branches"
+                element={
+                  <RoleRoute permissions={["BRANCH_MANAGE"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+                    <BranchList />
+                  </RoleRoute>
+                }
+              />
 
               <Route
                 path="users"
                 element={
                   <RoleRoute
+                    permissions={["USER_MANAGE"]}
                     roles={[
                       ROLES.SUPER_ADMIN,
                       ROLES.ADMIN,
@@ -237,9 +287,19 @@ function App() {
                 path="admin-accounts"
                 element={
                   <RoleRoute
+                    permissions={["USER_MANAGE"]}
                     roles={[ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR]}
                   >
                     <AdminAccountList />
+                  </RoleRoute>
+                }
+              />
+
+              <Route
+                path="admin-access"
+                element={
+                  <RoleRoute permissions={["ROLE_MANAGE"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+                    <AdminAccessPage />
                   </RoleRoute>
                 }
               />

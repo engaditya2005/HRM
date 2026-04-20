@@ -216,7 +216,7 @@ const LeaveTypeList = () => {
     },
   ];
 
-  if (!hasRole('ADMIN')) {
+  if (!hasRole('SUPER_ADMIN', 'ADMIN')) {
     return (
       <div className="flex items-center justify-center h-64">
         <p className="text-slate-500">You don't have access to this page.</p>

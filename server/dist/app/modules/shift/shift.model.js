@@ -140,8 +140,8 @@ const shiftSchema = new mongoose_1.Schema({
 }, {
     timestamps: true,
 });
-shiftSchema.index({ company: 1, name: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
-shiftSchema.index({ company: 1, code: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
+shiftSchema.index({ company: 1, branch: 1, name: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
+shiftSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
 shiftSchema.index({ company: 1, branch: 1, isActive: 1 });
 const Shift = mongoose_1.default.model("Shift", shiftSchema);
 exports.default = Shift;

@@ -76,10 +76,11 @@ const normalizeRole = (role?: string | null) =>
   (role || "").toUpperCase().replace(/[\s-]+/g, "_");
 
 const Dashboard = () => {
-  const { user } = useAuthStore();
+  const { user, hasPermission } = useAuthStore();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const userRole = normalizeRole(user?.role);
+  const hasCustomAdminRole = !!user?.adminRole;
 
   const isSuperAdmin = userRole === "SUPER_ADMIN";
   const isAdmin = userRole === "ADMIN";
@@ -87,6 +88,16 @@ const Dashboard = () => {
     userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN";
   const isHR = userRole === "HR";
   const isEmployee = userRole === "EMPLOYEE";
+  const canShowAdminEmployees =
+    !hasCustomAdminRole || hasPermission("EMPLOYEE_VIEW");
+  const canShowAdminBranches =
+    !hasCustomAdminRole || hasPermission("BRANCH_MANAGE");
+  const canShowAdminDepartments =
+    !hasCustomAdminRole || hasPermission("DEPARTMENT_MANAGE");
+  const canShowAdminLeaves =
+    !hasCustomAdminRole || hasPermission("LEAVE_VIEW");
+  const canShowAdminBranchAdmins =
+    !hasCustomAdminRole || hasPermission("USER_MANAGE");
 
   const endpointCandidates = useMemo(() => {
     switch (userRole) {
@@ -212,42 +223,54 @@ const Dashboard = () => {
 
       {isAdmin && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-          <StatCard
-            title="Employees"
-            value={stats.totalEmployees || 0}
-            icon={<Users className="w-5 h-5" />}
-            colorClass="bg-blue-500/20 text-blue-500 dark:text-blue-400"
-          />
-          <StatCard
-            title="Active Employees"
-            value={stats.activeEmployees || 0}
-            icon={<UserCheck className="w-5 h-5" />}
-            colorClass="bg-green-500/20 text-green-500 dark:text-green-400"
-          />
-          <StatCard
-            title="Branches"
-            value={stats.totalBranches || 0}
-            icon={<GitBranch className="w-5 h-5" />}
-            colorClass="bg-purple-500/20 text-purple-500 dark:text-purple-400"
-          />
-          <StatCard
-            title="Departments"
-            value={stats.totalDepartments || 0}
-            icon={<Briefcase className="w-5 h-5" />}
-            colorClass="bg-orange-500/20 text-orange-500 dark:text-orange-400"
-          />
-          <StatCard
-            title="Branch Admins"
-            value={stats.totalBranchAdmins || 0}
-            icon={<ShieldCheck className="w-5 h-5" />}
-            colorClass="bg-indigo-500/20 text-indigo-500 dark:text-indigo-400"
-          />
-          <StatCard
-            title="Pending Leaves"
-            value={stats.pendingLeaves || 0}
-            icon={<CalendarOff className="w-5 h-5" />}
-            colorClass="bg-rose-500/20 text-rose-500 dark:text-rose-400"
-          />
+          {canShowAdminEmployees && (
+            <>
+              <StatCard
+                title="Employees"
+                value={stats.totalEmployees || 0}
+                icon={<Users className="w-5 h-5" />}
+                colorClass="bg-blue-500/20 text-blue-500 dark:text-blue-400"
+              />
+              <StatCard
+                title="Active Employees"
+                value={stats.activeEmployees || 0}
+                icon={<UserCheck className="w-5 h-5" />}
+                colorClass="bg-green-500/20 text-green-500 dark:text-green-400"
+              />
+            </>
+          )}
+          {canShowAdminBranches && (
+            <StatCard
+              title="Branches"
+              value={stats.totalBranches || 0}
+              icon={<GitBranch className="w-5 h-5" />}
+              colorClass="bg-purple-500/20 text-purple-500 dark:text-purple-400"
+            />
+          )}
+          {canShowAdminDepartments && (
+            <StatCard
+              title="Departments"
+              value={stats.totalDepartments || 0}
+              icon={<Briefcase className="w-5 h-5" />}
+              colorClass="bg-orange-500/20 text-orange-500 dark:text-orange-400"
+            />
+          )}
+          {canShowAdminBranchAdmins && (
+            <StatCard
+              title="Branch Admins"
+              value={stats.totalBranchAdmins || 0}
+              icon={<ShieldCheck className="w-5 h-5" />}
+              colorClass="bg-indigo-500/20 text-indigo-500 dark:text-indigo-400"
+            />
+          )}
+          {canShowAdminLeaves && (
+            <StatCard
+              title="Pending Leaves"
+              value={stats.pendingLeaves || 0}
+              icon={<CalendarOff className="w-5 h-5" />}
+              colorClass="bg-rose-500/20 text-rose-500 dark:text-rose-400"
+            />
+          )}
         </div>
       )}
 
@@ -420,7 +443,7 @@ const Dashboard = () => {
           </Card>
         )}
 
-        {(isSuperAdmin || isAdmin) &&
+        {(isSuperAdmin || canShowAdminBranchAdmins) &&
           Array.isArray(data.recentBranchAdmins) && (
             <Card>
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">

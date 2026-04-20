@@ -42,6 +42,34 @@ type AttendanceSummary = {
   averageHours: number;
 };
 
+type LeaveBalanceItem = {
+  _id: string;
+  totalLeaves?: number;
+  usedLeaves?: number;
+  remainingLeaves?: number;
+  leaveType?: {
+    _id?: string;
+    name?: string;
+    code?: string;
+    description?: string;
+  } | null;
+};
+
+type LeaveItem = {
+  _id: string;
+  leaveTypeName?: string;
+  status?: string;
+  startDate?: string;
+  endDate?: string;
+  totalDays?: number;
+  reason?: string;
+  leaveType?: {
+    _id?: string;
+    name?: string;
+    code?: string;
+  } | null;
+};
+
 const EmployeeSelfDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckInLoading, setIsCheckInLoading] = useState(false);
@@ -50,6 +78,8 @@ const EmployeeSelfDashboard = () => {
   const [todayShift, setTodayShift] = useState<any>(null);
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null);
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
+  const [leaveBalance, setLeaveBalance] = useState<LeaveBalanceItem[]>([]);
+  const [recentLeaves, setRecentLeaves] = useState<LeaveItem[]>([]);
   const [breakTimer, setBreakTimer] = useState<string>('00:00:00');
   const [isBreakButtonDisabled, setIsBreakButtonDisabled] = useState(false);
   const [breakCooldownSeconds, setBreakCooldownSeconds] = useState(0);
@@ -86,10 +116,12 @@ const EmployeeSelfDashboard = () => {
       const month = now.getMonth() + 1;
       const year = now.getFullYear();
 
-      const [profileRes, todayRes, attendanceRes] = await Promise.all([
+      const [profileRes, todayRes, attendanceRes, leavesRes, balanceRes] = await Promise.all([
         api.get('/employees/me'),
         api.get('/attendance/today').catch(() => ({ data: { data: null } })),
         api.get(`/attendance/my?month=${month}&year=${year}`),
+        api.get(`/leaves/my?year=${year}`).catch(() => ({ data: { data: [] } })),
+        api.get(`/leaves/balance?year=${year}`).catch(() => ({ data: { data: [] } })),
       ]);
 
       const profile: Employee = profileRes.data.data;
@@ -99,6 +131,8 @@ const EmployeeSelfDashboard = () => {
       setTodayShift(todayData?.shift || null);
       setAttendanceSummary(attendanceRes.data.data.summary);
       setAttendanceList(attendanceRes.data.data.attendances || []);
+      setRecentLeaves(Array.isArray(leavesRes.data.data) ? leavesRes.data.data.slice(0, 5) : []);
+      setLeaveBalance(Array.isArray(balanceRes.data.data) ? balanceRes.data.data : []);
 
       reset({
         firstName: profile.firstName || '',
@@ -460,30 +494,88 @@ const EmployeeSelfDashboard = () => {
         </Card>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <Card variant="stat" padding="sm">
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Present</p>
-          <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.present || 0}</p>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Attendance</h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <Card variant="stat" padding="sm">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Present</p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.present || 0}</p>
+            </Card>
+            <Card variant="stat" padding="sm">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Absent</p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.absent || 0}</p>
+            </Card>
+            <Card variant="stat" padding="sm">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Late</p>
+              <p className="text-2xl font-bold text-rose-500 mt-1">{attendanceSummary?.late || 0}</p>
+            </Card>
+            <Card variant="stat" padding="sm">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Half Day</p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.halfDay || 0}</p>
+            </Card>
+            <Card variant="stat" padding="sm">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">On Leave</p>
+              <p className="text-2xl font-bold text-blue-600 mt-1">{attendanceSummary?.onLeave || 0}</p>
+            </Card>
+            <Card variant="stat" padding="sm">
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Avg Hours</p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.averageHours || 0}</p>
+            </Card>
+          </div>
         </Card>
-        <Card variant="stat" padding="sm">
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Today's Work</p>
-          <p className="text-2xl font-bold text-emerald-600 mt-1">{todayAttendance?.totalHours || 0}h</p>
-        </Card>
-        <Card variant="stat" padding="sm">
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Today's Break</p>
-          <p className="text-2xl font-bold text-amber-600 mt-1">{todayAttendance?.breakDuration || 0}m</p>
-        </Card>
-        <Card variant="stat" padding="sm">
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Absent</p>
-          <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.absent || 0}</p>
-        </Card>
-        <Card variant="stat" padding="sm">
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Late</p>
-          <p className="text-2xl font-bold text-rose-500 mt-1">{attendanceSummary?.late || 0}</p>
-        </Card>
-        <Card variant="stat" padding="sm">
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Avg Hours</p>
-          <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.averageHours || 0}</p>
+
+        <Card>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Leave</h2>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              {leaveBalance.slice(0, 4).map((item) => (
+                <Card key={item._id} variant="stat" padding="sm">
+                  <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                    {item.leaveType?.code || item.leaveType?.name || 'Leave'}
+                  </p>
+                  <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                    {item.remainingLeaves ?? 0}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    of {item.totalLeaves ?? 0} remaining
+                  </p>
+                </Card>
+              ))}
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2">Recent Leaves</p>
+              <div className="space-y-2">
+                {recentLeaves.length === 0 && (
+                  <p className="text-sm text-slate-500">No leave requests found</p>
+                )}
+                {recentLeaves.map((leave) => (
+                  <Card key={leave._id} variant="list-item" padding="sm" className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {leave.leaveType?.name || leave.leaveTypeName || 'Leave'}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {leave.startDate ? new Date(leave.startDate).toLocaleDateString() : '-'} to {leave.endDate ? new Date(leave.endDate).toLocaleDateString() : '-'}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        leave.status === 'Approved'
+                          ? 'success'
+                          : leave.status === 'Rejected'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                      size="sm"
+                    >
+                      {leave.status || 'Pending'}
+                    </Badge>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          </div>
         </Card>
       </div>
 

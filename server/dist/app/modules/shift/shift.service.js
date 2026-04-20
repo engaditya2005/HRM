@@ -19,9 +19,16 @@ class ShiftService {
         else if (!ctx.tenantId) {
             throw new AppError_1.default(axios_1.HttpStatusCode.Forbidden, "Forbidden", "Tenant context is required");
         }
-        const code = (_a = payload.code) === null || _a === void 0 ? void 0 : _a.toUpperCase();
-        const existingName = payload.name
-            ? await this.repo.findByName(ctx, payload.name)
+        const shiftPayload = { ...payload };
+        if (ctx.role === roles_constant_1.USER_ROLES.ADMIN) {
+            delete shiftPayload.branch;
+        }
+        else if (ctx.branchId) {
+            shiftPayload.branch = ctx.branchId;
+        }
+        const code = (_a = shiftPayload.code) === null || _a === void 0 ? void 0 : _a.toUpperCase();
+        const existingName = shiftPayload.name
+            ? await this.repo.findByName(ctx, shiftPayload.name)
             : null;
         if (existingName) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this name already exists!");
@@ -30,11 +37,11 @@ class ShiftService {
         if (existingCode) {
             throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this code already exists!");
         }
-        if (payload.isDefault) {
+        if (shiftPayload.isDefault) {
             await this.repo.unsetDefault(ctx);
         }
         const shift = await this.repo.create(ctx, {
-            ...payload,
+            ...shiftPayload,
             code,
             createdBy: ctx.userId,
         });
@@ -63,25 +70,32 @@ class ShiftService {
         return shift;
     }
     static async updateShift(ctx, _id, payload) {
+        const shiftPayload = { ...payload };
+        if (ctx.role === roles_constant_1.USER_ROLES.ADMIN) {
+            delete shiftPayload.branch;
+        }
+        else if (ctx.branchId) {
+            shiftPayload.branch = ctx.branchId;
+        }
         const existingShift = await this.getShiftById(ctx, _id);
-        if (payload.name) {
-            const duplicateName = await this.repo.findByName(ctx, payload.name, _id);
+        if (shiftPayload.name) {
+            const duplicateName = await this.repo.findByName(ctx, shiftPayload.name, _id);
             if (duplicateName) {
                 throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this name already exists!");
             }
         }
-        if (payload.code) {
-            const nextCode = payload.code.toUpperCase();
+        if (shiftPayload.code) {
+            const nextCode = shiftPayload.code.toUpperCase();
             const duplicateCode = await this.repo.findByCode(ctx, nextCode, _id);
             if (duplicateCode) {
                 throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Shift with this code already exists!");
             }
-            payload.code = nextCode;
+            shiftPayload.code = nextCode;
         }
-        if (payload.isDefault) {
+        if (shiftPayload.isDefault) {
             await this.repo.unsetDefault(ctx);
         }
-        const updated = await this.repo.updateById(ctx, _id, payload);
+        const updated = await this.repo.updateById(ctx, _id, shiftPayload);
         if (!updated)
             return existingShift;
         // Keep response shape consistent with previous controller/service.

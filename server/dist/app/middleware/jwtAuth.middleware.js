@@ -9,6 +9,24 @@ const mongoose_1 = require("mongoose");
 const env_config_1 = require("../../core/config/env.config");
 const user_model_1 = __importDefault(require("../modules/user/user.model"));
 const roles_constant_1 = require("../../shared/constants/roles.constant");
+function mergeAdminPermissions(user) {
+    var _a;
+    const rolePermissions = Array.isArray((_a = user === null || user === void 0 ? void 0 : user.adminRole) === null || _a === void 0 ? void 0 : _a.permissions)
+        ? user.adminRole.permissions
+        : null;
+    const directPermissions = Array.isArray(user === null || user === void 0 ? void 0 : user.permissions) ? user.permissions : [];
+    if (rolePermissions) {
+        return [...new Set(rolePermissions)];
+    }
+    return [...new Set(directPermissions)];
+}
+function resolveEffectiveRole(user) {
+    const normalizedRole = (0, roles_constant_1.normalizeUserRole)(user === null || user === void 0 ? void 0 : user.role);
+    if ((user === null || user === void 0 ? void 0 : user.adminRole) && normalizedRole !== "SUPER_ADMIN") {
+        return "ADMIN";
+    }
+    return normalizedRole !== null && normalizedRole !== void 0 ? normalizedRole : user === null || user === void 0 ? void 0 : user.role;
+}
 const verifyToken = async (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
@@ -47,8 +65,14 @@ const verifyToken = async (req, res, next) => {
                 message: "Unauthorized: Session invalid. Please log in again.",
             });
         }
-        const normalizedRole = (0, roles_constant_1.normalizeUserRole)(user.role);
-        res.locals.user = normalizedRole ? { ...user, role: normalizedRole } : user;
+        const normalizedRole = resolveEffectiveRole(user);
+        const mergedPermissions = mergeAdminPermissions(user);
+        const adminRoleName = typeof user.adminRole === "object" && user.adminRole && "name" in user.adminRole
+            ? user.adminRole.name
+            : undefined;
+        res.locals.user = normalizedRole
+            ? { ...user, role: normalizedRole, permissions: mergedPermissions, roleLabel: adminRoleName }
+            : { ...user, permissions: mergedPermissions, roleLabel: adminRoleName };
         if (decoded.impersonatorId) {
             res.locals.impersonatorId = decoded.impersonatorId;
         }
@@ -100,18 +124,24 @@ const checkPermission = (requiredPermission) => {
             });
         }
         const userRole = (_a = (0, roles_constant_1.normalizeUserRole)(user.role)) !== null && _a !== void 0 ? _a : user.role;
+        const hasCustomAdminRole = !!user.adminRole;
         if (userRole === "SUPER_ADMIN" ||
-            userRole === "ADMIN" ||
-            userRole === "HR") {
+            (!hasCustomAdminRole &&
+                (userRole === "ADMIN" ||
+                    userRole === "HR" ||
+                    userRole === "BRANCH_ADMIN" ||
+                    userRole === "JUNIOR_ADMIN"))) {
             return next();
         }
-        if ((userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
+        if (!hasCustomAdminRole &&
+            (userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
             (requiredPermission === "EMPLOYEE_VIEW" ||
                 requiredPermission === "ATTENDANCE_VIEW" ||
                 requiredPermission === "EMPLOYEE_UPDATE")) {
             return next();
         }
-        if ((userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
+        if (!hasCustomAdminRole &&
+            (userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
             (requiredPermission === "ATTENDANCE_VIEW" || requiredPermission === "ATTENDANCE_MARK")) {
             return next();
         }

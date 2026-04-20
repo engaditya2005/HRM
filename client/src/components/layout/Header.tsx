@@ -21,11 +21,16 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 
 const AppHeader = () => {
-  const { user, logout, isSwitched, originalUser, switchBack } = useAuthStore();
+  const { user, logout, isSwitched, originalUser, switchBack, hasPermission } = useAuthStore();
   const navigate = useNavigate();
   const [showSwitchModal, setShowSwitchModal] = useState(false);
-  const canSwitchAccounts = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN;
-  const roleLabel = user?.role === ROLES.JUNIOR_ADMIN ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' ');
+  const isCustomAdminRole = !!user?.adminRole;
+  const canSwitchAccounts =
+    user?.role === ROLES.SUPER_ADMIN ||
+    (user?.role === ROLES.ADMIN && !isCustomAdminRole);
+  const roleLabel =
+    user?.roleLabel ||
+    (user?.role === ROLES.JUNIOR_ADMIN ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' '));
   const companyName = typeof user?.company === 'string' ? '' : user?.company?.name;
   const branchName = typeof user?.branch === 'string' ? '' : user?.branch?.name;
   const dashboardTitle =
@@ -34,7 +39,7 @@ const AppHeader = () => {
       : user?.role === ROLES.ADMIN
         ? companyName || 'Company Admin Dashboard'
         : user?.role === ROLES.JUNIOR_ADMIN || user?.role === ROLES.BRANCH_ADMIN
-          ? branchName || 'Branch Admin Dashboard'
+          ? user?.roleLabel || branchName || 'Branch Admin Dashboard'
           : user?.role === ROLES.HR
             ? 'HR Dashboard'
             : user?.role === ROLES.EMPLOYEE
@@ -157,10 +162,10 @@ const AppHeader = () => {
                 Switch Back to {originalUser?.name}
               </DropdownMenuItem>
             )}
-            {(user?.role === ROLES.ADMIN || user?.role === ROLES.BRANCH_ADMIN || user?.role === ROLES.HR) && (
-              <DropdownMenuItem onClick={() => navigate(APP_ROUTES.ADMIN_ACCOUNTS)}>
+            {hasPermission("ROLE_MANAGE") && (
+              <DropdownMenuItem onClick={() => navigate(APP_ROUTES.ADMIN_ACCESS)}>
                 <Users className="w-4 h-4" />
-                Admin Accounts
+                Admin Access
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => navigate(APP_ROUTES.SETTINGS)}>

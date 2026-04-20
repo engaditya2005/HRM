@@ -88,7 +88,7 @@ const CompanyRoster = () => {
             const [rosterRes, empRes, shiftRes] = await Promise.all([
                 api.get('/rosters', { params }),
                 api.get('/employees', { params: { limit: '50', ...(selectedBranch ? { branch: selectedBranch } : {}), ...(selectedDept ? { department: selectedDept } : {}) } }),
-                api.get('/shifts/dropdown'),
+                api.get('/shifts/dropdown', { params: { ...(selectedBranch ? { branch: selectedBranch } : {}) } }),
             ]);
 
             const rosterData = rosterRes.data.data;

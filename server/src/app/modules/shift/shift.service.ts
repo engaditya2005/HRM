@@ -26,10 +26,18 @@ export class ShiftService {
       );
     }
 
-    const code = payload.code?.toUpperCase();
+    const shiftPayload: Partial<IShift> = { ...payload };
 
-    const existingName = payload.name
-      ? await this.repo.findByName(ctx, payload.name)
+    if (ctx.role === USER_ROLES.ADMIN) {
+      delete shiftPayload.branch;
+    } else if (ctx.branchId) {
+      shiftPayload.branch = ctx.branchId as any;
+    }
+
+    const code = shiftPayload.code?.toUpperCase();
+
+    const existingName = shiftPayload.name
+      ? await this.repo.findByName(ctx, shiftPayload.name)
       : null;
 
     if (existingName) {
@@ -50,12 +58,12 @@ export class ShiftService {
       );
     }
 
-    if (payload.isDefault) {
+    if (shiftPayload.isDefault) {
       await this.repo.unsetDefault(ctx);
     }
 
     const shift = await this.repo.create(ctx, {
-      ...payload,
+      ...shiftPayload,
       code,
       createdBy: ctx.userId,
     });
@@ -109,10 +117,22 @@ export class ShiftService {
     _id: string | Types.ObjectId,
     payload: Partial<IShift>
   ) {
+    const shiftPayload: Partial<IShift> = { ...payload };
+
+    if (ctx.role === USER_ROLES.ADMIN) {
+      delete shiftPayload.branch;
+    } else if (ctx.branchId) {
+      shiftPayload.branch = ctx.branchId as any;
+    }
+
     const existingShift = await this.getShiftById(ctx, _id);
 
-    if (payload.name) {
-      const duplicateName = await this.repo.findByName(ctx, payload.name, _id);
+    if (shiftPayload.name) {
+      const duplicateName = await this.repo.findByName(
+        ctx,
+        shiftPayload.name,
+        _id
+      );
 
       if (duplicateName) {
         throw new AppError(
@@ -123,8 +143,8 @@ export class ShiftService {
       }
     }
 
-    if (payload.code) {
-      const nextCode = payload.code.toUpperCase();
+    if (shiftPayload.code) {
+      const nextCode = shiftPayload.code.toUpperCase();
       const duplicateCode = await this.repo.findByCode(ctx, nextCode, _id);
 
       if (duplicateCode) {
@@ -134,14 +154,14 @@ export class ShiftService {
           "Shift with this code already exists!"
         );
       }
-      payload.code = nextCode;
+      shiftPayload.code = nextCode;
     }
 
-    if (payload.isDefault) {
+    if (shiftPayload.isDefault) {
       await this.repo.unsetDefault(ctx);
     }
 
-    const updated = await this.repo.updateById(ctx, _id, payload);
+    const updated = await this.repo.updateById(ctx, _id, shiftPayload);
     if (!updated) return existingShift;
 
     // Keep response shape consistent with previous controller/service.

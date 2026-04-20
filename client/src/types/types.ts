@@ -6,8 +6,10 @@ export interface AuthUser {
   email: string;
   phone?: string;
   role: Role;
+  roleLabel?: string;
   company?: string | { _id: string; name?: string; phone?: string };
   branch?: string | { _id: string; name?: string; phone?: string };
+  adminRole?: { _id: string; name: string; permissions?: string[] } | string | null;
   permissions?: string[];
   isActive?: boolean;
 }

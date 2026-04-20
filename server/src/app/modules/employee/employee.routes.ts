@@ -82,6 +82,7 @@ export function createEmployeeRoutes(cache: CacheService): Router {
     authorizeRoles(
       USER_ROLES.ADMIN,
       USER_ROLES.BRANCH_ADMIN,
+      USER_ROLES.JUNIOR_ADMIN,
       USER_ROLES.HR
     ),
     checkPermission(PERMISSIONS.EMPLOYEE_UPDATE),

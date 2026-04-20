@@ -7,6 +7,7 @@ const mongoose_1 = __importDefault(require("mongoose"));
 const dotenv_1 = __importDefault(require("dotenv"));
 const app_1 = __importDefault(require("./app"));
 const attendance_cron_1 = require("./app/jobs/attendance.cron");
+const migration_runner_1 = require("./core/database/migration.runner");
 dotenv_1.default.config();
 async function main() {
     try {
@@ -14,6 +15,8 @@ async function main() {
         const dbUrl = process.env.DATABASE_URL || "mongodb://localhost:27017/hrm";
         await mongoose_1.default.connect(dbUrl);
         console.log("MongoDB Connected Successfully");
+        await (0, migration_runner_1.runMigrations)();
+        console.log("Database migrations completed");
         // Start Cron Jobs
         (0, attendance_cron_1.startAttendanceCron)();
         // Start Express server

@@ -24,6 +24,7 @@ const payroll_routes_1 = require("../modules/payroll/payroll.routes");
 const dashboard_routes_1 = require("../modules/dashboard/dashboard.routes");
 const branchAdmin_routes_1 = __importDefault(require("../modules/branch-admin/branchAdmin.routes"));
 const breakShift_routes_1 = __importDefault(require("../modules/breakshift/breakShift.routes"));
+const adminRole_routes_1 = require("../modules/admin-access/adminRole.routes");
 function createAppRoutes(cache) {
     const router = (0, express_1.Router)();
     router.get("/health", (_req, res) => {
@@ -52,6 +53,7 @@ function createAppRoutes(cache) {
     router.use("/payroll", (0, payroll_routes_1.createPayrollRoutes)(cache));
     router.use("/dashboard", (0, dashboard_routes_1.createDashboardRoutes)(cache));
     router.use("/branch-admin", branchAdmin_routes_1.default);
+    router.use("/admin-access", (0, adminRole_routes_1.createAdminRoleRoutes)(cache));
     router.use("/break-attendance", breakShift_routes_1.default);
     return router;
 }

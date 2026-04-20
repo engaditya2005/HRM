@@ -38,8 +38,11 @@ export const normalizeAuthUser = (input: unknown): AuthUser | null => {
   const candidate = input as RawAuthUser;
   const normalizedId = candidate._id || candidate.id;
   const normalizedRole = normalizeRole(candidate.role);
+  const hasCustomAdminRole =
+    !!candidate.adminRole && typeof candidate.adminRole === "object";
+  const effectiveRole = hasCustomAdminRole ? ROLES.ADMIN : normalizedRole;
 
-  if (!normalizedId || !candidate.name || !candidate.email || !normalizedRole) {
+  if (!normalizedId || !candidate.name || !candidate.email || !effectiveRole) {
     return null;
   }
 
@@ -48,10 +51,20 @@ export const normalizeAuthUser = (input: unknown): AuthUser | null => {
     name: candidate.name,
     email: candidate.email,
     phone: candidate.phone,
-    role: normalizedRole,
+    role: effectiveRole,
+    roleLabel:
+      typeof candidate.roleLabel === "string"
+        ? candidate.roleLabel
+        : typeof candidate.adminRole === "object" && candidate.adminRole
+          ? candidate.adminRole.name
+          : undefined,
     company: candidate.company,
     branch: candidate.branch,
-    permissions: candidate.permissions ?? [],
+    adminRole: candidate.adminRole as AuthUser["adminRole"],
+    permissions:
+      typeof candidate.adminRole === "object" && candidate.adminRole
+        ? candidate.adminRole.permissions ?? []
+        : candidate.permissions ?? [],
     isActive: candidate.isActive,
   };
 };

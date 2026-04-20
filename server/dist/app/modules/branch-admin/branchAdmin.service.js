@@ -83,9 +83,6 @@ class BranchAdminService {
         if (!payload.employee) {
             throw new Error("Employee profile is required when role is EMPLOYEE");
         }
-        if (!branchId) {
-            throw new Error("Branch is required to create an employee");
-        }
         const createdUser = await user_model_1.default.create({
             name: payload.name,
             email: normalizedEmail,
@@ -94,7 +91,7 @@ class BranchAdminService {
             role: roles_constant_1.USER_ROLES.EMPLOYEE,
             permissions: [],
             company: companyId,
-            branch: branchId,
+            ...(branchId ? { branch: branchId } : {}),
         });
         try {
             const joinDate = new Date(payload.employee.joiningDate);
@@ -229,7 +226,9 @@ class BranchAdminService {
                     ...data,
                     employeeId,
                     company: new mongoose_1.Types.ObjectId(companyId.toString()),
-                    branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+                    ...(branchId
+                        ? { branch: new mongoose_1.Types.ObjectId(branchId.toString()) }
+                        : {}),
                     basicSalary: (salary === null || salary === void 0 ? void 0 : salary.basic) || data.basicSalary || 0,
                     joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
                 });
@@ -237,7 +236,7 @@ class BranchAdminService {
                 logger_util_1.logger.info({
                     employeeId: saved._id.toString(),
                     employeeCode: employeeId,
-                    branch: branchId.toString(),
+                    ...(branchId ? { branch: branchId.toString() } : {}),
                 }, "Employee created by branch admin");
                 return saved;
             }

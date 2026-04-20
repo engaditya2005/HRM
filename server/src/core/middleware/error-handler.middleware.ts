@@ -37,6 +37,32 @@ export function globalErrorHandler(
     return;
   }
 
+  const legacyAppError = err as Error & {
+    statusCode?: number;
+    errorMessage?: string;
+    code?: string;
+    isOperational?: boolean;
+  };
+
+  if (typeof legacyAppError.statusCode === "number") {
+    const message = legacyAppError.errorMessage || legacyAppError.message;
+
+    if (legacyAppError.statusCode >= 500) {
+      logger.error({ ...logContext, err }, "Server error");
+    } else {
+      logger.warn({ ...logContext, err }, "Client error");
+    }
+
+    ApiResponse.error(
+      res,
+      legacyAppError.statusCode,
+      message,
+      undefined,
+      legacyAppError.code || "APP_ERROR"
+    );
+    return;
+  }
+
   if (err.name === "CastError") {
     ApiResponse.error(res, 400, "Invalid ID format", undefined, "INVALID_ID");
     return;

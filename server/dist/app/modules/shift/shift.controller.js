@@ -111,7 +111,7 @@ ShiftController.getShiftDropdown = (0, catchAsync_1.catchAsync)(async (req, res)
     const rawBranch = Array.isArray(branchQuery) ? branchQuery[0] : branchQuery;
     const finalBranchId = typeof rawBranch === "string" ? rawBranch : undefined;
     const filter = {};
-    if (ctx.role === "SUPER_ADMIN" && finalBranchId) {
+    if ((ctx.role === "SUPER_ADMIN" || ctx.role === "ADMIN") && finalBranchId) {
         filter.branch = finalBranchId;
     }
     const shifts = await shift_service_1.ShiftService.getShiftDropdown(ctx, filter);

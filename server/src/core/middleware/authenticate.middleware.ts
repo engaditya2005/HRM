@@ -9,6 +9,27 @@ import { logger } from "../utils/logger.util";
 import User from "@app/modules/user/user.model";
 import { normalizeUserRole } from "../../shared/constants/roles.constant";
 
+function mergeAdminPermissions(user: any) {
+  const rolePermissions = Array.isArray(user?.adminRole?.permissions)
+    ? user.adminRole.permissions
+    : null;
+  const directPermissions = Array.isArray(user?.permissions) ? user.permissions : [];
+
+  if (rolePermissions) {
+    return [...new Set(rolePermissions)];
+  }
+
+  return [...new Set(directPermissions)];
+}
+
+function resolveEffectiveRole(user: any) {
+  const normalizedRole = normalizeUserRole(user?.role);
+  if (user?.adminRole && normalizedRole !== "SUPER_ADMIN") {
+    return "ADMIN";
+  }
+  return normalizedRole ?? user?.role;
+}
+
 interface JwtPayload {
   userId: string;
   role: string;
@@ -63,6 +84,7 @@ export function createAuthenticateMiddleware(cache: CacheService) {
           .select(
             "+permissions +accessibleDepartments +allDepartmentsAccess"
           )
+          .populate("adminRole", "name permissions isActive")
           .lean()
           .exec();
 
@@ -84,8 +106,11 @@ export function createAuthenticateMiddleware(cache: CacheService) {
         );
       }
 
-      const normalizedRole = normalizeUserRole(user.role);
-      req.user = normalizedRole ? { ...user, role: normalizedRole } : user;
+      const normalizedRole = resolveEffectiveRole(user);
+      const mergedPermissions = mergeAdminPermissions(user);
+      req.user = normalizedRole
+        ? { ...user, role: normalizedRole, permissions: mergedPermissions, roleLabel: user.adminRole?.name }
+        : { ...user, permissions: mergedPermissions, roleLabel: user.adminRole?.name };
       next();
     } catch (err) {
       next(err);

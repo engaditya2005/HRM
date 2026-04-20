@@ -529,9 +529,11 @@ export interface User {
   name: string;
   email: string;
   role: Role;
+  roleLabel?: string;
   company?: Company;
   branch?: Branch;
   employee?: Employee;
+  adminRole?: string | { _id: string; name: string; permissions?: string[]; isActive?: boolean } | null;
   permissions?: string[];
   isActive: boolean;
   isDeleted?: boolean;

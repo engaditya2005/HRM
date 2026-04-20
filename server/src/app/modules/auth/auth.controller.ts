@@ -57,14 +57,32 @@ export class AuthController {
   });
 
   me = asyncHandler(async (req: Request, res: Response) => {
+    const adminRolePermissions = Array.isArray((req.user as any).adminRole?.permissions)
+      ? (req.user as any).adminRole.permissions
+      : null;
+    const directPermissions = Array.isArray(req.user!.permissions) ? req.user!.permissions : [];
+    const effectivePermissions = adminRolePermissions
+      ? [...new Set(adminRolePermissions)]
+      : [...new Set(directPermissions)];
+
     return ApiResponse.ok(res, {
       id: req.user!._id.toString(),
       name: req.user!.name,
       email: req.user!.email,
       role: req.user!.role,
+      roleLabel: (req.user as any).adminRole?.name || (req.user as any).roleLabel,
       company: req.user!.company?.toString(),
       branch: req.user!.branch?.toString(),
-      permissions: req.user!.permissions || [],
+      permissions: effectivePermissions,
+      adminRole: (req.user as any).adminRole
+        ? {
+            id: (req.user as any).adminRole._id?.toString?.() || (req.user as any).adminRole.id,
+            name: (req.user as any).adminRole.name,
+            permissions: Array.isArray((req.user as any).adminRole.permissions)
+              ? (req.user as any).adminRole.permissions
+              : [],
+          }
+        : null,
     });
   });
 }

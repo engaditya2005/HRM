@@ -53,6 +53,11 @@ const userSchema = new Schema<IUserDocument, IUserModel>(
       type: [String],
       default: [],
     },
+    adminRole: {
+      type: Schema.Types.ObjectId,
+      ref: "AdminRole",
+      default: null,
+    },
     accessibleDepartments: [
       {
         type: Schema.Types.ObjectId,
@@ -206,6 +211,7 @@ userSchema.statics.findByEmailForAuth = function (
 ): Promise<IUserDocument | null> {
   return this.findOne({ email, isActive: true, isDeleted: false })
     .select("+password +failedLoginAttempts +lockUntil +refreshTokenHash")
+    .populate("adminRole", "name permissions isActive")
     .exec();
 };
 

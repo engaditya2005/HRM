@@ -14,6 +14,12 @@ export interface IUserDocument extends Document {
   company?: Types.ObjectId;
   branch?: Types.ObjectId;
   employee?: Types.ObjectId;
+  adminRole?: Types.ObjectId | {
+    _id: Types.ObjectId;
+    name: string;
+    permissions: string[];
+    isActive?: boolean;
+  } | null;
 
   permissions: string[];
   accessibleDepartments: Types.ObjectId[];

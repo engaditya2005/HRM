@@ -130,10 +130,6 @@ export class BranchAdminService {
       throw new Error("Employee profile is required when role is EMPLOYEE");
     }
 
-    if (!branchId) {
-      throw new Error("Branch is required to create an employee");
-    }
-
     const createdUser = await User.create({
       name: payload.name,
       email: normalizedEmail,
@@ -142,7 +138,7 @@ export class BranchAdminService {
       role: USER_ROLES.EMPLOYEE,
       permissions: [],
       company: companyId,
-      branch: branchId,
+      ...(branchId ? { branch: branchId } : {}),
     });
 
     try {
@@ -275,7 +271,7 @@ export class BranchAdminService {
   static async createEmployee(
     data: Partial<IEmployeeDocument>,
     companyId: string | Types.ObjectId,
-    branchId: string | Types.ObjectId
+    branchId?: string | Types.ObjectId | null
   ): Promise<IEmployeeDocument> {
     const year = new Date().getFullYear().toString().slice(-2);
     const prefix = `EMP${year}`;
@@ -315,7 +311,9 @@ export class BranchAdminService {
           ...data,
           employeeId,
           company: new Types.ObjectId(companyId.toString()),
-          branch: new Types.ObjectId(branchId.toString()),
+          ...(branchId
+            ? { branch: new Types.ObjectId(branchId.toString()) }
+            : {}),
           basicSalary: salary?.basic || data.basicSalary || 0,
           joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
         });
@@ -326,7 +324,7 @@ export class BranchAdminService {
           {
             employeeId: saved._id.toString(),
             employeeCode: employeeId,
-            branch: branchId.toString(),
+            ...(branchId ? { branch: branchId.toString() } : {}),
           },
           "Employee created by branch admin"
         );
