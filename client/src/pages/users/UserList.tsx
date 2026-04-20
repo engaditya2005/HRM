@@ -6,13 +6,25 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Input, Badge, Table, Modal, Select } from '../../components/ui';
-import type { User, Company, Branch, Employee } from '../../types';
-import api from '../../lib/api';
+import { getRefId, type User, type Company, type Branch, type Employee, type EntityRef } from '../../types';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 import { API_ROUTES } from '../../constants/routes';
 import { ROLES } from '../../constants/roles';
 
 const EMPLOYMENT_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Intern', 'Probation'] as const;
+const EMPLOYMENT_TYPE_LABELS: Record<string, (typeof EMPLOYMENT_TYPES)[number]> = {
+  'full-time': 'Full-Time',
+  'part-time': 'Part-Time',
+  contract: 'Contract',
+  intern: 'Intern',
+  probation: 'Probation',
+  'Full-Time': 'Full-Time',
+  'Part-Time': 'Part-Time',
+  Contract: 'Contract',
+  Intern: 'Intern',
+  Probation: 'Probation',
+};
 const STAFF_PERMISSION_OPTIONS = [
   { value: 'EMPLOYEE_CREATE', label: 'Employee Create' },
   { value: 'EMPLOYEE_VIEW', label: 'Employee View' },
@@ -55,9 +67,6 @@ interface OptionItem {
   label: string;
 }
 
-const getEntityId = (value: unknown) =>
-  typeof value === 'object' && value !== null ? (value as { _id?: string })._id : (value as string | undefined);
-
 const getRoleLabel = (role: string) => {
   if (role === 'ADMIN') return 'Company Admin';
   if (role === 'JUNIOR_ADMIN') return 'Junior Admin';
@@ -73,6 +82,7 @@ const getRoleBadgeVariant = (role: string): 'primary' | 'info' | 'success' => {
 };
 
 const UserList = () => {
+  const api = useApiClient();
   const { hasRole } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const isBranchAdmin = hasRole(ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN);
@@ -251,21 +261,25 @@ const UserList = () => {
     setEditingUser(u);
     setValue('name', u.name);
     setValue('email', u.email);
-    setValue('phone', (u as User & { phone?: string }).phone || u.employee?.phone || '');
+    const employeePhone = typeof u.employee === 'object' ? u.employee.phone : undefined;
+    setValue('phone', (u as User & { phone?: string }).phone || employeePhone || '');
     setValue('role', u.role as 'ADMIN' | 'JUNIOR_ADMIN' | 'HR' | 'EMPLOYEE');
-    setValue('company', getEntityId(u.company as unknown));
-    setValue('branch', getEntityId((u as User & { branch?: unknown }).branch));
-    setValue('employee', getEntityId((u as User & { employee?: unknown }).employee));
+    setValue('company', getRefId(u.company));
+    setValue('branch', getRefId(u.branch));
+    setValue('employee', getRefId(u.employee));
     setValue('permissions', u.permissions || []);
     if (u.employee && typeof u.employee === 'object') {
       setValue('employeeFirstName', u.employee.firstName);
       setValue('employeeLastName', u.employee.lastName);
       setValue('employeeEmail', u.employee.email);
       setValue('employeePhone', u.employee.phone);
-      setValue('employeeDepartment', getEntityId(u.employee.department as unknown));
-      setValue('employeeDesignation', getEntityId(u.employee.designation as unknown));
+      setValue('employeeDepartment', getRefId(u.employee.department as EntityRef<{ _id: string }>));
+      setValue('employeeDesignation', getRefId(u.employee.designation as EntityRef<{ _id: string }>));
       setValue('employeeJoiningDate', u.employee.joiningDate?.slice(0, 10));
-      setValue('employeeEmploymentType', u.employee.employmentType);
+      const normalizedEmploymentType = u.employee.employmentType
+        ? EMPLOYMENT_TYPE_LABELS[u.employee.employmentType]
+        : undefined;
+      setValue('employeeEmploymentType', normalizedEmploymentType);
     }
     setFormModal(true);
   };

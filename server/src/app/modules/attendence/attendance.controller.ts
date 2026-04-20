@@ -6,6 +6,7 @@ import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
 import { getDefaultTimeZone } from "../../utils/timezone";
+import { Types } from "mongoose";
 
 const getTimeZoneOffsetMinutes = (date: Date, timeZone: string) => {
   const utc = new Date(date.toLocaleString("en-US", { timeZone: "UTC" }));
@@ -30,7 +31,7 @@ const zonedDateTimeToUtc = (
 
 export class AttendanceController {
   static manualCheckIn = catchAsync(async (req, res) => {
-    const { employee: employeeId } = req.body;
+    const { employee: employeeId, checkInLocation } = req.body;
     const loggedInUser = res.locals.user;
 
     const employee = await Employee.findById(employeeId);
@@ -55,7 +56,7 @@ export class AttendanceController {
     }
 
     const attendance = await AttendanceService.checkIn(
-      { checkInMethod: "Manual" },
+      { checkInMethod: "Manual", checkInLocation },
       employee._id,
       loggedInUser._id
     );
@@ -69,7 +70,7 @@ export class AttendanceController {
   });
 
   static manualCheckOut = catchAsync(async (req, res) => {
-    const { employee: employeeId } = req.body;
+    const { employee: employeeId, checkOutLocation } = req.body;
     const loggedInUser = res.locals.user;
 
     const employee = await Employee.findById(employeeId);
@@ -94,7 +95,7 @@ export class AttendanceController {
     }
 
     const attendance = await AttendanceService.checkOut(
-      { checkOutMethod: "Manual" },
+      { checkOutMethod: "Manual", checkOutLocation },
       employee._id
     );
 
@@ -386,7 +387,16 @@ export class AttendanceController {
     const payload = req.body;
     const loggedInUser = res.locals.user;
 
-    const attendance = await AttendanceService.regularizeAttendance(id as any, payload, loggedInUser._id);
+    const attendanceId = Array.isArray(id) ? id[0] : id;
+    if (!attendanceId) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Attendance id is required");
+    }
+
+    const attendance = await AttendanceService.regularizeAttendance(
+      new Types.ObjectId(attendanceId),
+      payload,
+      loggedInUser._id
+    );
 
     sendResponse(res, {
       statusCode: httpStatus.OK,
@@ -408,7 +418,7 @@ export class AttendanceController {
 
     const targetDate = date ? new Date(date as string) : new Date();
 
-    const stats = await AttendanceService.getAttendanceStats(companyId as any, targetDate);
+    const stats = await AttendanceService.getAttendanceStats(new Types.ObjectId(String(companyId)), targetDate);
 
     sendResponse(res, {
       statusCode: httpStatus.OK,

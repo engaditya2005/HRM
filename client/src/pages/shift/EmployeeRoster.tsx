@@ -1,16 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { Calendar, CalendarCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
+import type { SVGProps } from 'react';
 import { Badge, Card } from '../../components/ui';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
+
+type EmployeeRosterItem = {
+  _id: string;
+  rosterDate: string;
+  status: 'Scheduled' | 'Week-Off' | 'On-Leave' | 'Holiday';
+  shift?: {
+    name: string;
+    startTime: string;
+    endTime: string;
+  };
+  notes?: string;
+};
 
 const EmployeeRoster = () => {
+  const api = useApiClient();
   const [isLoading, setIsLoading] = useState(true);
-  const [rosterList, setRosterList] = useState<any[]>([]);
+  const [rosterList, setRosterList] = useState<EmployeeRosterItem[]>([]);
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
-  const loadData = async (date: Date) => {
+  const loadData = useCallback(async (date: Date) => {
     setIsLoading(true);
     try {
       const month = date.getMonth() + 1;
@@ -26,11 +40,11 @@ const EmployeeRoster = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [api]);
 
   useEffect(() => {
     loadData(currentMonth);
-  }, [currentMonth]);
+  }, [currentMonth, loadData]);
 
   const handlePreviousMonth = () => {
     setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
@@ -135,7 +149,7 @@ const EmployeeRoster = () => {
 };
 
 // Quick helper
-function CalendarOff(props: any) {
+function CalendarOff(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       {...props}

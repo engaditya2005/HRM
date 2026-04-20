@@ -25,7 +25,7 @@ import {
 } from "../../components/ui";
 import LocationPicker from "../../components/LocationPicker";
 import type { Branch } from "../../types";
-import api from "../../lib/api";
+import { useApiClient } from "../../hooks/useApiClient";
 import { useAuthStore } from "../../store/authStore";
 import { API_ROUTES } from "../../constants/routes";
 import { ROLES } from "../../constants/roles";
@@ -71,13 +71,9 @@ const branchSchema = z.object({
 });
 
 type BranchForm = z.infer<typeof branchSchema>;
-type EditableBranch = Branch & {
-  latitude?: number;
-  longitude?: number;
-  radius?: number;
-};
 
 const BranchList = () => {
+  const api = useApiClient();
   const { user, hasRole } = useAuthStore();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [companies, setCompanies] = useState<
@@ -182,7 +178,7 @@ const BranchList = () => {
     }
   }, [user?._id, user?.role]);
 
-  const openEditModal = (branch: EditableBranch) => {
+  const openEditModal = (branch: Branch) => {
     setEditingBranch(branch);
     setValue("name", branch.name);
     setValue("code", branch.code);

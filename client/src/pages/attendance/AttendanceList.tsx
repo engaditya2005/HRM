@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Calendar,
   Clock,
@@ -11,39 +11,62 @@ import {
   Search,
   X,
   MapPin,
-} from 'lucide-react';
-import { format } from 'date-fns';
-import toast from 'react-hot-toast';
-import { Button, Card, Input, Badge, Table, Select } from '../../components/ui';
-import type { Attendance } from '../../types';
-import api from '../../lib/api';
-import { useAuthStore } from '../../store/authStore';
+} from "lucide-react";
+import { format } from "date-fns";
+import toast from "react-hot-toast";
+import { Button, Card, Input, Badge, Table, Select } from "../../components/ui";
+import type { Attendance, Department, Employee, EntityRef } from "../../types";
+import { useApiClient } from "../../hooks/useApiClient";
+import { useAuthStore } from "../../store/authStore";
+
+type DepartmentItem = {
+  _id: string;
+  name: string;
+};
+
+type AttendanceRecord = Attendance & {
+  employee: EntityRef<Employee>;
+  employeeName?: string;
+  employeeCode?: string;
+  department?: EntityRef<Department>;
+};
 
 const AttendanceList = () => {
+  const api = useApiClient();
   const { hasRole, user } = useAuthStore();
-  const [attendances, setAttendances] = useState<Attendance[]>([]);
+  const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(null);
+  const [todayAttendance, setTodayAttendance] =
+    useState<AttendanceRecord | null>(null);
   const [filters, setFilters] = useState({
-    startDate: format(new Date(), 'yyyy-MM-dd'),
-    endDate: format(new Date(), 'yyyy-MM-dd'),
-    status: '',
-    department: '',
+    startDate: format(new Date(), "yyyy-MM-dd"),
+    endDate: format(new Date(), "yyyy-MM-dd"),
+    status: "",
+    department: "",
   });
-  const [departments, setDepartments] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<DepartmentItem[]>([]);
   const [checkInLoading, setCheckInLoading] = useState(false);
   const [checkOutLoading, setCheckOutLoading] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
-
-  const isEmployee = user?.role === 'EMPLOYEE';
-  const canSearchEmployee = hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR');
-  const [employeeSearch, setEmployeeSearch] = useState('');
+  const userRole = user?.role;
+  const isEmployee = userRole === "EMPLOYEE";
+  const canManageAttendance =
+    userRole === "SUPER_ADMIN" ||
+    userRole === "ADMIN" ||
+    userRole === "JUNIOR_ADMIN" ||
+    userRole === "BRANCH_ADMIN" ||
+    userRole === "HR";
+  const canSearchEmployee =
+    userRole === "JUNIOR_ADMIN" ||
+    userRole === "BRANCH_ADMIN" ||
+    userRole === "HR";
+  const [employeeSearch, setEmployeeSearch] = useState("");
 
   const fetchAttendances = useCallback(async () => {
     setIsLoading(true);
     try {
-      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')) {
+      if (canManageAttendance) {
         const params = new URLSearchParams({
           startDate: filters.startDate,
           endDate: filters.endDate,
@@ -51,24 +74,38 @@ const AttendanceList = () => {
           ...(filters.department && { department: filters.department }),
         });
         const response = await api.get(`/attendance?${params}`);
-        setAttendances(response.data.data.attendances || response.data.data.data || response.data.data || []);
+        setAttendances(
+          response.data.data.attendances ||
+            response.data.data.data ||
+            response.data.data ||
+            [],
+        );
       } else {
         const date = new Date(filters.startDate || new Date());
         const month = date.getMonth() + 1;
         const year = date.getFullYear();
-        const response = await api.get(`/attendance/my?month=${month}&year=${year}`);
+        const response = await api.get(
+          `/attendance/my?month=${month}&year=${year}`,
+        );
         setAttendances(response.data.data.attendances || []);
       }
     } catch (error) {
-      console.error('Failed to fetch attendance:', error);
+      console.error("Failed to fetch attendance:", error);
     } finally {
       setIsLoading(false);
     }
-  }, [filters.startDate, filters.endDate, filters.status, filters.department, hasRole, isEmployee]);
+  }, [
+    api,
+    filters.startDate,
+    filters.endDate,
+    filters.status,
+    filters.department,
+    canManageAttendance,
+  ]);
 
   const fetchDepartments = useCallback(async () => {
     try {
-      const response = await api.get('/departments');
+      const response = await api.get("/departments");
       const payload = response.data?.data;
       if (Array.isArray(payload?.departments)) {
         setDepartments(payload.departments);
@@ -76,46 +113,47 @@ const AttendanceList = () => {
         setDepartments(payload);
       }
     } catch (error) {
-      console.error('Failed to fetch departments:', error);
+      console.error("Failed to fetch departments:", error);
     }
-  }, []);
+  }, [api]);
 
   /**
    * Helper: get display name for an attendance record.
    * Priority: populated employee object → snapshot employeeName → fallback
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const getEmpName = (a: any): string => {
-    if (typeof a.employee === 'object' && a.employee) {
-      return `${a.employee.firstName || ''} ${a.employee.lastName || ''}`.trim();
+  const getEmpName = (a: AttendanceRecord): string => {
+    if (typeof a.employee === "object" && a.employee) {
+      return `${a.employee.firstName || ""} ${a.employee.lastName || ""}`.trim();
     }
     if (a.employeeName) return a.employeeName;
-    return 'Unknown Employee';
+    return "Unknown Employee";
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const getEmpCode = (a: any): string => {
-    if (typeof a.employee === 'object' && a.employee) return a.employee.employeeId || '';
+  const getEmpCode = (a: AttendanceRecord): string => {
+    if (typeof a.employee === "object" && a.employee)
+      return a.employee.employeeId || "";
     if (a.employeeCode) return a.employeeCode;
-    return '-';
+    return "-";
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const getEmpInitials = (a: any): string => {
+  const getEmpInitials = (a: AttendanceRecord): string => {
     const name = getEmpName(a);
-    const parts = name.split(' ').filter(Boolean);
+    const parts = name.split(" ").filter(Boolean);
     if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
     if (parts.length === 1) return parts[0][0].toUpperCase();
-    return '?';
+    return "?";
   };
 
   /* Client-side filter by employee name / ID / email */
   const filteredAttendances = useMemo(() => {
     if (!employeeSearch.trim()) return attendances;
     const q = employeeSearch.trim().toLowerCase();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return attendances.filter((a: any) => {
+    return attendances.filter((a) => {
       const fullName = getEmpName(a).toLowerCase();
       const empId = getEmpCode(a).toLowerCase();
-      const email = (typeof a.employee === 'object' && a.employee ? a.employee.email || '' : '').toLowerCase();
+      const email = (
+        typeof a.employee === "object" && a.employee
+          ? a.employee.email || ""
+          : ""
+      ).toLowerCase();
       return fullName.includes(q) || empId.includes(q) || email.includes(q);
     });
   }, [attendances, employeeSearch]);
@@ -126,35 +164,55 @@ const AttendanceList = () => {
       return;
     }
     try {
-      const response = await api.get('/attendance/today');
+      const response = await api.get("/attendance/today");
       setTodayAttendance(response.data.data);
     } catch (error) {
-      console.error('Failed to fetch today attendance:', error);
+      console.error("Failed to fetch today attendance:", error);
     }
-  }, [isEmployee]);
+  }, [api, isEmployee]);
 
   useEffect(() => {
     fetchAttendances();
     fetchTodayAttendance();
-    if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')) {
+    if (canManageAttendance) {
       fetchDepartments();
     }
-  }, [fetchAttendances, fetchTodayAttendance, fetchDepartments, hasRole]);
+  }, [
+    fetchAttendances,
+    fetchTodayAttendance,
+    fetchDepartments,
+    canManageAttendance,
+  ]);
 
   /* ── helper: get current GPS position ── */
-  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> =>
+  const getCurrentPosition = (): Promise<{
+    latitude: number;
+    longitude: number;
+  }> =>
     new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
-        reject(new Error('Geolocation is not supported by this browser.'));
+        reject(new Error("Geolocation is not supported by this browser."));
         return;
       }
       navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+        (pos) =>
+          resolve({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          }),
         (err) => {
-          if (err.code === 1) reject(new Error('Location permission denied. Please allow location access in your browser settings.'));
-          else reject(new Error('Unable to fetch your location. Please try again.'));
+          if (err.code === 1)
+            reject(
+              new Error(
+                "Location permission denied. Please allow location access in your browser settings.",
+              ),
+            );
+          else
+            reject(
+              new Error("Unable to fetch your location. Please try again."),
+            );
         },
-        { timeout: 10000, enableHighAccuracy: true }
+        { timeout: 10000, enableHighAccuracy: true },
       );
     });
 
@@ -166,21 +224,21 @@ const AttendanceList = () => {
         location = await getCurrentPosition();
       } catch (geoErr: unknown) {
         const e = geoErr as Error;
-        toast.error(e.message || 'Location access required for attendance.');
+        toast.error(e.message || "Location access required for attendance.");
         setCheckInLoading(false);
         return;
       }
 
-      const response = await api.post('/attendance/check-in', {
-        checkInMethod: 'Web',
+      const response = await api.post("/attendance/check-in", {
+        checkInMethod: "Web",
         checkInLocation: location,
       });
       setTodayAttendance(response.data.data);
-      toast.success('Checked in successfully!');
+      toast.success("Checked in successfully!");
       fetchAttendances();
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to check in');
+      toast.error(err.response?.data?.message || "Failed to check in");
     } finally {
       setCheckInLoading(false);
     }
@@ -194,62 +252,94 @@ const AttendanceList = () => {
         location = await getCurrentPosition();
       } catch (geoErr: unknown) {
         const e = geoErr as Error;
-        toast.error(e.message || 'Location access required for checkout.');
+        toast.error(e.message || "Location access required for checkout.");
         setCheckOutLoading(false);
         return;
       }
 
-      const response = await api.post('/attendance/check-out', {
-        checkOutMethod: 'Web',
+      const response = await api.post("/attendance/check-out", {
+        checkOutMethod: "Web",
         checkOutLocation: location,
       });
       setTodayAttendance(response.data.data);
-      toast.success('Checked out successfully!');
+      toast.success("Checked out successfully!");
       fetchAttendances();
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to check out');
+      toast.error(err.response?.data?.message || "Failed to check out");
     } finally {
       setCheckOutLoading(false);
     }
   };
 
-
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, 'success' | 'danger' | 'warning' | 'info' | 'primary'> = {
-      Present: 'success',
-      Absent: 'danger',
-      'Half-Day': 'warning',
-      Late: 'warning',
-      'On-Leave': 'info',
-      Holiday: 'primary',
-      'Week-Off': 'primary',
+    const variants: Record<
+      string,
+      "success" | "danger" | "warning" | "info" | "primary"
+    > = {
+      Present: "success",
+      Absent: "danger",
+      "Half-Day": "warning",
+      Late: "warning",
+      "On-Leave": "info",
+      Holiday: "primary",
+      "Week-Off": "primary",
     };
-    return <Badge variant={variants[status] || 'default'}>{status}</Badge>;
+    return <Badge variant={variants[status] || "default"}>{status}</Badge>;
   };
 
   const exportToCSV = () => {
-    // If a search is active → export only filtered records; otherwise export all
-    const sourceRecords = employeeSearch.trim() ? filteredAttendances : attendances;
+    const sourceRecords = employeeSearch.trim()
+      ? filteredAttendances
+      : attendances;
 
     if (!sourceRecords || sourceRecords.length === 0) {
-      toast.error('No attendance records to export');
+      toast.error("No attendance records to export");
       return;
     }
 
-    const headers = ['Employee Name', 'Employee Code', 'Department', 'Date', 'Check In', 'Check Out', 'Working Hours', 'Status'];
+    const headers = [
+      "Employee Name",
+      "Employee Code",
+      "Department",
+      "Date",
+      "Check In",
+      "Check Out",
+      "Working Hours",
+      "Status",
+    ];
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const toRow = (record: any) => {
+    const toRow = (record: AttendanceRecord) => {
       const empName = getEmpName(record);
       const empCode = getEmpCode(record);
-      const deptName = typeof record.department === 'object' ? record.department?.name : '-';
-      const date = record.date ? format(new Date(record.date), 'dd MMM yyyy') : '-';
-      const checkIn = record.checkIn ? format(new Date(record.checkIn), 'hh:mm a') : '-';
-      const checkOut = record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : '-';
-      const hours = (record.totalHours !== undefined ? record.totalHours : record.workingHours) || 0;
+      const deptName =
+        typeof record.department === "object" ? record.department?.name : "-";
+      const date = record.date
+        ? format(new Date(record.date), "dd MMM yyyy")
+        : "-";
+      const checkIn = record.checkIn
+        ? format(new Date(record.checkIn), "hh:mm a")
+        : "-";
+      const checkOut = record.checkOut
+        ? format(new Date(record.checkOut), "hh:mm a")
+        : "-";
+      const hours =
+        (record.totalHours !== undefined
+          ? record.totalHours
+          : record.workingHours) || 0;
       const status = record.status;
-      return [empName, empCode, deptName, date, checkIn, checkOut, hours.toFixed(2), status].map(field => `"${field}"`).join(',');
+      return [
+        empName,
+        empCode,
+        deptName,
+        date,
+        checkIn,
+        checkOut,
+        hours.toFixed(2),
+        status,
+      ]
+        .map((field) => `"${field}"`)
+        .join(",");
     };
 
     let csvRows: string[];
@@ -259,47 +349,45 @@ const AttendanceList = () => {
       csvRows = sourceRecords.map(toRow);
     } else {
       // Bulk export — group by employee so all rows of one person appear together
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const grouped = new Map<string, any[]>();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      sourceRecords.forEach((record: any) => {
-        const key = typeof record.employee === 'object' && record.employee
-          ? (record.employee._id || record.employee.employeeId || 'unknown')
-          : (record.employeeCode || 'unknown');
+      const grouped = new Map<string, AttendanceRecord[]>();
+      sourceRecords.forEach((record) => {
+        const key =
+          typeof record.employee === "object" && record.employee
+            ? record.employee._id || record.employee.employeeId || "unknown"
+            : record.employeeCode || "unknown";
         if (!grouped.has(key)) grouped.set(key, []);
         grouped.get(key)!.push(record);
       });
       csvRows = [];
       grouped.forEach((records) => {
-        records.forEach(record => csvRows.push(toRow(record)));
+        records.forEach((record) => csvRows.push(toRow(record)));
       });
     }
 
-    const firstRecord = filteredAttendances[0] as any;
+    const firstRecord = filteredAttendances[0];
     const fileName = employeeSearch.trim()
-      ? `attendance_${getEmpName(firstRecord).replace(/ /g, '_')}_${filters.startDate}_to_${filters.endDate}.csv`
+      ? `attendance_${(firstRecord ? getEmpName(firstRecord) : "employee").replace(/ /g, "_")}_${filters.startDate}_to_${filters.endDate}.csv`
       : `attendance_report_${filters.startDate}_to_${filters.endDate}.csv`;
 
-    const csvData = [headers.join(','), ...csvRows].join('\n');
-    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const csvData = [headers.join(","), ...csvRows].join("\n");
+    const blob = new Blob([csvData], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
 
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
-    link.setAttribute('download', fileName);
+    link.setAttribute("download", fileName);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success('Report downloaded successfully');
+    toast.success("Report downloaded successfully");
   };
 
   const columns = [
     {
-      key: 'employee',
-      header: 'Employee',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      render: (attendance: any) => {
+      key: "employee",
+      header: "Employee",
+      render: (attendance: AttendanceRecord) => {
         const name = getEmpName(attendance);
         const code = getEmpCode(attendance);
         const initials = getEmpInitials(attendance);
@@ -312,78 +400,87 @@ const AttendanceList = () => {
               <p className="font-bold text-slate-900 dark:text-slate-100">
                 {name}
               </p>
-              <p className="text-xs text-slate-500">
-                {code}
-              </p>
+              <p className="text-xs text-slate-500">{code}</p>
             </div>
           </div>
         );
       },
     },
     {
-      key: 'date',
-      header: 'Date',
+      key: "date",
+      header: "Date",
       render: (attendance: Attendance) => (
-        <span className="text-slate-700 dark:text-slate-300">{format(new Date(attendance.date), 'dd MMM yyyy')}</span>
+        <span className="text-slate-700 dark:text-slate-300">
+          {format(new Date(attendance.date), "dd MMM yyyy")}
+        </span>
       ),
     },
     {
-      key: 'checkIn',
-      header: 'Check In',
+      key: "checkIn",
+      header: "Check In",
       render: (attendance: Attendance) => (
         <div className="flex items-center gap-2">
           <LogIn className="w-4 h-4 text-green-500" />
           <span className="text-slate-700 dark:text-slate-300">
             {attendance.checkIn
-              ? format(new Date(attendance.checkIn), 'hh:mm a')
-              : '-'}
+              ? format(new Date(attendance.checkIn), "hh:mm a")
+              : "-"}
           </span>
         </div>
       ),
     },
     {
-      key: 'checkOut',
-      header: 'Check Out',
+      key: "checkOut",
+      header: "Check Out",
       render: (attendance: Attendance) => (
         <div className="flex items-center gap-2">
           <LogOut className="w-4 h-4 text-danger" />
           <span className="text-slate-700 dark:text-slate-300">
             {attendance.checkOut
-              ? format(new Date(attendance.checkOut), 'hh:mm a')
-              : '-'}
+              ? format(new Date(attendance.checkOut), "hh:mm a")
+              : "-"}
           </span>
         </div>
       ),
     },
     {
-      key: 'workingHours',
-      header: 'Working Hours',
+      key: "workingHours",
+      header: "Working Hours",
       render: (attendance: Attendance) => {
-        const hours = attendance.totalHours !== undefined ? attendance.totalHours : attendance.workingHours;
+        const hours =
+          attendance.totalHours !== undefined
+            ? attendance.totalHours
+            : attendance.workingHours;
         return (
           <span className="text-slate-700 dark:text-slate-300 font-medium">
             {attendance.checkOut && hours !== undefined
               ? `${hours.toFixed(1)} hrs`
-              : '-'}
+              : "-"}
           </span>
         );
       },
     },
     {
-      key: 'location',
-      header: 'Location',
+      key: "location",
+      header: "Location",
       render: (attendance: Attendance) => (
         <div className="flex flex-col gap-1 text-[10px] sm:text-xs">
           {attendance.checkInLocation && (
             <div className="flex items-center gap-1 text-green-600 font-medium">
               <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">In: {attendance.checkInLocation.latitude.toFixed(4)}, {attendance.checkInLocation.longitude.toFixed(4)}</span>
+              <span className="truncate">
+                In: {attendance.checkInLocation.latitude.toFixed(4)},{" "}
+                {attendance.checkInLocation.longitude.toFixed(4)}
+              </span>
             </div>
           )}
           {attendance.checkOutLocation && (
             <div className="flex items-center gap-1 text-rose-600 font-medium">
               <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">Out: {attendance.checkOutLocation.latitude.toFixed(4)}, {attendance.checkOutLocation.longitude.toFixed(4)}</span>
+              <span className="truncate">
+                Out: {attendance.checkOutLocation.latitude.toFixed(4)},{" "}
+                {attendance.checkOutLocation.longitude.toFixed(4)}
+              </span>
             </div>
           )}
           {!attendance.checkInLocation && !attendance.checkOutLocation && (
@@ -393,11 +490,12 @@ const AttendanceList = () => {
       ),
     },
     {
-      key: 'status',
-      header: 'Status',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      render: (attendance: any) => {
-        if (!hasRole('BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR', 'ADMIN', 'SUPER_ADMIN')) {
+      key: "status",
+      header: "Status",
+      render: (attendance: AttendanceRecord) => {
+        if (
+          !hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR", "ADMIN", "SUPER_ADMIN")
+        ) {
           return getStatusBadge(attendance.status);
         }
         const isUpdating = updatingStatusId === attendance._id;
@@ -405,10 +503,11 @@ const AttendanceList = () => {
           if (newStatus === attendance.status) return;
           setUpdatingStatusId(attendance._id);
           try {
-            const empId = typeof attendance.employee === 'object'
-              ? attendance.employee._id
-              : attendance.employee;
-            await api.post('/attendance/mark', {
+            const empId =
+              typeof attendance.employee === "object"
+                ? attendance.employee._id
+                : attendance.employee;
+            await api.post("/attendance/mark", {
               employee: empId,
               date: attendance.date,
               status: newStatus,
@@ -419,32 +518,45 @@ const AttendanceList = () => {
             // Update local state immediately
             setAttendances((prev) =>
               prev.map((a) =>
-                a._id === attendance._id ? { ...a, status: newStatus as Attendance['status'] } : a
-              )
+                a._id === attendance._id
+                  ? { ...a, status: newStatus as Attendance["status"] }
+                  : a,
+              ),
             );
             toast.success(`Status updated to ${newStatus}`);
-          } catch (err: any) {
-            toast.error(err?.response?.data?.message || 'Failed to update status');
+          } catch (error: unknown) {
+            const maybeError = error as {
+              response?: { data?: { message?: string } };
+            };
+            toast.error(
+              maybeError?.response?.data?.message || "Failed to update status",
+            );
           } finally {
             setUpdatingStatusId(null);
           }
         };
         return (
-        <select
+          <select
             disabled={isUpdating}
             value={attendance.status}
             onChange={(e) => handleStatusChange(e.target.value)}
             className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
               ${
-                attendance.status === 'Present' ? 'bg-green-50 text-green-700 border-green-200' :
-                attendance.status === 'Absent'  ? 'bg-red-50 text-red-700 border-red-200' :
-                attendance.status === 'Half-Day'? 'bg-amber-50 text-amber-700 border-amber-200' :
-                attendance.status === 'Late'    ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                attendance.status === 'On-Leave'? 'bg-blue-50 text-blue-700 border-blue-200' :
-                attendance.status === 'MCO'     ? 'bg-orange-50 text-orange-700 border-orange-300' :
-                'bg-slate-50 text-slate-700 border-slate-200'
+                attendance.status === "Present"
+                  ? "bg-green-50 text-green-700 border-green-200"
+                  : attendance.status === "Absent"
+                    ? "bg-red-50 text-red-700 border-red-200"
+                    : attendance.status === "Half-Day"
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : attendance.status === "Late"
+                        ? "bg-amber-50 text-amber-700 border-amber-200"
+                        : attendance.status === "On-Leave"
+                          ? "bg-blue-50 text-blue-700 border-blue-200"
+                          : attendance.status === "MCO"
+                            ? "bg-orange-50 text-orange-700 border-orange-300"
+                            : "bg-slate-50 text-slate-700 border-slate-200"
               }
-              ${isUpdating ? 'opacity-50 cursor-not-allowed' : ''}`}
+              ${isUpdating ? "opacity-50 cursor-not-allowed" : ""}`}
           >
             <option value="Present">Present</option>
             <option value="Absent">Absent</option>
@@ -471,8 +583,15 @@ const AttendanceList = () => {
           </p>
         </div>
         {!isEmployee && (
-          <div className="flex items-center gap-3 animate-fadeIn" style={{ animationDelay: '100ms' }}>
-            <Button variant="outline" leftIcon={<Download className="w-4 h-4" />} onClick={exportToCSV}>
+          <div
+            className="flex items-center gap-3 animate-fadeIn"
+            style={{ animationDelay: "100ms" }}
+          >
+            <Button
+              variant="outline"
+              leftIcon={<Download className="w-4 h-4" />}
+              onClick={exportToCSV}
+            >
               Export
             </Button>
           </div>
@@ -480,7 +599,7 @@ const AttendanceList = () => {
       </div>
 
       {isEmployee && (
-        <Card className="animate-fadeIn" style={{ animationDelay: '150ms' }}>
+        <Card className="animate-fadeIn" style={{ animationDelay: "150ms" }}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center">
@@ -491,7 +610,7 @@ const AttendanceList = () => {
                   Today's Attendance
                 </h3>
                 <p className="text-sm text-slate-500 font-medium">
-                  {format(new Date(), 'EEEE, dd MMMM yyyy')}
+                  {format(new Date(), "EEEE, dd MMMM yyyy")}
                 </p>
               </div>
             </div>
@@ -500,23 +619,29 @@ const AttendanceList = () => {
               {todayAttendance ? (
                 <div className="flex items-center gap-6">
                   <div className="text-center">
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Check In</p>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Check In
+                    </p>
                     <p className="text-lg font-bold text-green-500">
                       {todayAttendance.checkIn
-                        ? format(new Date(todayAttendance.checkIn), 'hh:mm a')
-                        : '-'}
+                        ? format(new Date(todayAttendance.checkIn), "hh:mm a")
+                        : "-"}
                     </p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Check Out</p>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Check Out
+                    </p>
                     <p className="text-lg font-bold text-danger">
                       {todayAttendance.checkOut
-                        ? format(new Date(todayAttendance.checkOut), 'hh:mm a')
-                        : '-'}
+                        ? format(new Date(todayAttendance.checkOut), "hh:mm a")
+                        : "-"}
                     </p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Status</p>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Status
+                    </p>
                     {getStatusBadge(todayAttendance.status)}
                   </div>
                   {!todayAttendance.checkOut && todayAttendance.checkIn && (
@@ -547,68 +672,110 @@ const AttendanceList = () => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '200ms' }}>
+        <Card
+          variant="stat"
+          padding="sm"
+          className="animate-fadeIn"
+          style={{ animationDelay: "200ms" }}
+        >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center">
               <UserCheck className="w-5 h-5 text-green-500" />
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === 'Present').length}
+                {attendances.filter((a) => a.status === "Present").length}
               </p>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Present</p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Present
+              </p>
             </div>
           </div>
         </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '250ms' }}>
+        <Card
+          variant="stat"
+          padding="sm"
+          className="animate-fadeIn"
+          style={{ animationDelay: "250ms" }}
+        >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-danger/20 flex items-center justify-center">
               <UserX className="w-5 h-5 text-danger" />
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === 'Absent').length}
+                {attendances.filter((a) => a.status === "Absent").length}
               </p>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Absent</p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Absent
+              </p>
             </div>
           </div>
         </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '300ms' }}>
+        <Card
+          variant="stat"
+          padding="sm"
+          className="animate-fadeIn"
+          style={{ animationDelay: "300ms" }}
+        >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center">
               <Clock className="w-5 h-5 text-amber-500" />
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === 'Late').length}
+                {attendances.filter((a) => a.status === "Late").length}
               </p>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Late</p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Late
+              </p>
             </div>
           </div>
         </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '350ms' }}>
+        <Card
+          variant="stat"
+          padding="sm"
+          className="animate-fadeIn"
+          style={{ animationDelay: "350ms" }}
+        >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
               <Coffee className="w-5 h-5 text-blue-500" />
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === 'On-Leave').length}
+                {attendances.filter((a) => a.status === "On-Leave").length}
               </p>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">On Leave</p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                On Leave
+              </p>
             </div>
           </div>
         </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
+        <Card
+          variant="stat"
+          padding="sm"
+          className="animate-fadeIn"
+          style={{ animationDelay: "400ms" }}
+        >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
               <LogOut className="w-5 h-5 text-orange-500" />
             </div>
             <div>
               <p className="text-2xl font-bold text-orange-600">
-                {attendances.filter((a: any) => a.checkIn && !a.checkOut).length}
+                {
+                  attendances.filter(
+                    (a: Attendance) => a.checkIn && !a.checkOut,
+                  ).length
+                }
               </p>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider" title="Missed Checkout">MCO</p>
+              <p
+                className="text-xs font-bold text-slate-500 uppercase tracking-wider"
+                title="Missed Checkout"
+              >
+                MCO
+              </p>
             </div>
           </div>
         </Card>
@@ -616,7 +783,7 @@ const AttendanceList = () => {
 
       {/* Employee Attendance History */}
       {isEmployee && (
-        <Card className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
+        <Card className="animate-fadeIn" style={{ animationDelay: "400ms" }}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Clock className="w-4 h-4 text-primary" />
@@ -624,14 +791,17 @@ const AttendanceList = () => {
             </h2>
             <input
               type="month"
-              defaultValue={format(new Date(), 'yyyy-MM')}
+              defaultValue={format(new Date(), "yyyy-MM")}
               onChange={(e) => {
                 if (!e.target.value) return;
-                const [y, m] = e.target.value.split('-');
+                const [y, m] = e.target.value.split("-");
                 setFilters((prev) => ({
                   ...prev,
                   startDate: `${y}-${m}-01`,
-                  endDate: format(new Date(Number(y), Number(m), 0), 'yyyy-MM-dd'),
+                  endDate: format(
+                    new Date(Number(y), Number(m), 0),
+                    "yyyy-MM-dd",
+                  ),
                 }));
               }}
               className="text-sm rounded-lg border border-border bg-background text-foreground px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -639,39 +809,69 @@ const AttendanceList = () => {
           </div>
 
           {isLoading ? (
-            <p className="text-sm text-slate-400 text-center py-6">Loading...</p>
+            <p className="text-sm text-slate-400 text-center py-6">
+              Loading...
+            </p>
           ) : attendances.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-6">No attendance records found for this month.</p>
+            <p className="text-sm text-slate-400 text-center py-6">
+              No attendance records found for this month.
+            </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Date</th>
-                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Check In</th>
-                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Check Out</th>
-                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Hours</th>
-                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Check In
+                    </th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Check Out
+                    </th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Hours
+                    </th>
+                    <th className="text-left py-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Status
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {[...attendances]
                     .sort((a, b) => +new Date(b.date) - +new Date(a.date))
                     .map((record) => {
-                      const hours = record.totalHours !== undefined ? record.totalHours : record.workingHours;
+                      const hours =
+                        record.totalHours !== undefined
+                          ? record.totalHours
+                          : record.workingHours;
                       return (
-                        <tr key={record._id} className="border-b border-border/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <tr
+                          key={record._id}
+                          className="border-b border-border/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        >
                           <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">
-                            {format(new Date(record.date), 'dd MMM yyyy')}
+                            {format(new Date(record.date), "dd MMM yyyy")}
                           </td>
                           <td className="py-2.5 px-3 text-green-600 font-medium">
-                            {record.checkIn ? format(new Date(record.checkIn), 'hh:mm a') : <span className="text-slate-400">-</span>}
+                            {record.checkIn ? (
+                              format(new Date(record.checkIn), "hh:mm a")
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-rose-500 font-medium">
-                            {record.checkOut ? format(new Date(record.checkOut), 'hh:mm a') : <span className="text-slate-400">-</span>}
+                            {record.checkOut ? (
+                              format(new Date(record.checkOut), "hh:mm a")
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                            {record.checkOut && hours !== undefined ? `${Number(hours).toFixed(1)} hrs` : '-'}
+                            {record.checkOut && hours !== undefined
+                              ? `${Number(hours).toFixed(1)} hrs`
+                              : "-"}
                           </td>
                           <td className="py-2.5 px-3">
                             {record.checkIn && !record.checkOut ? (
@@ -696,9 +896,15 @@ const AttendanceList = () => {
       )}
 
       {/* Filters & Table (Admin Only) */}
-      {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR') && (
+      {hasRole(
+        "SUPER_ADMIN",
+        "ADMIN",
+        "JUNIOR_ADMIN",
+        "BRANCH_ADMIN",
+        "HR",
+      ) && (
         <>
-          <Card className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
+          <Card className="animate-fadeIn" style={{ animationDelay: "400ms" }}>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col md:flex-row gap-4">
                 <Input
@@ -720,11 +926,11 @@ const AttendanceList = () => {
                 <Select
                   label="Status"
                   options={[
-                    { value: 'Present', label: 'Present' },
-                    { value: 'Absent', label: 'Absent' },
-                    { value: 'Half-Day', label: 'Half-Day' },
-                    { value: 'Late', label: 'Late' },
-                    { value: 'On-Leave', label: 'On Leave' },
+                    { value: "Present", label: "Present" },
+                    { value: "Absent", label: "Absent" },
+                    { value: "Half-Day", label: "Half-Day" },
+                    { value: "Late", label: "Late" },
+                    { value: "On-Leave", label: "On Leave" },
                   ]}
                   placeholder="All Statuses"
                   value={filters.status}
@@ -767,7 +973,7 @@ const AttendanceList = () => {
                     {employeeSearch && (
                       <button
                         type="button"
-                        onClick={() => setEmployeeSearch('')}
+                        onClick={() => setEmployeeSearch("")}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -776,7 +982,8 @@ const AttendanceList = () => {
                   </div>
                   {employeeSearch && (
                     <p className="mt-1 text-xs text-teal-600 dark:text-teal-400">
-                      Showing {filteredAttendances.length} of {attendances.length} records
+                      Showing {filteredAttendances.length} of{" "}
+                      {attendances.length} records
                     </p>
                   )}
                 </div>
@@ -784,7 +991,7 @@ const AttendanceList = () => {
             </div>
           </Card>
 
-          <div className="animate-fadeIn" style={{ animationDelay: '500ms' }}>
+          <div className="animate-fadeIn" style={{ animationDelay: "500ms" }}>
             <Table
               data={canSearchEmployee ? filteredAttendances : attendances}
               columns={columns}

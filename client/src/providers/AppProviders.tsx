@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Toaster } from "react-hot-toast";
 import type { ReactNode } from "react";
 import AuthProvider from "../components/providers/AuthProvider";
@@ -27,6 +28,9 @@ const AppProviders = ({ children }: { children: ReactNode }) => {
           },
         }}
       />
+      {import.meta.env.DEV && (
+        <ReactQueryDevtools initialIsOpen={false} />
+      )}
     </QueryClientProvider>
   );
 };

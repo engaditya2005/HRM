@@ -1,22 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { format } from 'date-fns';
-import { Calendar, Clock, LogIn, LogOut, UserCircle2, Coffee } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { Badge, Button, Card, Input, Select } from '../../components/ui';
-import type { Attendance, Employee, Punch } from '../../types';
-import api from '../../lib/api';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { format } from "date-fns";
+import {
+  Calendar,
+  Clock,
+  LogIn,
+  LogOut,
+  UserCircle2,
+  Coffee,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import { Badge, Button, Card, Input, Select } from "../../components/ui";
+import type { Attendance, Employee, Punch } from "../../types";
+import { useEmployeeExtendedApi } from "../../hooks/employee/useEmployeeApi";
 
 const profileSchema = z.object({
-  firstName: z.string().min(2, 'First name must be at least 2 characters'),
-  lastName: z.string().min(2, 'Last name must be at least 2 characters'),
-  phone: z.string().min(10, 'Phone number must be at least 10 digits'),
+  firstName: z.string().min(2, "First name must be at least 2 characters"),
+  lastName: z.string().min(2, "Last name must be at least 2 characters"),
+  phone: z.string().min(10, "Phone number must be at least 10 digits"),
   alternatePhone: z.string().optional(),
   dateOfBirth: z.string().optional(),
-  gender: z.enum(['Male', 'Female', 'Other']),
-  maritalStatus: z.union([z.enum(['Single', 'Married', 'Divorced', 'Widowed']), z.literal('')]).optional(),
+  gender: z.enum(["Male", "Female", "Other"]),
+  maritalStatus: z
+    .union([
+      z.enum(["Single", "Married", "Divorced", "Widowed"]),
+      z.literal(""),
+    ])
+    .optional(),
   bloodGroup: z.string().optional(),
   currentAddressStreet: z.string().optional(),
   currentAddressCity: z.string().optional(),
@@ -70,20 +82,50 @@ type LeaveItem = {
   } | null;
 };
 
+type ShiftSlot = {
+  startTime: string;
+  endTime: string;
+};
+
+type TodayShift = {
+  type?: string;
+  name?: string;
+  startTime?: string;
+  endTime?: string;
+  earlyCheckInAllowed?: number;
+  lateCheckOutAllowed?: number;
+  slots?: ShiftSlot[];
+};
+
+const normalizeGender = (gender?: Employee["gender"]): ProfileForm["gender"] => {
+  if (gender === "Male" || gender === "Female" || gender === "Other") {
+    return gender;
+  }
+  if (gender === "male") return "Male";
+  if (gender === "female") return "Female";
+  if (gender === "other") return "Other";
+  return "Male";
+};
+
 const EmployeeSelfDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckInLoading, setIsCheckInLoading] = useState(false);
   const [isCheckOutLoading, setIsCheckOutLoading] = useState(false);
-  const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(null);
-  const [todayShift, setTodayShift] = useState<any>(null);
-  const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null);
+  const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(
+    null,
+  );
+  const [todayShift, setTodayShift] = useState<TodayShift | null>(null);
+  const [attendanceSummary, setAttendanceSummary] =
+    useState<AttendanceSummary | null>(null);
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
   const [leaveBalance, setLeaveBalance] = useState<LeaveBalanceItem[]>([]);
   const [recentLeaves, setRecentLeaves] = useState<LeaveItem[]>([]);
-  const [breakTimer, setBreakTimer] = useState<string>('00:00:00');
+  const [breakTimer, setBreakTimer] = useState<string>("00:00:00");
   const [isBreakButtonDisabled, setIsBreakButtonDisabled] = useState(false);
   const [breakCooldownSeconds, setBreakCooldownSeconds] = useState(0);
   const [now, setNow] = useState<Date>(new Date());
+  const { dashboardDataMutation, checkInMutation, checkOutMutation } =
+    useEmployeeExtendedApi();
 
   const {
     register,
@@ -92,75 +134,74 @@ const EmployeeSelfDashboard = () => {
   } = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      gender: 'Male',
+      gender: "Male",
     },
   });
 
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, 'success' | 'danger' | 'warning' | 'info' | 'primary'> = {
-      Present: 'success',
-      Absent: 'danger',
-      'Half-Day': 'warning',
-      Late: 'warning',
-      'On-Leave': 'info',
-      Holiday: 'primary',
-      'Week-Off': 'primary',
+    const variants: Record<
+      string,
+      "success" | "danger" | "warning" | "info" | "primary"
+    > = {
+      Present: "success",
+      Absent: "danger",
+      "Half-Day": "warning",
+      Late: "warning",
+      "On-Leave": "info",
+      Holiday: "primary",
+      "Week-Off": "primary",
     };
-    return <Badge variant={variants[status] || 'default'}>{status}</Badge>;
+    return <Badge variant={variants[status] || "default"}>{status}</Badge>;
   };
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
       const now = new Date();
       const month = now.getMonth() + 1;
       const year = now.getFullYear();
+      const result = await dashboardDataMutation.mutateAsync({ month, year });
+      const profile: Employee = result.profile;
 
-      const [profileRes, todayRes, attendanceRes, leavesRes, balanceRes] = await Promise.all([
-        api.get('/employees/me'),
-        api.get('/attendance/today').catch(() => ({ data: { data: null } })),
-        api.get(`/attendance/my?month=${month}&year=${year}`),
-        api.get(`/leaves/my?year=${year}`).catch(() => ({ data: { data: [] } })),
-        api.get(`/leaves/balance?year=${year}`).catch(() => ({ data: { data: [] } })),
-      ]);
-
-      const profile: Employee = profileRes.data.data;
-      const todayData = todayRes.data.data;
-
-      setTodayAttendance(todayData?.attendance || null);
-      setTodayShift(todayData?.shift || null);
-      setAttendanceSummary(attendanceRes.data.data.summary);
-      setAttendanceList(attendanceRes.data.data.attendances || []);
-      setRecentLeaves(Array.isArray(leavesRes.data.data) ? leavesRes.data.data.slice(0, 5) : []);
-      setLeaveBalance(Array.isArray(balanceRes.data.data) ? balanceRes.data.data : []);
+      setTodayAttendance((result.todayAttendance as Attendance) || null);
+      setTodayShift((result.todayShift as TodayShift) || null);
+      setAttendanceSummary(
+        (result.attendanceSummary as AttendanceSummary) || null,
+      );
+      setAttendanceList((result.attendanceList as Attendance[]) || []);
+      setRecentLeaves((result.recentLeaves as LeaveItem[]) || []);
+      setLeaveBalance((result.leaveBalance as LeaveBalanceItem[]) || []);
 
       reset({
-        firstName: profile.firstName || '',
-        lastName: profile.lastName || '',
-        phone: profile.phone || '',
-        alternatePhone: profile.alternatePhone || '',
-        dateOfBirth: profile.dateOfBirth ? profile.dateOfBirth.split('T')[0] : '',
-        gender: profile.gender || 'Male',
+        firstName: profile.firstName || "",
+        lastName: profile.lastName || "",
+        phone: profile.phone || "",
+        alternatePhone: profile.alternatePhone || "",
+        dateOfBirth: profile.dateOfBirth
+          ? profile.dateOfBirth.split("T")[0]
+          : "",
+        gender: normalizeGender(profile.gender),
         maritalStatus: profile.maritalStatus || undefined,
-        bloodGroup: profile.bloodGroup || '',
-        currentAddressStreet: profile.currentAddress?.street || '',
-        currentAddressCity: profile.currentAddress?.city || '',
-        currentAddressState: profile.currentAddress?.state || '',
-        currentAddressPincode: profile.currentAddress?.pincode || '',
-        emergencyContactName: profile.emergencyContact?.name || '',
-        emergencyContactRelationship: profile.emergencyContact?.relationship || '',
-        emergencyContactPhone: profile.emergencyContact?.phone || '',
+        bloodGroup: profile.bloodGroup || "",
+        currentAddressStreet: profile.currentAddress?.street || "",
+        currentAddressCity: profile.currentAddress?.city || "",
+        currentAddressState: profile.currentAddress?.state || "",
+        currentAddressPincode: profile.currentAddress?.pincode || "",
+        emergencyContactName: profile.emergencyContact?.name || "",
+        emergencyContactRelationship:
+          profile.emergencyContact?.relationship || "",
+        emergencyContactPhone: profile.emergencyContact?.phone || "",
       });
     } catch {
-      toast.error('Failed to load employee dashboard');
+      toast.error("Failed to load employee dashboard");
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [dashboardDataMutation, reset]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   // Tick every second for real-time UI
   useEffect(() => {
@@ -172,22 +213,23 @@ const EmployeeSelfDashboard = () => {
   // Returns { checkInOpenAt, checkOutClosesAt } as Date objects for today
   const getShiftWindow = () => {
     if (!todayShift) return null;
-    const today = format(new Date(), 'yyyy-MM-dd');
+    const today = format(new Date(), "yyyy-MM-dd");
 
     let firstSlotStart: string | null = null;
     let lastSlotEnd: string | null = null;
 
-    if (todayShift.type === 'Break' && todayShift.slots?.length > 0) {
-      firstSlotStart = todayShift.slots[0].startTime;           // e.g. "09:30"
-      lastSlotEnd   = todayShift.slots[todayShift.slots.length - 1].endTime;
+    const shiftSlots = todayShift.slots ?? [];
+    if (todayShift.type === "Break" && shiftSlots.length > 0) {
+      firstSlotStart = shiftSlots[0].startTime; // e.g. "09:30"
+      lastSlotEnd = shiftSlots[shiftSlots.length - 1].endTime;
     } else if (todayShift.startTime && todayShift.endTime) {
       firstSlotStart = todayShift.startTime;
-      lastSlotEnd   = todayShift.endTime;
+      lastSlotEnd = todayShift.endTime;
     }
 
     if (!firstSlotStart || !lastSlotEnd) return null;
 
-    const checkInOpenAt    = new Date(`${today}T${firstSlotStart}`);
+    const checkInOpenAt = new Date(`${today}T${firstSlotStart}`);
     const checkOutClosesAt = new Date(`${today}T${lastSlotEnd}`);
 
     // subtract earlyCheckInAllowed minutes from check-in open time
@@ -208,28 +250,27 @@ const EmployeeSelfDashboard = () => {
 
     const interval = setInterval(() => {
       // 1. Handle Break Timer (If OUT)
-      if (lastPunch?.punchType === 'OUT' && !todayAttendance?.checkOut) {
+      if (lastPunch?.punchType === "OUT" && !todayAttendance?.checkOut) {
         const breakStart = new Date(lastPunch.time).getTime();
         const now = new Date().getTime();
         const diff = Math.max(0, now - breakStart);
-        
+
         const hours = Math.floor(diff / 3600000);
         const minutes = Math.floor((diff % 3600000) / 60000);
         const seconds = Math.floor((diff % 60000) / 1000);
-        
+
         setBreakTimer(
-          `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+          `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`,
         );
       } else {
-        setBreakTimer('00:00:00');
+        setBreakTimer("00:00:00");
       }
 
-      // 2. Handle 5-min Break Button Cooldown (If IN)
-      if (lastPunch?.punchType === 'IN' && !todayAttendance?.checkOut) {
+      if (lastPunch?.punchType === "IN" && !todayAttendance?.checkOut) {
         const checkInTime = new Date(lastPunch.time).getTime();
         const now = new Date().getTime();
         const diffSeconds = Math.floor((now - checkInTime) / 1000);
-        const cooldownPeriod = 5 * 60; // 5 minutes in seconds
+        const cooldownPeriod = 5 * 60;
 
         if (diffSeconds < cooldownPeriod) {
           setIsBreakButtonDisabled(true);
@@ -248,19 +289,34 @@ const EmployeeSelfDashboard = () => {
   }, [todayAttendance]);
 
   /* ── helper: get current GPS position ── */
-  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> =>
+  const getCurrentPosition = (): Promise<{
+    latitude: number;
+    longitude: number;
+  }> =>
     new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
-        reject(new Error('Geolocation is not supported by this browser.'));
+        reject(new Error("Geolocation is not supported by this browser."));
         return;
       }
       navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+        (pos) =>
+          resolve({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          }),
         (err) => {
-          if (err.code === 1) reject(new Error('Location permission denied. Please allow location access in your browser settings.'));
-          else reject(new Error('Unable to fetch your location. Please try again.'));
+          if (err.code === 1)
+            reject(
+              new Error(
+                "Location permission denied. Please allow location access in your browser settings.",
+              ),
+            );
+          else
+            reject(
+              new Error("Unable to fetch your location. Please try again."),
+            );
         },
-        { timeout: 10000, enableHighAccuracy: true }
+        { timeout: 10000, enableHighAccuracy: true },
       );
     });
 
@@ -272,20 +328,20 @@ const EmployeeSelfDashboard = () => {
         location = await getCurrentPosition();
       } catch (geoErr: unknown) {
         const e = geoErr as Error;
-        toast.error(e.message || 'Location access required for attendance.');
+        toast.error(e.message || "Location access required for attendance.");
         setIsCheckInLoading(false);
         return;
       }
 
-      const response = await api.post('/attendance/check-in', {
-        checkInMethod: 'Web',
+      const response = await checkInMutation.mutateAsync({
+        checkInMethod: "Web",
         checkInLocation: location,
       });
       setTodayAttendance(response.data.data);
-      toast.success('Checked in successfully');
+      toast.success("Checked in successfully");
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to check in');
+      toast.error(err.response?.data?.message || "Failed to check in");
     } finally {
       setIsCheckInLoading(false);
     }
@@ -299,28 +355,31 @@ const EmployeeSelfDashboard = () => {
         location = await getCurrentPosition();
       } catch (geoErr: unknown) {
         const e = geoErr as Error;
-        toast.error(e.message || 'Location access required for checkout.');
+        toast.error(e.message || "Location access required for checkout.");
         setIsCheckOutLoading(false);
         return;
       }
 
-      const response = await api.post('/attendance/check-out', {
-        checkOutMethod: 'Web',
+      const response = await checkOutMutation.mutateAsync({
+        checkOutMethod: "Web",
         checkOutLocation: location,
       });
       setTodayAttendance(response.data.data);
-      toast.success('Checked out successfully');
+      toast.success("Checked out successfully");
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to check out');
+      toast.error(err.response?.data?.message || "Failed to check out");
     } finally {
       setIsCheckOutLoading(false);
     }
   };
 
   const latestAttendance = useMemo(
-    () => [...attendanceList].sort((a, b) => +new Date(b.date) - +new Date(a.date)).slice(0, 6),
-    [attendanceList]
+    () =>
+      [...attendanceList]
+        .sort((a, b) => +new Date(b.date) - +new Date(a.date))
+        .slice(0, 6),
+    [attendanceList],
   );
 
   const shiftWindow = getShiftWindow();
@@ -337,38 +396,72 @@ const EmployeeSelfDashboard = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:items-start gap-4">
-
         {/* Today's Shift Card */}
         {todayShift && (
-          <Card padding="sm" className="w-full md:w-auto border-primary/20 bg-primary/5">
+          <Card
+            padding="sm"
+            className="w-full md:w-auto border-primary/20 bg-primary/5"
+          >
             <div className="flex items-center gap-2 mb-2">
               <Clock className="w-4 h-4 text-primary" />
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Today's Shift: {todayShift.name}</p>
-              {todayShift.type === 'Break' && (
-                <Badge variant="primary" size="sm" className="bg-purple-500/20 text-purple-600 border-purple-200 ml-1">Break Shift</Badge>
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Today's Shift: {todayShift.name}
+              </p>
+              {todayShift.type === "Break" && (
+                <Badge
+                  variant="primary"
+                  size="sm"
+                  className="bg-purple-500/20 text-purple-600 border-purple-200 ml-1"
+                >
+                  Break Shift
+                </Badge>
               )}
             </div>
 
-            {todayShift.type === 'Break' && todayShift.slots && todayShift.slots.length > 0 ? (
+            {todayShift.type === "Break" &&
+            todayShift.slots &&
+            todayShift.slots.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-                {todayShift.slots.map((slot: any, index: number) => (
-                  <div key={index} className="flex items-center gap-2 text-[13px] bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-100 dark:border-slate-700">
-                    <div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold">
-                      {index + 1}
+                {todayShift.slots.map(
+                  (
+                    slot: { startTime: string; endTime: string },
+                    index: number,
+                  ) => (
+                    <div
+                      key={index}
+                      className="flex items-center gap-2 text-[13px] bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-100 dark:border-slate-700"
+                    >
+                      <div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold">
+                        {index + 1}
+                      </div>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {format(
+                          new Date(`2000-01-01T${slot.startTime}`),
+                          "hh:mm a",
+                        )}
+                      </span>
+                      <span className="text-slate-400">→</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {format(
+                          new Date(`2000-01-01T${slot.endTime}`),
+                          "hh:mm a",
+                        )}
+                      </span>
                     </div>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
-                      {format(new Date(`2000-01-01T${slot.startTime}`), 'hh:mm a')}
-                    </span>
-                    <span className="text-slate-400">→</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
-                      {format(new Date(`2000-01-01T${slot.endTime}`), 'hh:mm a')}
-                    </span>
-                  </div>
-                ))}
+                  ),
+                )}
               </div>
             ) : (
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-1">
-                {format(new Date(`2000-01-01T${todayShift.startTime || '09:00'}`), 'hh:mm a')} – {format(new Date(`2000-01-01T${todayShift.endTime || '18:00'}`), 'hh:mm a')}
+                {format(
+                  new Date(`2000-01-01T${todayShift.startTime || "09:00"}`),
+                  "hh:mm a",
+                )}{" "}
+                –{" "}
+                {format(
+                  new Date(`2000-01-01T${todayShift.endTime || "18:00"}`),
+                  "hh:mm a",
+                )}
               </p>
             )}
           </Card>
@@ -377,28 +470,42 @@ const EmployeeSelfDashboard = () => {
         <Card padding="sm" className="w-full md:w-auto">
           <div className="flex items-center gap-3">
             <Calendar className="w-5 h-5 text-primary" />
-            <p className="text-sm text-slate-500 font-bold uppercase tracking-wider">{format(new Date(), 'EEEE, dd MMM yyyy')}</p>
+            <p className="text-sm text-slate-500 font-bold uppercase tracking-wider">
+              {format(new Date(), "EEEE, dd MMM yyyy")}
+            </p>
           </div>
           <div className="flex items-center gap-2 mt-3">
             {/* Logic for Buttons */}
             {(() => {
-              const isBreakShift = todayShift?.type === 'Break';
+              const isBreakShift = todayShift?.type === "Break";
               const punches = todayAttendance?.punches || [];
-              const lastPunch = punches.length > 0 ? punches[punches.length - 1] : null;
-              const completedSlots = punches.filter((p: Punch) => p.punchType === 'IN').length;
+              const lastPunch =
+                punches.length > 0 ? punches[punches.length - 1] : null;
+              const completedSlots = punches.filter(
+                (p: Punch) => p.punchType === "IN",
+              ).length;
               const totalSlots = todayShift?.slots?.length || 1;
 
               // ── Shift window ──
               const window = getShiftWindow();
-              const checkInOpenAt    = window?.checkInOpenAt    || null;
+              const checkInOpenAt = window?.checkInOpenAt || null;
               const checkOutClosesAt = window?.checkOutClosesAt || null;
 
-              const beforeCheckInWindow  = checkInOpenAt    ? now < checkInOpenAt    : false;
-              const afterCheckOutWindow  = checkOutClosesAt ? now > checkOutClosesAt : false;
+              const beforeCheckInWindow = checkInOpenAt
+                ? now < checkInOpenAt
+                : false;
+              const afterCheckOutWindow = checkOutClosesAt
+                ? now > checkOutClosesAt
+                : false;
 
               // Seconds until check-in window opens
               const secsUntilOpen = checkInOpenAt
-                ? Math.max(0, Math.floor((checkInOpenAt.getTime() - now.getTime()) / 1000))
+                ? Math.max(
+                    0,
+                    Math.floor(
+                      (checkInOpenAt.getTime() - now.getTime()) / 1000,
+                    ),
+                  )
                 : 0;
 
               // 1. Not checked in at all → just show disabled button before window, enabled after
@@ -411,7 +518,11 @@ const EmployeeSelfDashboard = () => {
                   );
                 }
                 return (
-                  <Button onClick={handleCheckIn} isLoading={isCheckInLoading} leftIcon={<LogIn className="w-4 h-4" />}>
+                  <Button
+                    onClick={handleCheckIn}
+                    isLoading={isCheckInLoading}
+                    leftIcon={<LogIn className="w-4 h-4" />}
+                  >
                     Check In
                   </Button>
                 );
@@ -423,35 +534,53 @@ const EmployeeSelfDashboard = () => {
               }
 
               // 3. Current Status: WORKING (Last punch was IN)
-              if (lastPunch?.punchType === 'IN') {
-                const isLastSlot  = isBreakShift ? completedSlots >= totalSlots : true;
-                const isCooldown  = !isLastSlot && isBreakButtonDisabled;
+              if (lastPunch?.punchType === "IN") {
+                const isLastSlot = isBreakShift
+                  ? completedSlots >= totalSlots
+                  : true;
+                const isCooldown = !isLastSlot && isBreakButtonDisabled;
                 // Missed Checkout: last slot + late checkout window has passed
                 const checkoutMissed = isLastSlot && afterCheckOutWindow;
 
                 if (checkoutMissed) {
                   return (
-                    <Badge variant="danger" className="bg-red-100 text-red-700 border-red-300">
+                    <Badge
+                      variant="danger"
+                      className="bg-red-100 text-red-700 border-red-300"
+                    >
                       ⚠ Missed Checkout
                     </Badge>
                   );
                 }
 
                 return (
-                   <Button
+                  <Button
                     variant={isLastSlot ? "danger" : "primary"}
                     onClick={handleCheckOut}
                     isLoading={isCheckOutLoading}
                     disabled={isCooldown}
-                    leftIcon={isLastSlot ? <LogOut className="w-4 h-4" /> : <Coffee className="w-4 h-4" />}
-                   >
-                    {isLastSlot ? "Check Out" : (isCooldown ? `Break in ${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s` : "Start Break")}
+                    leftIcon={
+                      isLastSlot ? (
+                        <LogOut className="w-4 h-4" />
+                      ) : (
+                        <Coffee className="w-4 h-4" />
+                      )
+                    }
+                  >
+                    {isLastSlot
+                      ? "Check Out"
+                      : isCooldown
+                        ? `Break in ${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s`
+                        : "Start Break"}
                   </Button>
                 );
               }
 
               // 4. Current Status: ON BREAK (Last punch was OUT, but day not finished)
-              if (lastPunch?.punchType === 'OUT' && !todayAttendance?.checkOut) {
+              if (
+                lastPunch?.punchType === "OUT" &&
+                !todayAttendance?.checkOut
+              ) {
                 return (
                   <div className="flex flex-col sm:flex-row items-center gap-3">
                     <Button
@@ -464,11 +593,13 @@ const EmployeeSelfDashboard = () => {
                       Re-Check In
                     </Button>
                     <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-center gap-2">
-                       <span className="relative flex h-2 w-2">
-                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                         <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                       </span>
-                       <span className="text-sm font-bold text-amber-600 font-mono">{breakTimer}</span>
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                      </span>
+                      <span className="text-sm font-bold text-amber-600 font-mono">
+                        {breakTimer}
+                      </span>
                     </div>
                   </div>
                 );
@@ -496,43 +627,71 @@ const EmployeeSelfDashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Attendance</h2>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
+            Attendance
+          </h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Card variant="stat" padding="sm">
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Present</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.present || 0}</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                Present
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                {attendanceSummary?.present || 0}
+              </p>
             </Card>
             <Card variant="stat" padding="sm">
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Absent</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.absent || 0}</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                Absent
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                {attendanceSummary?.absent || 0}
+              </p>
             </Card>
             <Card variant="stat" padding="sm">
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Late</p>
-              <p className="text-2xl font-bold text-rose-500 mt-1">{attendanceSummary?.late || 0}</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                Late
+              </p>
+              <p className="text-2xl font-bold text-rose-500 mt-1">
+                {attendanceSummary?.late || 0}
+              </p>
             </Card>
             <Card variant="stat" padding="sm">
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Half Day</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.halfDay || 0}</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                Half Day
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                {attendanceSummary?.halfDay || 0}
+              </p>
             </Card>
             <Card variant="stat" padding="sm">
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">On Leave</p>
-              <p className="text-2xl font-bold text-blue-600 mt-1">{attendanceSummary?.onLeave || 0}</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                On Leave
+              </p>
+              <p className="text-2xl font-bold text-blue-600 mt-1">
+                {attendanceSummary?.onLeave || 0}
+              </p>
             </Card>
             <Card variant="stat" padding="sm">
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Avg Hours</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{attendanceSummary?.averageHours || 0}</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                Avg Hours
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                {attendanceSummary?.averageHours || 0}
+              </p>
             </Card>
           </div>
         </Card>
 
         <Card>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Leave</h2>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
+            Leave
+          </h2>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               {leaveBalance.slice(0, 4).map((item) => (
                 <Card key={item._id} variant="stat" padding="sm">
                   <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                    {item.leaveType?.code || item.leaveType?.name || 'Leave'}
+                    {item.leaveType?.code || item.leaveType?.name || "Leave"}
                   </p>
                   <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
                     {item.remainingLeaves ?? 0}
@@ -544,32 +703,49 @@ const EmployeeSelfDashboard = () => {
               ))}
             </div>
             <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2">Recent Leaves</p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2">
+                Recent Leaves
+              </p>
               <div className="space-y-2">
                 {recentLeaves.length === 0 && (
-                  <p className="text-sm text-slate-500">No leave requests found</p>
+                  <p className="text-sm text-slate-500">
+                    No leave requests found
+                  </p>
                 )}
                 {recentLeaves.map((leave) => (
-                  <Card key={leave._id} variant="list-item" padding="sm" className="flex items-center justify-between">
+                  <Card
+                    key={leave._id}
+                    variant="list-item"
+                    padding="sm"
+                    className="flex items-center justify-between"
+                  >
                     <div>
                       <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {leave.leaveType?.name || leave.leaveTypeName || 'Leave'}
+                        {leave.leaveType?.name ||
+                          leave.leaveTypeName ||
+                          "Leave"}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {leave.startDate ? new Date(leave.startDate).toLocaleDateString() : '-'} to {leave.endDate ? new Date(leave.endDate).toLocaleDateString() : '-'}
+                        {leave.startDate
+                          ? new Date(leave.startDate).toLocaleDateString()
+                          : "-"}{" "}
+                        to{" "}
+                        {leave.endDate
+                          ? new Date(leave.endDate).toLocaleDateString()
+                          : "-"}
                       </p>
                     </div>
                     <Badge
                       variant={
-                        leave.status === 'Approved'
-                          ? 'success'
-                          : leave.status === 'Rejected'
-                            ? 'danger'
-                            : 'warning'
+                        leave.status === "Approved"
+                          ? "success"
+                          : leave.status === "Rejected"
+                            ? "danger"
+                            : "warning"
                       }
                       size="sm"
                     >
-                      {leave.status || 'Pending'}
+                      {leave.status || "Pending"}
                     </Badge>
                   </Card>
                 ))}
@@ -585,60 +761,143 @@ const EmployeeSelfDashboard = () => {
           My Profile
         </h2>
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
-          <p className="text-xs text-slate-500">Profile is view-only. Contact admin to update.</p>
+          <p className="text-xs text-slate-500">
+            Profile is view-only. Contact admin to update.
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input label="First Name" disabled error={errors.firstName?.message} {...register('firstName')} />
-            <Input label="Last Name" disabled error={errors.lastName?.message} {...register('lastName')} />
-            <Input label="Phone" disabled error={errors.phone?.message} {...register('phone')} />
-            <Input label="Alternate Phone" disabled error={errors.alternatePhone?.message} {...register('alternatePhone')} />
-            <Input label="Date of Birth" type="date" disabled error={errors.dateOfBirth?.message} {...register('dateOfBirth')} />
+            <Input
+              label="First Name"
+              disabled
+              error={errors.firstName?.message}
+              {...register("firstName")}
+            />
+            <Input
+              label="Last Name"
+              disabled
+              error={errors.lastName?.message}
+              {...register("lastName")}
+            />
+            <Input
+              label="Phone"
+              disabled
+              error={errors.phone?.message}
+              {...register("phone")}
+            />
+            <Input
+              label="Alternate Phone"
+              disabled
+              error={errors.alternatePhone?.message}
+              {...register("alternatePhone")}
+            />
+            <Input
+              label="Date of Birth"
+              type="date"
+              disabled
+              error={errors.dateOfBirth?.message}
+              {...register("dateOfBirth")}
+            />
             <Select
               label="Gender"
               options={[
-                { value: 'Male', label: 'Male' },
-                { value: 'Female', label: 'Female' },
-                { value: 'Other', label: 'Other' },
+                { value: "Male", label: "Male" },
+                { value: "Female", label: "Female" },
+                { value: "Other", label: "Other" },
               ]}
               disabled
               error={errors.gender?.message}
-              {...register('gender')}
+              {...register("gender")}
             />
             <Select
               label="Marital Status"
               placeholder="Select status"
               options={[
-                { value: 'Single', label: 'Single' },
-                { value: 'Married', label: 'Married' },
-                { value: 'Divorced', label: 'Divorced' },
-                { value: 'Widowed', label: 'Widowed' },
+                { value: "Single", label: "Single" },
+                { value: "Married", label: "Married" },
+                { value: "Divorced", label: "Divorced" },
+                { value: "Widowed", label: "Widowed" },
               ]}
               disabled
               error={errors.maritalStatus?.message}
-              {...register('maritalStatus')}
+              {...register("maritalStatus")}
             />
-            <Input label="Blood Group" disabled error={errors.bloodGroup?.message} {...register('bloodGroup')} />
-            <Input label="Address Street" disabled error={errors.currentAddressStreet?.message} {...register('currentAddressStreet')} />
-            <Input label="Address City" disabled error={errors.currentAddressCity?.message} {...register('currentAddressCity')} />
-            <Input label="Address State" disabled error={errors.currentAddressState?.message} {...register('currentAddressState')} />
-            <Input label="Address Pincode" disabled error={errors.currentAddressPincode?.message} {...register('currentAddressPincode')} />
-            <Input label="Emergency Contact Name" disabled {...register('emergencyContactName')} />
-            <Input label="Emergency Relationship" disabled {...register('emergencyContactRelationship')} />
-            <Input label="Emergency Contact Phone" disabled {...register('emergencyContactPhone')} />
+            <Input
+              label="Blood Group"
+              disabled
+              error={errors.bloodGroup?.message}
+              {...register("bloodGroup")}
+            />
+            <Input
+              label="Address Street"
+              disabled
+              error={errors.currentAddressStreet?.message}
+              {...register("currentAddressStreet")}
+            />
+            <Input
+              label="Address City"
+              disabled
+              error={errors.currentAddressCity?.message}
+              {...register("currentAddressCity")}
+            />
+            <Input
+              label="Address State"
+              disabled
+              error={errors.currentAddressState?.message}
+              {...register("currentAddressState")}
+            />
+            <Input
+              label="Address Pincode"
+              disabled
+              error={errors.currentAddressPincode?.message}
+              {...register("currentAddressPincode")}
+            />
+            <Input
+              label="Emergency Contact Name"
+              disabled
+              {...register("emergencyContactName")}
+            />
+            <Input
+              label="Emergency Relationship"
+              disabled
+              {...register("emergencyContactRelationship")}
+            />
+            <Input
+              label="Emergency Contact Phone"
+              disabled
+              {...register("emergencyContactPhone")}
+            />
           </div>
         </form>
       </Card>
 
       <Card>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Recent Attendance</h2>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
+          Recent Attendance
+        </h2>
         <div className="space-y-3">
-          {latestAttendance.length === 0 && <p className="text-sm text-slate-500">No attendance records found</p>}
+          {latestAttendance.length === 0 && (
+            <p className="text-sm text-slate-500">
+              No attendance records found
+            </p>
+          )}
           {latestAttendance.map((item) => (
-            <Card key={item._id} variant="list-item" padding="sm" className="flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{format(new Date(item.date), 'dd MMM yyyy')}</p>
+            <Card
+              key={item._id}
+              variant="list-item"
+              padding="sm"
+              className="flex items-center justify-between"
+            >
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {format(new Date(item.date), "dd MMM yyyy")}
+              </p>
               <div className="flex items-center gap-3">
                 <p className="text-xs text-slate-500 font-bold tracking-wide">
-                  {item.checkIn ? format(new Date(item.checkIn), 'hh:mm a') : '-'} -{' '}
-                  {item.checkOut ? format(new Date(item.checkOut), 'hh:mm a') : '-'}
+                  {item.checkIn
+                    ? format(new Date(item.checkIn), "hh:mm a")
+                    : "-"}{" "}
+                  -{" "}
+                  {item.checkOut
+                    ? format(new Date(item.checkOut), "hh:mm a")
+                    : "-"}
                 </p>
                 {getStatusBadge(item.status)}
               </div>

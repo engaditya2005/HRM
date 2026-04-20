@@ -19,19 +19,29 @@ import {
   Select,
 } from "../../components/ui";
 import type { Employee, User } from "../../types";
-import api from "../../lib/api";
 import toast from "react-hot-toast";
 import { useAuthStore } from "../../store/authStore";
 import { format } from "date-fns";
+import { useEmployeeApi } from "../../hooks/employee/useEmployeeApi";
 
 const EMPLOYMENT_TYPES = [
-  "Full-Time",
-  "Part-Time",
-  "Contract",
-  "Intern",
-  "Probation",
+  "full-time",
+  "part-time",
+  "contract",
+  "intern",
 ] as const;
 type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
+  "full-time": "Full-Time",
+  "part-time": "Part-Time",
+  contract: "Contract",
+  intern: "Intern",
+} as const;
+const normalizeEmploymentType = (value: string | undefined): EmploymentType | "" => {
+  if (!value) return "";
+  const normalized = value.toLowerCase() as EmploymentType;
+  return EMPLOYMENT_TYPES.includes(normalized) ? normalized : "";
+};
 const STAFF_PERMISSION_OPTIONS = [
   { value: "EMPLOYEE_CREATE", label: "Employee Create" },
   { value: "EMPLOYEE_VIEW", label: "Employee View" },
@@ -48,9 +58,8 @@ const EmployeeList = () => {
   const { hasRole, hasPermission } = useAuthStore();
   const canManageStaff = hasRole("ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
   const isBranchScopedRole = hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [deleteModal, setDeleteModal] = useState<{
     open: boolean;
@@ -121,108 +130,88 @@ const EmployeeList = () => {
     Array<{ value: string; label: string }>
   >([]);
 
-  const fetchEmployees = async () => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams({
-        page: pagination.page.toString(),
-        limit: pagination.limit.toString(),
-        ...(searchQuery && { search: searchQuery }),
-        ...(filters.department && { department: filters.department }),
-        ...(filters.status && { isActive: filters.status }),
-        ...(filters.employmentType && {
-          employmentType: filters.employmentType,
-        }),
-      });
-
-      const response = await api.get(`/employees?${params}`);
-      const payload = response.data?.data;
-
-      if (Array.isArray(payload?.employees)) {
-        setEmployees(payload.employees);
-        setPagination((prev) => ({
-          ...prev,
-          total: payload.total || 0,
-          page: payload.page || prev.page,
-          totalPages: payload.totalPages || 0,
-        }));
-      } else if (Array.isArray(payload)) {
-        setEmployees(payload);
-      } else if (Array.isArray(payload?.data)) {
-        setEmployees(payload.data);
-      } else {
-        setEmployees([]);
+  const getCurrentPosition = (): Promise<{ latitude: number; longitude: number }> =>
+    new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error("Geolocation is not supported by this browser."));
+        return;
       }
-    } catch (err) {
-      console.error("Failed to fetch employees:", err);
-      toast.error("Failed to load employees");
-      setEmployees([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
-  const fetchDepartmentsDropdown = async () => {
-    try {
-      const response = await api.get("/departments/dropdown");
-      const departments = (response.data.data || []) as Array<{
-        _id: string;
-        name: string;
-        code: string;
-      }>;
-      setDepartmentOptions(
-        departments.map((item) => ({
-          value: item._id,
-          label: `${item.name} (${item.code})`,
-        })),
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          resolve({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          }),
+        (err) => reject(err),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
       );
-    } catch {
-      setDepartmentOptions([]);
-    }
-  };
+    });
+  const {
+    employeesQuery,
+    departmentsDropdownQuery,
+    designationsDropdownQuery,
+    deleteEmployeeMutation,
+    resetUserPasswordMutation,
+    manualCheckInMutation,
+    manualCheckOutMutation,
+    fetchEmployeeAttendanceByMonthMutation,
+    findUserByEmployeeEmailMutation,
+    updateUserMutation,
+    patchEmployeeMutation,
+    createStaffMutation,
+    deleteStaffMutation,
+  } = useEmployeeApi(
+    {
+      page: pagination.page,
+      limit: pagination.limit,
+      search: appliedSearch,
+      department: filters.department,
+      status: filters.status,
+      employmentType: normalizeEmploymentType(filters.employmentType),
+    },
+    {
+      dropdownsEnabled: canManageStaff && showCreateStaffModal,
+    },
+  );
 
-  const fetchDesignationsDropdown = async () => {
-    try {
-      const response = await api.get("/designations/dropdown");
-      const designations = (response.data.data || []) as Array<{
-        _id: string;
-        title: string;
-        code: string;
-      }>;
-      setDesignationOptions(
-        designations.map((item) => ({
-          value: item._id,
-          label: `${item.title} (${item.code})`,
-        })),
-      );
-    } catch {
-      setDesignationOptions([]);
-    }
-  };
+  const employees = employeesQuery.data?.employees ?? [];
+  const isLoading = employeesQuery.isLoading || employeesQuery.isFetching;
 
   useEffect(() => {
-    fetchEmployees();
-  }, [pagination.page, filters]);
+    if (!employeesQuery.data) return;
+    setPagination((prev) => ({
+      ...prev,
+      total: employeesQuery.data.total,
+      totalPages: employeesQuery.data.totalPages,
+      page: employeesQuery.data.page || prev.page,
+    }));
+  }, [employeesQuery.data]);
 
   useEffect(() => {
-    if (!canManageStaff || !showCreateStaffModal) return;
-    fetchDepartmentsDropdown();
-    fetchDesignationsDropdown();
-  }, [canManageStaff, showCreateStaffModal]);
+    setDepartmentOptions(departmentsDropdownQuery.data ?? []);
+  }, [departmentsDropdownQuery.data]);
+
+  useEffect(() => {
+    setDesignationOptions(designationsDropdownQuery.data ?? []);
+  }, [designationsDropdownQuery.data]);
+
+  useEffect(() => {
+    setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+  }, [filters.department, filters.status, filters.employmentType]);
 
   const handleSearch = () => {
+    setAppliedSearch(searchQuery.trim());
     setPagination((prev) => ({ ...prev, page: 1 }));
-    fetchEmployees();
   };
 
   const handleDelete = async () => {
     if (!deleteModal.employee) return;
 
     try {
-      await api.delete(`/employees/${deleteModal.employee._id}`);
+      await deleteEmployeeMutation.mutateAsync(deleteModal.employee._id);
       toast.success("Employee deleted successfully");
       setDeleteModal({ open: false, employee: null });
-      fetchEmployees();
     } catch {
       toast.error("Failed to delete employee");
     }
@@ -271,7 +260,8 @@ const EmployeeList = () => {
     }
     if (!resetPasswordModal.user) return;
     try {
-      await api.put(`/users/${resetPasswordModal.user._id}/reset-password`, {
+      await resetUserPasswordMutation.mutateAsync({
+        userId: resetPasswordModal.user._id,
         password: resetPassword,
         confirmPassword: resetConfirmPassword,
       });
@@ -290,37 +280,37 @@ const EmployeeList = () => {
   };
 
   const staffEmployee = staffViewUser?.employee;
+  const staffEmployeeObj =
+    staffEmployee && typeof staffEmployee === "object" ? staffEmployee : undefined;
   const staffEmployeeId =
-    staffEmployee && typeof staffEmployee === "object"
-      ? staffEmployee._id
-      : undefined;
+    staffEmployeeObj?._id;
   const canManualAttendance =
     Boolean(staffEmployeeId) &&
     (isBranchScopedRole || hasPermission("ATTENDANCE_MARK")) &&
     staffViewUser?.role === "EMPLOYEE";
   const departmentLabel =
-    typeof staffEmployee?.department === "object" &&
-    staffEmployee?.department &&
-    "name" in staffEmployee.department
-      ? staffEmployee.department.name
-      : typeof staffEmployee?.department === "string"
-        ? staffEmployee.department
+    typeof staffEmployeeObj?.department === "object" &&
+    staffEmployeeObj?.department &&
+    "name" in staffEmployeeObj.department
+      ? staffEmployeeObj.department.name
+      : typeof staffEmployeeObj?.department === "string"
+        ? staffEmployeeObj.department
         : "-";
   const designationLabel =
-    typeof staffEmployee?.designation === "object" &&
-    staffEmployee?.designation &&
-    "title" in staffEmployee.designation
-      ? staffEmployee.designation.title
-      : typeof staffEmployee?.designation === "string"
-        ? staffEmployee.designation
+    typeof staffEmployeeObj?.designation === "object" &&
+    staffEmployeeObj?.designation &&
+    "title" in staffEmployeeObj.designation
+      ? staffEmployeeObj.designation.title
+      : typeof staffEmployeeObj?.designation === "string"
+        ? staffEmployeeObj.designation
         : "-";
   const branchLabel =
-    typeof staffEmployee?.branch === "object" &&
-    staffEmployee?.branch &&
-    "name" in staffEmployee.branch
-      ? staffEmployee.branch.name
-      : typeof staffEmployee?.branch === "string"
-        ? staffEmployee.branch
+    typeof staffEmployeeObj?.branch === "object" &&
+    staffEmployeeObj?.branch &&
+    "name" in staffEmployeeObj.branch
+      ? staffEmployeeObj.branch.name
+      : typeof staffEmployeeObj?.branch === "string"
+        ? staffEmployeeObj.branch
         : "-";
 
   const handleManualCheckIn = async () => {
@@ -330,8 +320,12 @@ const EmployeeList = () => {
       const now = new Date();
       const month = now.getMonth() + 1;
       const year = now.getFullYear();
-      const attendanceRes = await api.get(
-        `/attendance/employee/${staffEmployeeId}?month=${month}&year=${year}`,
+      const attendanceRes = await fetchEmployeeAttendanceByMonthMutation.mutateAsync(
+        {
+          employeeId: staffEmployeeId,
+          month,
+          year,
+        },
       );
       const attendances = attendanceRes.data?.data?.attendances || [];
       const todayStr = format(now, "yyyy-MM-dd");
@@ -347,8 +341,16 @@ const EmployeeList = () => {
         return;
       }
 
-      await api.post("/attendance/manual-check-in", {
-        employee: staffEmployeeId,
+      let location: { latitude: number; longitude: number } | undefined;
+      try {
+        location = await getCurrentPosition();
+      } catch {
+        // Continue manual check-in even if location is unavailable.
+      }
+
+      await manualCheckInMutation.mutateAsync({
+        employeeId: staffEmployeeId,
+        checkInLocation: location,
       });
       toast.success("Manual check-in successful");
     } catch (error: unknown) {
@@ -366,8 +368,12 @@ const EmployeeList = () => {
       const now = new Date();
       const month = now.getMonth() + 1;
       const year = now.getFullYear();
-      const attendanceRes = await api.get(
-        `/attendance/employee/${staffEmployeeId}?month=${month}&year=${year}`,
+      const attendanceRes = await fetchEmployeeAttendanceByMonthMutation.mutateAsync(
+        {
+          employeeId: staffEmployeeId,
+          month,
+          year,
+        },
       );
       const attendances = attendanceRes.data?.data?.attendances || [];
       const todayStr = format(now, "yyyy-MM-dd");
@@ -388,8 +394,16 @@ const EmployeeList = () => {
         return;
       }
 
-      await api.post("/attendance/manual-check-out", {
-        employee: staffEmployeeId,
+      let location: { latitude: number; longitude: number } | undefined;
+      try {
+        location = await getCurrentPosition();
+      } catch {
+        // Continue manual check-out even if location is unavailable.
+      }
+
+      await manualCheckOutMutation.mutateAsync({
+        employeeId: staffEmployeeId,
+        checkOutLocation: location,
       });
       toast.success("Manual check-out successful");
     } catch (error: unknown) {
@@ -401,14 +415,9 @@ const EmployeeList = () => {
   };
 
   const fetchUserForEmployee = async (employee: Employee) => {
-    const response = await api.get(
-      `/users?search=${encodeURIComponent(employee.email)}&limit=5`,
+    const userRecord = await findUserByEmployeeEmailMutation.mutateAsync(
+      employee.email,
     );
-    const users = response.data?.data?.users || response.data?.data || [];
-    const userRecord = Array.isArray(users)
-      ? users.find((u: { email: string }) => u.email === employee.email) ||
-        users[0]
-      : null;
 
     if (!userRecord) {
       throw new Error("Could not find user for this employee");
@@ -452,14 +461,12 @@ const EmployeeList = () => {
         designation: desigId,
         joiningDate,
         employmentType:
-          (employee.employmentType as EmploymentType) || EMPLOYMENT_TYPES[0],
+          normalizeEmploymentType(employee.employmentType) || EMPLOYMENT_TYPES[0],
         geofenceEnabled:
           (employee as unknown as { geofenceEnabled?: boolean })
             .geofenceEnabled ?? true,
       });
       setStaffEditingUser({ ...userRecord, employee });
-      fetchDepartmentsDropdown();
-      fetchDesignationsDropdown();
       setShowCreateStaffModal(true);
     } catch {
       toast.error("Failed to load employee data");
@@ -534,7 +541,7 @@ const EmployeeList = () => {
           designation: staffForm.designation || undefined,
           joiningDate: staffForm.joiningDate || undefined,
           basicSalary: 0,
-          employmentType: staffForm.employmentType,
+          employmentType: EMPLOYMENT_TYPE_LABELS[staffForm.employmentType],
           geofenceEnabled: staffForm.geofenceEnabled,
         };
       }
@@ -542,31 +549,36 @@ const EmployeeList = () => {
 
     try {
       if (isEditing && staffEditingUser) {
-        await api.put(`/users/${staffEditingUser._id}`, payload);
+        await updateUserMutation.mutateAsync({
+          userId: staffEditingUser._id,
+          body: payload,
+        });
         if (staffRole === "EMPLOYEE" && staffEditingUser.employee) {
           const employeeId =
             typeof staffEditingUser.employee === "object"
               ? staffEditingUser.employee._id
               : staffEditingUser.employee;
           if (employeeId) {
-            await api.patch(`/employees/${employeeId}`, {
-              department: staffForm.department || undefined,
-              designation: staffForm.designation || undefined,
-              joiningDate: staffForm.joiningDate || undefined,
-              employmentType: staffForm.employmentType,
-              geofenceEnabled: staffForm.geofenceEnabled,
+            await patchEmployeeMutation.mutateAsync({
+              employeeId,
+              body: {
+                department: staffForm.department || undefined,
+                designation: staffForm.designation || undefined,
+                joiningDate: staffForm.joiningDate || undefined,
+                employmentType: staffForm.employmentType,
+                geofenceEnabled: staffForm.geofenceEnabled,
+              },
             });
           }
         }
         toast.success("Staff updated successfully");
       } else {
-        await api.post("/branch-admin/create-staff", payload);
+        await createStaffMutation.mutateAsync(payload);
         toast.success("Staff created successfully");
       }
       setShowCreateStaffModal(false);
       setStaffEditingUser(null);
       resetStaffForm();
-      fetchEmployees();
     } catch {
       toast.error(
         isEditing ? "Failed to update staff" : "Failed to create staff",
@@ -577,11 +589,10 @@ const EmployeeList = () => {
   const handleStaffDelete = async () => {
     if (!staffDeleteUser) return;
     try {
-      await api.delete(`/users/${staffDeleteUser._id}`);
+      await deleteStaffMutation.mutateAsync(staffDeleteUser._id);
       toast.success("Staff deleted successfully");
       setShowStaffDeleteModal(false);
       setStaffDeleteUser(null);
-      fetchEmployees();
     } catch {
       toast.error("Failed to delete staff");
     }
@@ -593,7 +604,7 @@ const EmployeeList = () => {
       header: "Employee",
       render: (employee: Employee) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center text-white font-bold shadow-lg shadow-teal-500/25">
+          <div className="w-10 h-10 rounded-full bg-linear-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center text-white font-bold shadow-lg shadow-teal-500/25">
             {employee.firstName.charAt(0).toUpperCase()}
             {employee.lastName.charAt(0).toUpperCase()}
           </div>
@@ -638,22 +649,27 @@ const EmployeeList = () => {
     {
       key: "employmentType",
       header: "Type",
-      render: (employee: Employee) => (
-        <Badge
-          variant={
-            employee.employmentType === "Full-Time"
-              ? "primary"
-              : employee.employmentType === "Part-Time"
-                ? "info"
-                : employee.employmentType === "Contract"
-                  ? "warning"
-                  : "default"
-          }
-          size="sm"
-        >
-          {employee.employmentType}
-        </Badge>
-      ),
+      render: (employee: Employee) => {
+        const normalizedEmploymentType = normalizeEmploymentType(employee.employmentType);
+        return (
+          <Badge
+            variant={
+              normalizedEmploymentType === "full-time"
+                ? "primary"
+                : normalizedEmploymentType === "part-time"
+                  ? "info"
+                  : normalizedEmploymentType === "contract"
+                    ? "warning"
+                    : "default"
+            }
+            size="sm"
+          >
+            {normalizedEmploymentType
+              ? EMPLOYMENT_TYPE_LABELS[normalizedEmploymentType]
+              : employee.employmentType}
+          </Badge>
+        );
+      },
     },
     {
       key: "status",
@@ -801,13 +817,10 @@ const EmployeeList = () => {
             />
             <Select
               label="Employment Type"
-              options={[
-                { value: "Full-Time", label: "Full-Time" },
-                { value: "Part-Time", label: "Part-Time" },
-                { value: "Contract", label: "Contract" },
-                { value: "Intern", label: "Intern" },
-                { value: "Probation", label: "Probation" },
-              ]}
+              options={EMPLOYMENT_TYPES.map((value) => ({
+                value,
+                label: EMPLOYMENT_TYPE_LABELS[value],
+              }))}
               placeholder="All Types"
               value={filters.employmentType}
               onChange={(e) =>
@@ -1140,7 +1153,7 @@ const EmployeeList = () => {
                 label="Employment Type"
                 options={EMPLOYMENT_TYPES.map((value) => ({
                   value,
-                  label: value,
+                  label: EMPLOYMENT_TYPE_LABELS[value],
                 }))}
                 value={staffForm.employmentType}
                 onChange={(e) =>
@@ -1275,7 +1288,7 @@ const EmployeeList = () => {
               Phone
             </p>
             <p className="text-sm text-slate-700 dark:text-slate-300">
-              {staffEmployee?.phone || "-"}
+              {staffEmployeeObj?.phone || "-"}
             </p>
           </div>
           <div>
@@ -1283,7 +1296,7 @@ const EmployeeList = () => {
               Gender
             </p>
             <p className="text-sm text-slate-700 dark:text-slate-300">
-              {staffEmployee?.gender || "-"}
+              {staffEmployeeObj?.gender || "-"}
             </p>
           </div>
           <div>
@@ -1323,7 +1336,7 @@ const EmployeeList = () => {
               Employment Type
             </p>
             <p className="text-sm text-slate-700 dark:text-slate-300">
-              {staffEmployee?.employmentType || "-"}
+              {staffEmployeeObj?.employmentType || "-"}
             </p>
           </div>
           <div>
@@ -1331,8 +1344,8 @@ const EmployeeList = () => {
               Joining Date
             </p>
             <p className="text-sm text-slate-700 dark:text-slate-300">
-              {staffEmployee?.joiningDate
-                ? staffEmployee.joiningDate.split("T")[0]
+              {staffEmployeeObj?.joiningDate
+                ? staffEmployeeObj.joiningDate.split("T")[0]
                 : "-"}
             </p>
           </div>

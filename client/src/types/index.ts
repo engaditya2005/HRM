@@ -1,5 +1,17 @@
 import type { Role } from '../constants/roles';
 
+export type EntityRef<T> = string | T;
+export type NullableEntityRef<T> = EntityRef<T> | null | undefined;
+
+export interface RefObject {
+  _id: string;
+}
+
+export const getRefId = <T extends RefObject>(value: NullableEntityRef<T>): string | undefined => {
+  if (!value) return undefined;
+  return typeof value === 'string' ? value : value._id;
+};
+
 // // Common types
 // export interface PaginatedResponse<T> {
 //   success: boolean;
@@ -314,17 +326,18 @@ export interface Employee {
   email: string;
   phone: string;
   alternatePhone?: string;
-  gender: 'Male' | 'Female' | 'Other';
+  gender?: 'male' | 'female' | 'other' | 'Male' | 'Female' | 'Other';
   dateOfBirth?: string;
   maritalStatus?: 'Single' | 'Married' | 'Divorced' | 'Widowed';
   bloodGroup?: string;
-  company?: Company;
-  branch?: Branch;
-  department?: Department;
-  designation?: Designation;
-  joiningDate: string;
-  basicSalary: number;
-  employmentType: 'Full-Time' | 'Part-Time' | 'Contract' | 'Intern' | 'Probation';
+  company?: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
+  department?: EntityRef<Department>;
+  designation?: EntityRef<Designation>;
+  joiningDate?: string;
+  dateOfJoining?: string;
+  basicSalary?: number;
+  employmentType?: 'full-time' | 'part-time' | 'contract' | 'intern' | 'Full-Time' | 'Part-Time' | 'Contract' | 'Intern' | 'Probation';
   employmentStatus?: 'Active' | 'Resigned' | 'Terminated' | 'On-Notice' | 'Absconding';
   currentAddress?: {
     street?: string;
@@ -345,6 +358,27 @@ export interface Employee {
     relationship?: string;
     phone?: string;
   };
+  salary?: {
+    basic: number;
+    hra?: number;
+    conveyance?: number;
+    medical?: number;
+    special?: number;
+    gross: number;
+  };
+  bankDetails?: {
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    panNumber?: string;
+  };
+  address?: {
+    street?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+  };
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -361,6 +395,7 @@ export interface Company {
   latitude?: number;
   longitude?: number;
   logo?: string;
+  isDeleted?: boolean;
   isActive: boolean;
   createdAt: string;
 }
@@ -370,11 +405,15 @@ export interface Branch {
   _id: string;
   name: string;
   code: string;
-  company: string | Company;
+  company: EntityRef<Company>;
   address?: string;
   phone?: string;
   email?: string;
   adminRole?: "JUNIOR_ADMIN" | "HR";
+  latitude?: number;
+  longitude?: number;
+  radius?: number;
+  isDeleted?: boolean;
   isHeadOffice?: boolean;
   isActive: boolean;
 }
@@ -384,8 +423,8 @@ export interface Department {
   _id: string;
   name: string;
   code: string;
-  company?: string | Company;
-  branch?: string | Branch;
+  company?: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
   description?: string;
   isActive: boolean;
 }
@@ -395,8 +434,8 @@ export interface Designation {
   _id: string;
   title: string;
   code: string;
-  company?: string | Company;
-  department?: string | Department;
+  company?: EntityRef<Company>;
+  department?: EntityRef<Department>;
   level?: number;
   description?: string;
   isActive: boolean;
@@ -417,11 +456,16 @@ export interface Punch {
 
 export interface Attendance {
   _id: string;
-  employee: Employee;
+  employee: EntityRef<Employee>;
+  employeeName?: string;
+  employeeCode?: string;
+  company?: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
+  department?: EntityRef<Department>;
   date: string;
   checkIn?: string;
   checkOut?: string;
-  status: 'Present' | 'Absent' | 'Half-Day' | 'Late' | 'On-Leave' | 'Holiday' | 'Week-Off';
+  status: 'Present' | 'Absent' | 'Half-Day' | 'Late' | 'On-Leave' | 'Holiday' | 'Week-Off' | 'MCO';
   workingHours?: number;
   totalHours?: number;
   overtime?: number;
@@ -446,12 +490,12 @@ export interface Attendance {
 // Leave Type (admin-created)
 export interface LeaveType {
   _id: string;
-  company: string | Company;
+  company: EntityRef<Company>;
   name: string;
   code: string;
   totalLeaves: number;
   description?: string;
-  applicableBranches: (string | Branch)[];
+  applicableBranches: EntityRef<Branch>[];
   isAllBranches: boolean;
   status: 'Active' | 'Inactive';
   createdAt: string;
@@ -460,10 +504,10 @@ export interface LeaveType {
 // Employee Leave Balance
 export interface EmployeeLeaveBalance {
   _id: string;
-  employee: string | Employee;
-  company: string | Company;
-  branch?: string | Branch;
-  leaveType: LeaveType;
+  employee: EntityRef<Employee>;
+  company: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
+  leaveType: EntityRef<LeaveType>;
   year: number;
   totalLeaves: number;
   usedLeaves: number;
@@ -473,8 +517,10 @@ export interface EmployeeLeaveBalance {
 // Leave Application
 export interface Leave {
   _id: string;
-  employee: Employee;
-  leaveType: LeaveType | string;
+  employee: EntityRef<Employee>;
+  leaveType: EntityRef<LeaveType>;
+  company?: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
   leaveTypeName?: string;
   startDate: string;
   endDate: string;
@@ -492,10 +538,34 @@ export interface Leave {
 // Payroll types
 export interface Payroll {
   _id: string;
-  employee: Employee;
+  employee: EntityRef<Employee>;
+  company?: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
   month: number;
   year: number;
   basicSalary: number;
+  hra?: number;
+  da?: number;
+  conveyanceAllowance?: number;
+  medicalAllowance?: number;
+  specialAllowance?: number;
+  otherAllowances?: number;
+  overtime?: number;
+  bonus?: number;
+  incentive?: number;
+  grossEarnings?: number;
+  pf?: number;
+  esi?: number;
+  professionalTax?: number;
+  tds?: number;
+  loanDeduction?: number;
+  advanceDeduction?: number;
+  otherDeductions?: number;
+  totalWorkingDays?: number;
+  daysWorked?: number;
+  lop?: number;
+  paidLeaves?: number;
+  holidays?: number;
   earnings: {
     hra?: number;
     conveyance?: number;
@@ -516,7 +586,8 @@ export interface Payroll {
   grossSalary: number;
   totalDeductions: number;
   netSalary: number;
-  status: 'Draft' | 'Pending' | 'Approved' | 'Paid';
+  status?: 'Draft' | 'Pending' | 'Approved' | 'Paid';
+  paymentStatus?: 'Pending' | 'Processing' | 'Paid' | 'Failed';
   paymentMethod?: 'Bank Transfer' | 'Cash' | 'Cheque';
   paymentDate?: string;
   transactionId?: string;
@@ -528,11 +599,12 @@ export interface User {
   _id: string;
   name: string;
   email: string;
+  phone?: string;
   role: Role;
   roleLabel?: string;
-  company?: Company;
-  branch?: Branch;
-  employee?: Employee;
+  company?: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
+  employee?: EntityRef<Employee>;
   adminRole?: string | { _id: string; name: string; permissions?: string[]; isActive?: boolean } | null;
   permissions?: string[];
   isActive: boolean;
@@ -540,11 +612,45 @@ export interface User {
   createdAt: string;
 }
 
+export interface AdminRole {
+  _id: string;
+  name: string;
+  description?: string;
+  permissions: string[];
+  company?: EntityRef<Company> | null;
+  isActive: boolean;
+  isDeleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AttendancePunch {
+  _id: string;
+  employee: EntityRef<Employee>;
+  company: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
+  date: string;
+  timestamp: string;
+  type: 'IN' | 'OUT';
+  punchIndex: number;
+  location?: {
+    latitude: number;
+    longitude: number;
+    address?: string;
+  };
+  method?: 'Web' | 'Mobile' | 'Biometric' | 'Manual';
+  isManual?: boolean;
+  manualReason?: string;
+  createdBy?: EntityRef<User>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 // Shift types
 export interface Shift {
   _id: string;
-  company: string | Company;
-  branch?: string | Branch;
+  company: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
   name: string;
   code: string;
   description?: string;
@@ -566,10 +672,10 @@ export interface Shift {
 // Roster types
 export interface Roster {
   _id: string;
-  company: string | Company;
-  branch?: string | Branch;
-  employee: Employee;
-  shift?: Shift;
+  company: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
+  employee: EntityRef<Employee>;
+  shift?: EntityRef<Shift>;
   rosterDate: string;
   status: 'Scheduled' | 'Week-Off' | 'On-Leave' | 'Holiday';
   notes?: string;

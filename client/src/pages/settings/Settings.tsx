@@ -20,7 +20,7 @@ import toast from 'react-hot-toast';
 import { Button, Card, Input, Select } from '../../components/ui';
 import { Separator } from '../../components/ui/separator';
 import { useAuthStore } from '../../store/authStore';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
 import { cn } from '@/lib/utils';
 import LocationPicker from '../../components/LocationPicker';
 import { API_ROUTES } from '../../constants/routes';
@@ -74,6 +74,7 @@ function applyTheme(theme: string) {
 
 /* ═══════════════════════════════════════════════════════════ */
 const Settings = () => {
+  const api = useApiClient();
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState('profile');
   const [isLoading, setIsLoading] = useState(false);

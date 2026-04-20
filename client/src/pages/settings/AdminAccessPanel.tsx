@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { z } from "zod";
@@ -14,7 +14,7 @@ import {
   Tag,
 } from "lucide-react";
 import { Button, Card, Input, Badge, Table, Modal, Select } from "../../components/ui";
-import api from "../../lib/api";
+import { useApiClient } from "../../hooks/useApiClient";
 import { API_ROUTES } from "../../constants/routes";
 import { useAuthStore } from "../../store/authStore";
 
@@ -84,7 +84,22 @@ const normalizeList = <T,>(input: unknown): T[] => {
   return [];
 };
 
+type ApiErrorShape = {
+  response?: {
+    data?: {
+      message?: string;
+    };
+  };
+};
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (!error || typeof error !== "object") return fallback;
+  const maybeError = error as ApiErrorShape;
+  return maybeError.response?.data?.message || fallback;
+};
+
 const AdminAccessPanel = () => {
+  const api = useApiClient();
   const { user } = useAuthStore();
   const [roles, setRoles] = useState<AdminRoleItem[]>([]);
   const [accounts, setAccounts] = useState<AdminAccountItem[]>([]);
@@ -129,7 +144,7 @@ const AdminAccessPanel = () => {
     [roles, selectedRoleId]
   );
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [rolesRes, accountsRes] = await Promise.all([
@@ -139,25 +154,25 @@ const AdminAccessPanel = () => {
 
       setRoles(normalizeList<AdminRoleItem>(rolesRes.data?.data));
       setAccounts(normalizeList<AdminAccountItem>(accountsRes.data?.data));
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to load admin access data");
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Failed to load admin access data"));
       setRoles([]);
       setAccounts([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [api]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   useEffect(() => {
     if (!showAccountModal || editingAccount) return;
     if (roles.length > 0 && !accountForm.getValues("adminRole")) {
       accountForm.setValue("adminRole", roles[0]._id);
     }
-  }, [showAccountModal, editingAccount, roles]);
+  }, [showAccountModal, editingAccount, roles, accountForm]);
 
   const submitRole: SubmitHandler<RoleForm> = async (data) => {
     try {
@@ -177,8 +192,8 @@ const AdminAccessPanel = () => {
       setEditingRole(null);
       roleForm.reset(roleDefaultValues);
       loadData();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Role save failed");
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Role save failed"));
     }
   };
 
@@ -206,8 +221,8 @@ const AdminAccessPanel = () => {
       setEditingAccount(null);
       accountForm.reset(accountDefaultValues);
       loadData();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Account save failed");
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Account save failed"));
     }
   };
 
@@ -239,8 +254,8 @@ const AdminAccessPanel = () => {
       toast.success("Admin role deactivated");
       setDeletingRole(null);
       loadData();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Role delete failed");
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Role delete failed"));
     }
   };
 
@@ -251,8 +266,8 @@ const AdminAccessPanel = () => {
       toast.success("Admin account deleted");
       setDeletingAccount(null);
       loadData();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Account delete failed");
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Account delete failed"));
     }
   };
 
@@ -271,7 +286,7 @@ const AdminAccessPanel = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center text-white shadow-md">
+          <div className="w-11 h-11 rounded-2xl bg-linear-to-br from-teal-400 to-emerald-500 flex items-center justify-center text-white shadow-md">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>

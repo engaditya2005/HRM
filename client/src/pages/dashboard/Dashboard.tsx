@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Card, Badge } from "../../components/ui";
 import { useAuthStore } from "../../store/authStore";
-import api from "../../lib/api";
+import { useApiClient } from "../../hooks/useApiClient";
 import EmployeeSelfDashboard from "../employees/EmployeeSelfDashboard";
 import { format } from "date-fns";
 import type {
@@ -76,6 +76,7 @@ const normalizeRole = (role?: string | null) =>
   (role || "").toUpperCase().replace(/[\s-]+/g, "_");
 
 const Dashboard = () => {
+  const api = useApiClient();
   const { user, hasPermission } = useAuthStore();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);

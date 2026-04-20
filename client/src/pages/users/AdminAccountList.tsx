@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, Search, ShieldCheck, Eye, EyeOff, LayoutGrid } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Input, Badge, Table, Modal, Select } from '../../components/ui';
-import type { User, Department } from '../../types';
-import api from '../../lib/api';
+import { getRefId, type User, type Department, type NullableEntityRef } from '../../types';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
+import { getErrorMessage } from '../../utils/errorMessage';
 
 const ADMIN_PERMISSION_OPTIONS = [
     { value: 'EMPLOYEE_VIEW', label: 'Employee View' },
@@ -35,8 +36,18 @@ const adminAccountSchema = z.object({
 });
 
 type AdminAccountForm = z.infer<typeof adminAccountSchema>;
+type AdminAccountRole = AdminAccountForm['role'];
+
+type AdminEditableUser = User & {
+    allDepartmentsAccess?: boolean;
+    accessibleDepartments?: Array<NullableEntityRef<{ _id: string }>>;
+};
+
+const isAdminAccountRole = (role: User['role']): role is AdminAccountRole =>
+    role === 'JUNIOR_ADMIN' || role === 'HR' || role === 'MANAGER';
 
 const AdminAccountList = () => {
+    const api = useApiClient();
     const { user: currentUser } = useAuthStore();
     const [users, setUsers] = useState<User[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
@@ -71,7 +82,7 @@ const AdminAccountList = () => {
     const selectedDepts = watch('accessibleDepartments') || [];
     const selectedPermissions = watch('permissions') || [];
 
-    const fetchAdminUsers = async () => {
+    const fetchAdminUsers = useCallback(async () => {
         setIsLoading(true);
         try {
             // Fetch users with admin-like roles for the current company/branch
@@ -91,21 +102,21 @@ const AdminAccountList = () => {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [api]);
 
-    const fetchDepartments = async () => {
+    const fetchDepartments = useCallback(async () => {
         try {
             const response = await api.get('/departments/dropdown');
             setDepartments(response.data.data || []);
         } catch {
             setDepartments([]);
         }
-    };
+    }, [api]);
 
     useEffect(() => {
         fetchAdminUsers();
         fetchDepartments();
-    }, []);
+    }, [fetchAdminUsers, fetchDepartments]);
 
     const onSubmit: SubmitHandler<AdminAccountForm> = async (data) => {
         try {
@@ -116,8 +127,8 @@ const AdminAccountList = () => {
 
             const payload = {
                 ...data,
-                company: typeof currentUser?.company === 'object' ? (currentUser.company as any)._id : currentUser?.company,
-                branch: typeof currentUser?.branch === 'object' ? (currentUser.branch as any)._id : currentUser?.branch,
+                company: getRefId(currentUser?.company),
+                branch: getRefId(currentUser?.branch),
             };
 
             if (editingUser) {
@@ -132,20 +143,23 @@ const AdminAccountList = () => {
             setFormModal(false);
             reset();
             fetchAdminUsers();
-        } catch (error: any) {
-            toast.error(error.response?.data?.message || 'Action failed');
+        } catch (error: unknown) {
+            toast.error(getErrorMessage(error, 'Action failed'));
         }
     };
 
-    const openEditModal = (u: any) => {
+    const openEditModal = (u: AdminEditableUser) => {
         setEditingUser(u);
         setValue('name', u.name);
         setValue('email', u.email);
         setValue('phone', u.phone || '');
-        setValue('role', u.role);
+        setValue('role', isAdminAccountRole(u.role) ? u.role : 'JUNIOR_ADMIN');
         setValue('permissions', u.permissions || []);
         setValue('allDepartmentsAccess', u.allDepartmentsAccess ?? true);
-        setValue('accessibleDepartments', (u.accessibleDepartments || []).map((d: any) => typeof d === 'object' ? d._id : d));
+        const accessibleDepartmentIds = (u.accessibleDepartments || [])
+            .map((d) => getRefId(d))
+            .filter((id): id is string => Boolean(id));
+        setValue('accessibleDepartments', accessibleDepartmentIds);
         setFormModal(true);
     };
 
@@ -189,7 +203,7 @@ const AdminAccountList = () => {
         {
             key: 'access',
             header: 'Department Access',
-            render: (u: any) => (
+            render: (u: AdminEditableUser) => (
                 <span className="text-sm font-medium">
                     {u.allDepartmentsAccess ? (
                         <Badge variant="success">All Departments</Badge>

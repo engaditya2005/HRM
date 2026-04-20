@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths, getDay } from 'date-fns';
 import { Card, Button, Modal } from '../../components/ui';
 import type { Employee, Shift, Roster, Branch, Department } from '../../types';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -42,6 +42,7 @@ const SHORT_STATUS_LABEL: Record<string, string> = {
 };
 
 const CompanyRoster = () => {
+    const api = useApiClient();
     const { hasRole } = useAuthStore();
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [rosters, setRosters] = useState<Roster[]>([]);

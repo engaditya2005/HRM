@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button, Card, Input, Badge, Table, Modal } from "../../components/ui";
 import type { Company } from "../../types";
-import api from "../../lib/api";
+import { useApiClient } from "../../hooks/useApiClient";
 import { Eye, EyeOff } from "lucide-react";
 import { API_ROUTES } from "../../constants/routes";
 
@@ -30,6 +30,7 @@ type CompanyForm = z.infer<typeof companySchema>;
 // formatLatLng removed
 
 const CompanyList = () => {
+  const api = useApiClient();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");

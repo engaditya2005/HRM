@@ -7,7 +7,7 @@ import { ArrowLeft, Save, User, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Input, Select } from '../../components/ui';
 // test change
-import api from '../../lib/api';
+import { useEmployeeApi, useEmployeeExtendedApi } from '../../hooks/employee/useEmployeeApi';
 
 const employeeSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters'),
@@ -26,6 +26,33 @@ const employeeSchema = z.object({
 
 type EmployeeForm = z.infer<typeof employeeSchema>;
 
+const normalizeGender = (gender?: string): EmployeeForm['gender'] => {
+  if (gender === 'Male' || gender === 'Female' || gender === 'Other') {
+    return gender;
+  }
+  if (gender === 'male') return 'Male';
+  if (gender === 'female') return 'Female';
+  if (gender === 'other') return 'Other';
+  return 'Male';
+};
+
+const normalizeEmploymentType = (employmentType?: string): EmployeeForm['employmentType'] => {
+  if (
+    employmentType === 'Full-Time' ||
+    employmentType === 'Part-Time' ||
+    employmentType === 'Contract' ||
+    employmentType === 'Intern' ||
+    employmentType === 'Probation'
+  ) {
+    return employmentType;
+  }
+  if (employmentType === 'full-time') return 'Full-Time';
+  if (employmentType === 'part-time') return 'Part-Time';
+  if (employmentType === 'contract') return 'Contract';
+  if (employmentType === 'intern') return 'Intern';
+  return 'Full-Time';
+};
+
 const EmployeeFormPage = () => {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -37,6 +64,15 @@ const EmployeeFormPage = () => {
   const [departments, setDepartments] = useState<{ value: string; label: string }[]>([]);
   const [designations, setDesignations] = useState<{ value: string; label: string }[]>([]);
   const [branches, setBranches] = useState<{ value: string; label: string }[]>([]);
+  const { departmentsDropdownQuery, designationsDropdownQuery } = useEmployeeApi(
+    { page: 1, limit: 1 },
+    { dropdownsEnabled: true },
+  );
+  const { branchesDropdownQuery, employeeByIdQuery, createEmployeeMutation, updateEmployeeMutation } =
+    useEmployeeExtendedApi({
+      dropdownsEnabled: true,
+      employeeId: isEditing ? id : undefined,
+    });
 
   const {
     register,
@@ -53,66 +89,52 @@ const EmployeeFormPage = () => {
   });
 
   useEffect(() => {
-    const fetchDropdowns = async () => {
-      try {
-        const [deptRes, desigRes, branchRes] = await Promise.all([
-          api.get('/departments/dropdown'),
-          api.get('/designations/dropdown'),
-          api.get('/branches/dropdown'),
-        ]);
+    setDepartments(departmentsDropdownQuery.data ?? []);
+  }, [departmentsDropdownQuery.data]);
 
-        setDepartments(
-          (deptRes.data.data || []).map((d: { _id: string; name: string }) => ({
-            value: d._id,
-            label: d.name,
-          }))
-        );
-        setDesignations(
-          (desigRes.data.data || []).map((d: { _id: string; title: string }) => ({
-            value: d._id,
-            label: d.title,
-          }))
-        );
-        setBranches(
-          (branchRes.data.data || []).map((b: { _id: string; name: string }) => ({
-            value: b._id,
-            label: b.name,
-          }))
-        );
-      } catch {
-        console.error('Failed to fetch dropdowns');
+  useEffect(() => {
+    setDesignations(designationsDropdownQuery.data ?? []);
+  }, [designationsDropdownQuery.data]);
+
+  useEffect(() => {
+    setBranches(branchesDropdownQuery.data ?? []);
+  }, [branchesDropdownQuery.data]);
+
+  useEffect(() => {
+    if (!isEditing) return;
+    if (employeeByIdQuery.isError) {
+      toast.error('Failed to fetch employee details');
+      navigate('/employees');
+      return;
+    }
+    const employee = employeeByIdQuery.data;
+    if (!employee) return;
+    const geofenceEnabled =
+      (employee as { geofenceEnabled?: boolean }).geofenceEnabled ?? true;
+    const getEntityId = (value: unknown): string | undefined => {
+      if (typeof value === 'string') return value;
+      if (value && typeof value === 'object' && '_id' in value) {
+        const id = (value as { _id?: unknown })._id;
+        return typeof id === 'string' ? id : undefined;
       }
+      return undefined;
     };
 
-    fetchDropdowns();
-
-    if (isEditing) {
-      const fetchEmployee = async () => {
-        try {
-          const response = await api.get(`/employees/${id}`);
-          const employee = response.data.data;
-          reset({
-            firstName: employee.firstName,
-            lastName: employee.lastName,
-            email: employee.email,
-            phone: employee.phone,
-            gender: employee.gender,
-            joiningDate: employee.joiningDate?.split('T')[0],
-            basicSalary: employee.basicSalary?.toString(),
-            employmentType: employee.employmentType,
-            department: employee.department?._id || employee.department,
-            designation: employee.designation?._id || employee.designation,
-            branch: employee.branch?._id || employee.branch,
-            geofenceEnabled: employee.geofenceEnabled ?? true,
-          });
-        } catch {
-          toast.error('Failed to fetch employee details');
-          navigate('/employees');
-        }
-      };
-      fetchEmployee();
-    }
-  }, [id, isEditing, reset, navigate]);
+    reset({
+      firstName: employee.firstName,
+      lastName: employee.lastName,
+      email: employee.email,
+      phone: employee.phone,
+      gender: normalizeGender(employee.gender),
+      joiningDate: employee.joiningDate?.split('T')[0],
+      basicSalary: employee.basicSalary?.toString(),
+      employmentType: normalizeEmploymentType(employee.employmentType),
+      department: getEntityId(employee.department),
+      designation: getEntityId(employee.designation),
+      branch: getEntityId(employee.branch),
+      geofenceEnabled,
+    });
+  }, [employeeByIdQuery.data, employeeByIdQuery.isError, isEditing, navigate, reset]);
 
   const onSubmit = async (data: EmployeeForm) => {
     if (isViewMode) {
@@ -126,10 +148,13 @@ const EmployeeFormPage = () => {
       };
 
       if (isEditing) {
-        await api.put(`/employees/${id}`, payload);
+        await updateEmployeeMutation.mutateAsync({
+          employeeId: id as string,
+          body: payload,
+        });
         toast.success('Employee updated successfully');
       } else {
-        await api.post('/employees', payload);
+        await createEmployeeMutation.mutateAsync(payload);
         toast.success('Employee created successfully');
       }
       navigate('/employees');

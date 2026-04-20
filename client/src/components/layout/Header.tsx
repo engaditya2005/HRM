@@ -162,12 +162,12 @@ const AppHeader = () => {
                 Switch Back to {originalUser?.name}
               </DropdownMenuItem>
             )}
-            {hasPermission("ROLE_MANAGE") && (
+            {user?.role !== ROLES.SUPER_ADMIN && hasPermission("ROLE_MANAGE") ? (
               <DropdownMenuItem onClick={() => navigate(APP_ROUTES.ADMIN_ACCESS)}>
                 <Users className="w-4 h-4" />
                 Admin Access
               </DropdownMenuItem>
-            )}
+            ) : null}
             <DropdownMenuItem onClick={() => navigate(APP_ROUTES.SETTINGS)}>
               <Settings2 className="w-4 h-4" />
               Profile Settings

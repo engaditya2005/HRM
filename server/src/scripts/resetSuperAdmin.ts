@@ -7,6 +7,9 @@ import DepartmentModel from "../app/modules/department/department.model";
 import DesignationModel from "../app/modules/designation/designation.model";
 import ShiftModel from "../app/modules/shift/shift.model";
 import EmployeeModel from "../app/modules/employee/employee.model";
+import LeaveTypeModel from "../app/modules/leave/leaveType.model";
+import LeaveModel from "../app/modules/leave/leave.model";
+import EmployeeLeaveBalanceModel from "../app/modules/leave/employeeLeaveBalance.model";
 
 dotenv.config();
 
@@ -73,6 +76,9 @@ const resetSuperAdmin = async () => {
     if (existingTenants.length > 0) {
       const companyIds = existingTenants.map((tenant) => tenant._id);
       await EmployeeModel.deleteMany({ company: { $in: companyIds } });
+      await LeaveModel.deleteMany({ company: { $in: companyIds } });
+      await EmployeeLeaveBalanceModel.deleteMany({ company: { $in: companyIds } });
+      await LeaveTypeModel.deleteMany({ company: { $in: companyIds } });
       await ShiftModel.deleteMany({ company: { $in: companyIds } });
       await DesignationModel.deleteMany({ company: { $in: companyIds } });
       await DepartmentModel.deleteMany({ company: { $in: companyIds } });
@@ -303,6 +309,45 @@ const resetSuperAdmin = async () => {
           earlyCheckInAllowed: 10,
           lateCheckOutAllowed: 10,
           createdBy: superAdmin._id,
+        },
+      ]);
+
+      await LeaveTypeModel.create([
+        {
+          company: tenant._id,
+          name: "Casual Leave",
+          code: "CL",
+          totalLeaves: 12,
+          description: "General purpose paid leave",
+          applicableBranches: [],
+          isAllBranches: true,
+          status: "Active",
+          createdBy: superAdmin._id,
+          isDeleted: false,
+        },
+        {
+          company: tenant._id,
+          name: "Sick Leave",
+          code: "SL",
+          totalLeaves: 8,
+          description: "Medical and health-related leave",
+          applicableBranches: [],
+          isAllBranches: true,
+          status: "Active",
+          createdBy: superAdmin._id,
+          isDeleted: false,
+        },
+        {
+          company: tenant._id,
+          name: "Earned Leave",
+          code: "EL",
+          totalLeaves: 15,
+          description: "Accrued annual leave",
+          applicableBranches: [],
+          isAllBranches: true,
+          status: "Active",
+          createdBy: superAdmin._id,
+          isDeleted: false,
         },
       ]);
 

@@ -103,7 +103,7 @@ const AppSidebar = () => {
         ...(!hasRole(ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN) && hasPermission('USER_MANAGE')
           ? [{ icon: Users, label: 'Users', path: '/users' }]
           : []),
-        ...(hasPermission('ROLE_MANAGE')
+        ...(!hasRole(ROLES.SUPER_ADMIN) && hasPermission('ROLE_MANAGE')
           ? [{ icon: Users, label: 'Admin Access', path: '/admin-access' }]
           : []),
         ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.EMPLOYEE)

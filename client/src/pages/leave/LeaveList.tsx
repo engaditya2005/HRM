@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   CalendarOff,
   Plus,
@@ -14,8 +14,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Badge, Table, Modal, Input, Select } from '../../components/ui';
-import type { Leave, LeaveType, EmployeeLeaveBalance } from '../../types';
-import api from '../../lib/api';
+import type { Employee, Leave, LeaveType, EmployeeLeaveBalance } from '../../types';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 
 const leaveSchema = z.object({
@@ -29,7 +29,10 @@ const leaveSchema = z.object({
 type LeaveForm = z.infer<typeof leaveSchema>;
 
 const LeaveList = () => {
+  const api = useApiClient();
   const { hasRole, hasPermission } = useAuthStore();
+  const isEmployeeUser = hasRole('EMPLOYEE');
+  const canViewAllLeaves = hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR');
   const [leaves, setLeaves] = useState<Leave[]>([]);
   const [myLeaves, setMyLeaves] = useState<Leave[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
@@ -58,7 +61,7 @@ const LeaveList = () => {
   const watchedEndDate = watch('endDate');
   const isSameDay = watchedStartDate && watchedEndDate && watchedStartDate === watchedEndDate;
 
-  const fetchLeaveTypes = async () => {
+  const fetchLeaveTypes = useCallback(async () => {
     try {
       const res = await api.get('/leave-types?status=Active');
       const data = res.data.data;
@@ -66,21 +69,21 @@ const LeaveList = () => {
     } catch {
       // silently fail
     }
-  };
+  }, [api]);
 
-  const fetchLeaveBalance = async () => {
+  const fetchLeaveBalance = useCallback(async () => {
     try {
       const res = await api.get('/leaves/balance');
       if (Array.isArray(res.data.data)) {
         setLeaveBalance(res.data.data);
       }
     } catch { /* no employee profile */ }
-  };
+  }, [api]);
 
-  const fetchLeaves = async () => {
+  const fetchLeaves = useCallback(async () => {
     setIsLoading(true);
     try {
-      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR')) {
+      if (canViewAllLeaves) {
         const response = await api.get('/leaves');
         const data = response.data.data;
         if (data && Array.isArray(data.leaves)) {
@@ -92,16 +95,20 @@ const LeaveList = () => {
         }
       }
 
-      try {
-        const myResponse = await api.get('/leaves/my');
-        if (Array.isArray(myResponse.data.data)) {
-          setMyLeaves(myResponse.data.data);
-        } else {
+      if (isEmployeeUser) {
+        try {
+          const myResponse = await api.get('/leaves/my');
+          if (Array.isArray(myResponse.data.data)) {
+            setMyLeaves(myResponse.data.data);
+          } else {
+            setMyLeaves([]);
+          }
+        } catch (myErr: unknown) {
+          const err = myErr as { response?: { status?: number } };
+          if (err.response?.status !== 404) throw myErr;
           setMyLeaves([]);
         }
-      } catch (myErr: unknown) {
-        const err = myErr as { response?: { status?: number } };
-        if (err.response?.status !== 404) throw myErr;
+      } else {
         setMyLeaves([]);
       }
     } catch (error: unknown) {
@@ -110,13 +117,13 @@ const LeaveList = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [api, canViewAllLeaves, isEmployeeUser]);
 
   useEffect(() => {
     fetchLeaveTypes();
     fetchLeaves();
-    if (!hasRole('SUPER_ADMIN')) fetchLeaveBalance();
-  }, []);
+    if (isEmployeeUser) fetchLeaveBalance();
+  }, [fetchLeaveBalance, fetchLeaveTypes, fetchLeaves, isEmployeeUser]);
 
   const handleApplyLeave = async (data: LeaveForm) => {
     try {
@@ -183,24 +190,37 @@ const LeaveList = () => {
     return String(leave.leaveType);
   };
 
+  const getLeaveEmployee = (leave: Leave): Employee | undefined =>
+    typeof leave.employee === 'object' ? leave.employee : undefined;
+
+  const getBalanceLeaveTypeName = (balance: EmployeeLeaveBalance): string => {
+    if (typeof balance.leaveType === 'object') {
+      return balance.leaveType.name;
+    }
+    return 'Leave';
+  };
+
   const columns = [
     {
       key: 'employee',
       header: 'Employee',
-      render: (leave: Leave) => (
+      render: (leave: Leave) => {
+        const employee = getLeaveEmployee(leave);
+        return (
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center text-secondary font-bold">
-            {leave.employee?.firstName?.charAt(0)}
-            {leave.employee?.lastName?.charAt(0)}
+            {employee?.firstName?.charAt(0)}
+            {employee?.lastName?.charAt(0)}
           </div>
           <div>
             <p className="font-bold text-slate-900 dark:text-slate-100">
-              {leave.employee?.firstName} {leave.employee?.lastName}
+              {employee?.firstName} {employee?.lastName}
             </p>
-            <p className="text-xs text-slate-500">{leave.employee?.employeeId}</p>
+            <p className="text-xs text-slate-500">{employee?.employeeId}</p>
           </div>
         </div>
-      ),
+      );
+      },
     },
     {
       key: 'leaveType',
@@ -373,7 +393,7 @@ const LeaveList = () => {
                     </span>
                   </p>
                   <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    {bal.leaveType?.name || 'Leave'}
+                    {getBalanceLeaveTypeName(bal)}
                   </p>
                 </div>
               </div>
@@ -526,7 +546,7 @@ const LeaveList = () => {
                   key={bal._id}
                   className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center"
                 >
-                  <p className="text-xs font-bold text-slate-500 uppercase">{bal.leaveType?.name}</p>
+                  <p className="text-xs font-bold text-slate-500 uppercase">{getBalanceLeaveTypeName(bal)}</p>
                   <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {bal.remainingLeaves} / {bal.totalLeaves}
                   </p>
@@ -600,7 +620,7 @@ const LeaveList = () => {
               <p className="text-slate-500">
                 Approving leave for{' '}
                 <span className="font-bold text-slate-900 dark:text-slate-100">
-                  {actionModal.leave?.employee?.firstName} {actionModal.leave?.employee?.lastName}
+                  {actionModal.leave ? getLeaveEmployee(actionModal.leave)?.firstName : ''} {actionModal.leave ? getLeaveEmployee(actionModal.leave)?.lastName : ''}
                 </span>
                 .
               </p>

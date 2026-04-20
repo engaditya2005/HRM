@@ -52,6 +52,9 @@ export class UserService {
     const [users, total] = await Promise.all([
       User.find(mongoFilter)
         .select("-password -__v")
+        .populate("company", "name code")
+        .populate("branch", "name code")
+        .populate("employee", "firstName lastName email phone employeeId employmentType department designation joiningDate")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
