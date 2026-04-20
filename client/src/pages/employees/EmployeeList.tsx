@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Search,
   Filter,
@@ -46,7 +45,6 @@ const STAFF_PERMISSION_OPTIONS = [
 ] as const;
 
 const EmployeeList = () => {
-  const navigate = useNavigate();
   const { hasRole, hasPermission } = useAuthStore();
   const canManageStaff = hasRole("ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
   const isBranchScopedRole = hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
@@ -402,40 +400,69 @@ const EmployeeList = () => {
     }
   };
 
+  const fetchUserForEmployee = async (employee: Employee) => {
+    const response = await api.get(
+      `/users?search=${encodeURIComponent(employee.email)}&limit=5`,
+    );
+    const users = response.data?.data?.users || response.data?.data || [];
+    const userRecord = Array.isArray(users)
+      ? users.find((u: { email: string }) => u.email === employee.email) ||
+        users[0]
+      : null;
+
+    if (!userRecord) {
+      throw new Error("Could not find user for this employee");
+    }
+
+    return userRecord;
+  };
+
+  const openViewModal = async (employee: Employee) => {
+    try {
+      const userRecord = await fetchUserForEmployee(employee);
+      setStaffViewUser({ ...userRecord, employee });
+    } catch {
+      toast.error("Failed to load employee details");
+    }
+  };
+
   const openEditModal = async (employee: Employee) => {
     setIsEditLoading(true);
     try {
-      const response = await api.get(`/users?search=${encodeURIComponent(employee.email)}&limit=5`);
-      const users = response.data?.data?.users || response.data?.data || [];
-      const userRecord = Array.isArray(users)
-        ? users.find((u: { email: string }) => u.email === employee.email) || users[0]
-        : null;
-      if (!userRecord) {
-        toast.error('Could not find user for this employee');
-        return;
-      }
-      const deptId = typeof employee.department === 'object' ? employee.department?._id : employee.department || '';
-      const desigId = typeof employee.designation === 'object' ? employee.designation?._id : employee.designation || '';
-      const joiningDate = employee.joiningDate ? employee.joiningDate.split('T')[0] : '';
-      setStaffRole('EMPLOYEE');
+      const userRecord = await fetchUserForEmployee(employee);
+      const deptId =
+        typeof employee.department === "object"
+          ? employee.department?._id
+          : employee.department || "";
+      const desigId =
+        typeof employee.designation === "object"
+          ? employee.designation?._id
+          : employee.designation || "";
+      const joiningDate = employee.joiningDate
+        ? employee.joiningDate.split("T")[0]
+        : "";
+      setStaffRole("EMPLOYEE");
       setStaffForm({
         name: userRecord.name || `${employee.firstName} ${employee.lastName}`,
         email: userRecord.email || employee.email,
-        phone: employee.phone || '',
-        password: '',
+        phone: employee.phone || "",
+        password: "",
         permissions: userRecord.permissions || [],
         department: deptId,
         designation: desigId,
         joiningDate,
-        employmentType: (employee.employmentType as EmploymentType) || EMPLOYMENT_TYPES[0],
-        geofenceEnabled: (employee as unknown as { geofenceEnabled?: boolean }).geofenceEnabled ?? true,
+        employmentType:
+          (employee.employmentType as EmploymentType) || EMPLOYMENT_TYPES[0],
+        geofenceEnabled:
+          (employee as unknown as { geofenceEnabled?: boolean })
+            .geofenceEnabled ?? true,
       });
       setStaffEditingUser({ ...userRecord, employee });
       fetchDepartmentsDropdown();
       fetchDesignationsDropdown();
       setShowCreateStaffModal(true);
     } catch {
-      toast.error('Failed to load employee data');
+      toast.error("Failed to load employee data");
     } finally {
       setIsEditLoading(false);
     }
@@ -645,7 +672,7 @@ const EmployeeList = () => {
           <button
             onClick={(e) => {
               e.stopPropagation();
-              navigate(`/employees/${employee._id}`);
+              openViewModal(employee);
             }}
             className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
             title="View"
