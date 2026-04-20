@@ -248,6 +248,10 @@ export const useEmployeeApi = (
 type EmployeeExtendedOptions = {
   employeeId?: string;
   dropdownsEnabled?: boolean;
+  dashboardParams?: {
+    month: number;
+    year: number;
+  };
 };
 
 type EmployeeSelfDashboardData = {
@@ -304,6 +308,7 @@ const fetchEmployeeSelfDashboardData = async (params: {
 export const useEmployeeExtendedApi = (options?: EmployeeExtendedOptions) => {
   const queryClient = useQueryClient();
   const dropdownsEnabled = options?.dropdownsEnabled ?? false;
+  const dashboardParams = options?.dashboardParams;
 
   const branchesDropdownQuery = useQuery({
     queryKey: [...employeeKeys.all, "branch-dropdown"],
@@ -348,6 +353,17 @@ export const useEmployeeExtendedApi = (options?: EmployeeExtendedOptions) => {
     mutationFn: fetchEmployeeSelfDashboardData,
   });
 
+  const dashboardDataQuery = useQuery({
+    queryKey: [
+      ...employeeKeys.all,
+      "self-dashboard",
+      dashboardParams?.month ?? null,
+      dashboardParams?.year ?? null,
+    ],
+    queryFn: () => fetchEmployeeSelfDashboardData(dashboardParams as { month: number; year: number }),
+    enabled: Boolean(dashboardParams),
+  });
+
   return useMemo(
     () => ({
       branchesDropdownQuery,
@@ -357,6 +373,7 @@ export const useEmployeeExtendedApi = (options?: EmployeeExtendedOptions) => {
       checkInMutation,
       checkOutMutation,
       dashboardDataMutation,
+      dashboardDataQuery,
     }),
     [
       branchesDropdownQuery,
@@ -366,6 +383,7 @@ export const useEmployeeExtendedApi = (options?: EmployeeExtendedOptions) => {
       checkInMutation,
       checkOutMutation,
       dashboardDataMutation,
+      dashboardDataQuery,
     ],
   );
 };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -124,8 +124,17 @@ const EmployeeSelfDashboard = () => {
   const [isBreakButtonDisabled, setIsBreakButtonDisabled] = useState(false);
   const [breakCooldownSeconds, setBreakCooldownSeconds] = useState(0);
   const [now, setNow] = useState<Date>(new Date());
-  const { dashboardDataMutation, checkInMutation, checkOutMutation } =
-    useEmployeeExtendedApi();
+  const currentMonthYear = useMemo(() => {
+    const date = new Date();
+    return {
+      month: date.getMonth() + 1,
+      year: date.getFullYear(),
+    };
+  }, []);
+  const { dashboardDataQuery, checkInMutation, checkOutMutation } =
+    useEmployeeExtendedApi({
+      dashboardParams: currentMonthYear,
+    });
 
   const {
     register,
@@ -154,54 +163,54 @@ const EmployeeSelfDashboard = () => {
     return <Badge variant={variants[status] || "default"}>{status}</Badge>;
   };
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const now = new Date();
-      const month = now.getMonth() + 1;
-      const year = now.getFullYear();
-      const result = await dashboardDataMutation.mutateAsync({ month, year });
-      const profile: Employee = result.profile;
-
-      setTodayAttendance((result.todayAttendance as Attendance) || null);
-      setTodayShift((result.todayShift as TodayShift) || null);
-      setAttendanceSummary(
-        (result.attendanceSummary as AttendanceSummary) || null,
-      );
-      setAttendanceList((result.attendanceList as Attendance[]) || []);
-      setRecentLeaves((result.recentLeaves as LeaveItem[]) || []);
-      setLeaveBalance((result.leaveBalance as LeaveBalanceItem[]) || []);
-
-      reset({
-        firstName: profile.firstName || "",
-        lastName: profile.lastName || "",
-        phone: profile.phone || "",
-        alternatePhone: profile.alternatePhone || "",
-        dateOfBirth: profile.dateOfBirth
-          ? profile.dateOfBirth.split("T")[0]
-          : "",
-        gender: normalizeGender(profile.gender),
-        maritalStatus: profile.maritalStatus || undefined,
-        bloodGroup: profile.bloodGroup || "",
-        currentAddressStreet: profile.currentAddress?.street || "",
-        currentAddressCity: profile.currentAddress?.city || "",
-        currentAddressState: profile.currentAddress?.state || "",
-        currentAddressPincode: profile.currentAddress?.pincode || "",
-        emergencyContactName: profile.emergencyContact?.name || "",
-        emergencyContactRelationship:
-          profile.emergencyContact?.relationship || "",
-        emergencyContactPhone: profile.emergencyContact?.phone || "",
-      });
-    } catch {
-      toast.error("Failed to load employee dashboard");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [dashboardDataMutation, reset]);
-
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (dashboardDataQuery.isPending) {
+      setIsLoading(true);
+      return;
+    }
+
+    if (dashboardDataQuery.isError) {
+      setIsLoading(false);
+      toast.error("Failed to load employee dashboard");
+      return;
+    }
+
+    if (!dashboardDataQuery.data) return;
+
+    const result = dashboardDataQuery.data;
+    const profile: Employee = result.profile;
+
+    setTodayAttendance((result.todayAttendance as Attendance) || null);
+    setTodayShift((result.todayShift as TodayShift) || null);
+    setAttendanceSummary((result.attendanceSummary as AttendanceSummary) || null);
+    setAttendanceList((result.attendanceList as Attendance[]) || []);
+    setRecentLeaves((result.recentLeaves as LeaveItem[]) || []);
+    setLeaveBalance((result.leaveBalance as LeaveBalanceItem[]) || []);
+
+    reset({
+      firstName: profile.firstName || "",
+      lastName: profile.lastName || "",
+      phone: profile.phone || "",
+      alternatePhone: profile.alternatePhone || "",
+      dateOfBirth: profile.dateOfBirth ? profile.dateOfBirth.split("T")[0] : "",
+      gender: normalizeGender(profile.gender),
+      maritalStatus: profile.maritalStatus || undefined,
+      bloodGroup: profile.bloodGroup || "",
+      currentAddressStreet: profile.currentAddress?.street || "",
+      currentAddressCity: profile.currentAddress?.city || "",
+      currentAddressState: profile.currentAddress?.state || "",
+      currentAddressPincode: profile.currentAddress?.pincode || "",
+      emergencyContactName: profile.emergencyContact?.name || "",
+      emergencyContactRelationship: profile.emergencyContact?.relationship || "",
+      emergencyContactPhone: profile.emergencyContact?.phone || "",
+    });
+    setIsLoading(false);
+  }, [
+    dashboardDataQuery.data,
+    dashboardDataQuery.isError,
+    dashboardDataQuery.isPending,
+    reset,
+  ]);
 
   // Tick every second for real-time UI
   useEffect(() => {
