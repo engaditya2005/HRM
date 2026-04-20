@@ -32,6 +32,27 @@ export type DashboardAdminUser = {
   name: string;
   email: string;
   isActive: boolean;
+  avatar?: string;
+  avatarUrl?: string;
+  profileImage?: string;
+  image?: string;
+  company?:
+    | string
+    | {
+        _id?: string;
+        name?: string;
+        code?: string;
+        logo?: string;
+        logoUrl?: string;
+        image?: string;
+      };
+  branch?:
+    | string
+    | {
+        _id?: string;
+        name?: string;
+        code?: string;
+      };
 };
 
 export type DashboardPayload = {

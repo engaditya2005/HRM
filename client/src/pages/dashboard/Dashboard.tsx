@@ -72,6 +72,30 @@ const getStatusBadge = (status: string) => {
 const formatTime = (value?: string | Date | null) =>
   value ? format(new Date(value), "hh:mm a") : "-";
 
+const getAdminAvatarUrl = (admin: DashboardAdminUser): string | undefined => {
+  const candidates = [
+    admin.avatarUrl,
+    admin.avatar,
+    admin.profileImage,
+    admin.image,
+  ];
+  return candidates.find(
+    (value) => typeof value === "string" && value.trim().length > 0,
+  );
+};
+
+const getCompanyImageUrl = (admin: DashboardAdminUser): string | undefined => {
+  if (!admin.company || typeof admin.company === "string") return undefined;
+  const candidates = [
+    admin.company.logoUrl,
+    admin.company.logo,
+    admin.company.image,
+  ];
+  return candidates.find(
+    (value) => typeof value === "string" && value.trim().length > 0,
+  );
+};
+
 const normalizeRole = (role?: string | null) =>
   (role || "").toUpperCase().replace(/[\s-]+/g, "_");
 
@@ -95,8 +119,7 @@ const Dashboard = () => {
     !hasCustomAdminRole || hasPermission("BRANCH_MANAGE");
   const canShowAdminDepartments =
     !hasCustomAdminRole || hasPermission("DEPARTMENT_MANAGE");
-  const canShowAdminLeaves =
-    !hasCustomAdminRole || hasPermission("LEAVE_VIEW");
+  const canShowAdminLeaves = !hasCustomAdminRole || hasPermission("LEAVE_VIEW");
   const canShowAdminBranchAdmins =
     !hasCustomAdminRole || hasPermission("USER_MANAGE");
 
@@ -409,12 +432,17 @@ const Dashboard = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {isSuperAdmin && Array.isArray(data.recentCompanyAdmins) && (
-          <Card>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
-              Recent Company Admins
-            </h3>
+          <Card className="rounded-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                Recent Company Admins
+              </h3>
+              <span className="text-xs text-slate-500">
+                {data.recentCompanyAdmins.length} records
+              </span>
+            </div>
             <div className="space-y-3">
               {data.recentCompanyAdmins.length === 0 && (
                 <p className="text-sm text-slate-500">No records</p>
@@ -424,20 +452,63 @@ const Dashboard = () => {
                   key={admin._id}
                   variant="list-item"
                   padding="sm"
-                  className="flex items-center justify-between"
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/40"
                 >
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {admin.name}
-                    </p>
-                    <p className="text-xs text-slate-500">{admin.email}</p>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-24 h-16 sm:w-28 sm:h-18 shrink-0">
+                        <div className="w-full h-full rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700">
+                          {getCompanyImageUrl(admin) ? (
+                            <img
+                              src={getCompanyImageUrl(admin)}
+                              alt={
+                                typeof admin.company === "object"
+                                  ? admin.company?.name || "Company"
+                                  : "Company"
+                              }
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <Building2 className="w-6 h-6 text-slate-500" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="absolute -top-1 -right-1 w-8 h-8 rounded-full bg-white dark:bg-slate-900 border-2 border-white dark:border-slate-900 overflow-hidden flex items-center justify-center shadow-sm z-10">
+                          {getAdminAvatarUrl(admin) ? (
+                            <img
+                              src={getAdminAvatarUrl(admin)}
+                              alt={admin.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Users className="w-4 h-4 text-slate-500" />
+                          )}
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {admin.name}
+                        </p>
+                        <p className="text-xs sm:text-sm text-slate-500 truncate">
+                          {admin.email}
+                        </p>
+                        {typeof admin.company === "object" && admin.company?.name && (
+                          <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                            {admin.company.name}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex justify-start sm:justify-end">
+                      <Badge
+                        variant={admin.isActive ? "success" : "danger"}
+                        size="sm"
+                      >
+                        {admin.isActive ? "Active" : "Inactive"}
+                      </Badge>
+                    </div>
                   </div>
-                  <Badge
-                    variant={admin.isActive ? "success" : "danger"}
-                    size="sm"
-                  >
-                    {admin.isActive ? "Active" : "Inactive"}
-                  </Badge>
                 </Card>
               ))}
             </div>
@@ -446,10 +517,15 @@ const Dashboard = () => {
 
         {(isSuperAdmin || canShowAdminBranchAdmins) &&
           Array.isArray(data.recentBranchAdmins) && (
-            <Card>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
-                Recent Branch Admins
-              </h3>
+            <Card className="rounded-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                  Recent Branch Admins
+                </h3>
+                <span className="text-xs text-slate-500">
+                  {data.recentBranchAdmins.length} records
+                </span>
+              </div>
               <div className="space-y-3">
                 {data.recentBranchAdmins.length === 0 && (
                   <p className="text-sm text-slate-500">No records</p>
@@ -459,20 +535,49 @@ const Dashboard = () => {
                     key={admin._id}
                     variant="list-item"
                     padding="sm"
-                    className="flex items-center justify-between"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/40"
                   >
-                    <div>
-                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {admin.name}
-                      </p>
-                      <p className="text-xs text-slate-500">{admin.email}</p>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                        {getAdminAvatarUrl(admin) ? (
+                          <img
+                            src={getAdminAvatarUrl(admin)}
+                            alt={admin.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Users className="w-4 h-4 text-slate-500" />
+                        )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {admin.name}
+                          </p>
+                          <p className="text-xs sm:text-sm text-slate-500 truncate">
+                            {admin.email}
+                          </p>
+                          {typeof admin.branch === "object" && admin.branch?.name ? (
+                            <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                              Branch: {admin.branch.name}
+                              {admin.branch.code ? ` (${admin.branch.code})` : ""}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                              Branch: -
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex justify-start sm:justify-end">
+                        <Badge
+                          variant={admin.isActive ? "success" : "danger"}
+                          size="sm"
+                        >
+                          {admin.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
                     </div>
-                    <Badge
-                      variant={admin.isActive ? "success" : "danger"}
-                      size="sm"
-                    >
-                      {admin.isActive ? "Active" : "Inactive"}
-                    </Badge>
                   </Card>
                 ))}
               </div>
