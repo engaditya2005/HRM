@@ -8,6 +8,7 @@ const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const mongoose_1 = require("mongoose");
 const env_config_1 = require("../../core/config/env.config");
 const user_model_1 = __importDefault(require("../modules/user/user.model"));
+const roles_constant_1 = require("../../shared/constants/roles.constant");
 const verifyToken = async (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
@@ -46,7 +47,8 @@ const verifyToken = async (req, res, next) => {
                 message: "Unauthorized: Session invalid. Please log in again.",
             });
         }
-        res.locals.user = user;
+        const normalizedRole = (0, roles_constant_1.normalizeUserRole)(user.role);
+        res.locals.user = normalizedRole ? { ...user, role: normalizedRole } : user;
         if (decoded.impersonatorId) {
             res.locals.impersonatorId = decoded.impersonatorId;
         }
@@ -68,6 +70,7 @@ const verifyToken = async (req, res, next) => {
 exports.verifyToken = verifyToken;
 const authorizeRoles = (...allowedRoles) => {
     return (req, res, next) => {
+        var _a;
         const user = res.locals.user;
         if (!user) {
             return res.status(401).json({
@@ -75,7 +78,8 @@ const authorizeRoles = (...allowedRoles) => {
                 message: "Unauthorized: Please login first",
             });
         }
-        if (!allowedRoles.includes(user.role)) {
+        const userRole = (_a = (0, roles_constant_1.normalizeUserRole)(user.role)) !== null && _a !== void 0 ? _a : user.role;
+        if (!allowedRoles.includes(userRole)) {
             return res.status(403).json({
                 success: false,
                 message: `Forbidden: Only ${allowedRoles.join(", ")} can access this resource`,
@@ -87,6 +91,7 @@ const authorizeRoles = (...allowedRoles) => {
 exports.authorizeRoles = authorizeRoles;
 const checkPermission = (requiredPermission) => {
     return (req, res, next) => {
+        var _a;
         const user = res.locals.user;
         if (!user) {
             return res.status(401).json({
@@ -94,18 +99,19 @@ const checkPermission = (requiredPermission) => {
                 message: "Unauthorized: Please login first",
             });
         }
-        if (user.role === "SUPER_ADMIN" ||
-            user.role === "ADMIN" ||
-            user.role === "HR") {
+        const userRole = (_a = (0, roles_constant_1.normalizeUserRole)(user.role)) !== null && _a !== void 0 ? _a : user.role;
+        if (userRole === "SUPER_ADMIN" ||
+            userRole === "ADMIN" ||
+            userRole === "HR") {
             return next();
         }
-        if ((user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
+        if ((userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
             (requiredPermission === "EMPLOYEE_VIEW" ||
                 requiredPermission === "ATTENDANCE_VIEW" ||
                 requiredPermission === "EMPLOYEE_UPDATE")) {
             return next();
         }
-        if ((user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
+        if ((userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
             (requiredPermission === "ATTENDANCE_VIEW" || requiredPermission === "ATTENDANCE_MARK")) {
             return next();
         }

@@ -98,7 +98,7 @@ DashboardController.getSuperAdminDashboard = (0, catchAsync_1.catchAsync)(async 
 });
 DashboardController.getAdminDashboard = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c;
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user;
     const companyId = loggedInUser.company;
     if (!companyId) {
         throw new AppError_1.default(axios_1.HttpStatusCode.BadRequest, "Request Failed", "Company not found");
@@ -244,7 +244,7 @@ DashboardController.getAdminDashboard = (0, catchAsync_1.catchAsync)(async (req,
 });
 DashboardController.getBranchAdminDashboard = (0, catchAsync_1.catchAsync)(async (req, res) => {
     var _b, _c;
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user;
     const companyId = loggedInUser.company;
     const branchId = loggedInUser.branch;
     if (!companyId || !branchId) {
@@ -355,7 +355,7 @@ DashboardController.getBranchAdminDashboard = (0, catchAsync_1.catchAsync)(async
 });
 DashboardController.getHRDashboard = (0, catchAsync_1.catchAsync)(async (_req, res) => {
     var _b, _c;
-    const loggedInUser = res.locals.user;
+    const loggedInUser = _req.user;
     const companyId = loggedInUser.company;
     const branchId = loggedInUser.branch;
     if (!companyId) {
@@ -428,7 +428,7 @@ DashboardController.getHRDashboard = (0, catchAsync_1.catchAsync)(async (_req, r
     });
 });
 DashboardController.getEmployeeDashboard = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user;
     const employee = await employee_model_1.default.findOne({ user: loggedInUser._id })
         .populate("company", "name")
         .populate("branch", "name")

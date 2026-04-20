@@ -8,10 +8,11 @@ const forbidden_error_1 = require("../errors/forbidden.error");
 const unauthorized_error_1 = require("../errors/unauthorized.error");
 function authorizeRoles(...allowedRoles) {
     return (req, _res, next) => {
+        var _a;
         if (!req.user) {
             throw new unauthorized_error_1.UnauthorizedError("Authentication required");
         }
-        const userRole = req.user.role;
+        const userRole = (_a = (0, roles_constant_1.normalizeUserRole)(req.user.role)) !== null && _a !== void 0 ? _a : req.user.role;
         if (userRole === roles_constant_1.USER_ROLES.SUPER_ADMIN) {
             return next();
         }
@@ -23,12 +24,16 @@ function authorizeRoles(...allowedRoles) {
 }
 function checkPermission(...requiredPermissions) {
     return (req, _res, next) => {
+        var _a;
         if (!req.user) {
             throw new unauthorized_error_1.UnauthorizedError("Authentication required");
         }
-        const userRole = req.user.role;
+        const userRole = (_a = (0, roles_constant_1.normalizeUserRole)(req.user.role)) !== null && _a !== void 0 ? _a : req.user.role;
+        // Trusted admin roles bypass granular permission checks
         if (userRole === roles_constant_1.USER_ROLES.SUPER_ADMIN ||
-            userRole === roles_constant_1.USER_ROLES.ADMIN) {
+            userRole === roles_constant_1.USER_ROLES.ADMIN ||
+            userRole === roles_constant_1.USER_ROLES.BRANCH_ADMIN ||
+            userRole === roles_constant_1.USER_ROLES.JUNIOR_ADMIN) {
             return next();
         }
         const userPermissions = new Set(req.tenantContext.permissions);

@@ -177,10 +177,15 @@ export const useAuthStore = create<AuthState>()(
           tokenStorage.saveOriginalTokensForSwitch();
           tokenStorage.setTokens(tokens);
 
+          const meData = await authApi.me().catch(() => null);
+          const activeUser =
+            normalizeAuthUser(meData?.user ?? meData) ?? switchedUser;
+
           set({
             originalUser: user,
-            user: switchedUser,
+            user: activeUser,
             isSwitched: true,
+            isAuthenticated: true,
             isLoading: false,
           });
         } catch (error) {
@@ -207,10 +212,15 @@ export const useAuthStore = create<AuthState>()(
           });
           tokenStorage.clearOriginalTokens();
 
+          const meData = await authApi.me().catch(() => null);
+          const activeUser =
+            normalizeAuthUser(meData?.user ?? meData) ?? originalUser;
+
           set({
-            user: originalUser,
+            user: activeUser,
             originalUser: null,
             isSwitched: false,
+            isAuthenticated: true,
             isLoading: false,
           });
         } catch (error) {

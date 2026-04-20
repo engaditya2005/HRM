@@ -7,6 +7,7 @@ import { CacheService } from "../cache/cache.service";
 import { CacheKeys } from "../cache/cache.keys";
 import { logger } from "../utils/logger.util";
 import User from "@app/modules/user/user.model";
+import { normalizeUserRole } from "../../shared/constants/roles.constant";
 
 interface JwtPayload {
   userId: string;
@@ -83,7 +84,8 @@ export function createAuthenticateMiddleware(cache: CacheService) {
         );
       }
 
-      req.user = user;
+      const normalizedRole = normalizeUserRole(user.role);
+      req.user = normalizedRole ? { ...user, role: normalizedRole } : user;
       next();
     } catch (err) {
       next(err);

@@ -94,7 +94,7 @@ export function createEmployeeRoutes(cache: CacheService): Router {
 
   router.delete(
     "/:id",
-    authorizeRoles(USER_ROLES.ADMIN, USER_ROLES.BRANCH_ADMIN),
+    authorizeRoles(USER_ROLES.ADMIN, USER_ROLES.BRANCH_ADMIN, USER_ROLES.JUNIOR_ADMIN),
     checkPermission(PERMISSIONS.EMPLOYEE_DELETE),
     validateRequest({ params: employeeParamsSchema }),
     controller.remove

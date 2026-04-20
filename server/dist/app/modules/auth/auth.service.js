@@ -10,6 +10,7 @@ const env_config_1 = require("core/config/env.config");
 const user_model_1 = __importDefault(require("../user/user.model"));
 const cache_keys_1 = require("core/cache/cache.keys");
 const unauthorized_error_1 = require("core/errors/unauthorized.error");
+const conflict_error_1 = require("core/errors/conflict.error");
 const forbidden_error_1 = require("core/errors/forbidden.error");
 const not_found_error_1 = require("core/errors/not-found.error");
 const logger_util_1 = require("core/utils/logger.util");
@@ -109,12 +110,13 @@ class AuthService {
             !targetUser.isTenantMember(ctx.tenantId)) {
             throw new forbidden_error_1.ForbiddenError("Cannot impersonate users outside your company");
         }
-        if ((0, roles_constant_1.isHigherRole)(targetUser.role, ctx.role)) {
+        const targetRole = this.resolveUserRole(targetUser.role, "Target user has an invalid role");
+        if ((0, roles_constant_1.isHigherRole)(targetRole, ctx.role)) {
             throw new forbidden_error_1.ForbiddenError("Cannot impersonate a user with higher privileges");
         }
         const tokenPayload = {
             userId: targetUser._id.toString(),
-            role: targetUser.role,
+            role: targetRole,
             tenantId: (_a = targetUser.company) === null || _a === void 0 ? void 0 : _a.toString(),
             branchId: (_b = targetUser.branch) === null || _b === void 0 ? void 0 : _b.toString(),
         };
@@ -129,15 +131,16 @@ class AuthService {
         logger_util_1.logger.warn({
             impersonator: ctx.userId.toString(),
             target: targetUserId,
-            targetRole: targetUser.role,
+            targetRole,
         }, "User impersonation started");
         return this.buildAuthResponse(targetUser, tokens);
     }
     generateTokens(user) {
         var _a, _b;
+        const normalizedRole = this.resolveUserRole(user.role, "User role is invalid for token generation");
         const payload = {
             userId: user._id.toString(),
-            role: user.role,
+            role: normalizedRole,
             tenantId: (_a = user.company) === null || _a === void 0 ? void 0 : _a.toString(),
             branchId: (_b = user.branch) === null || _b === void 0 ? void 0 : _b.toString(),
         };
@@ -158,18 +161,26 @@ class AuthService {
     }
     buildAuthResponse(user, tokens) {
         var _a, _b;
+        const normalizedRole = this.resolveUserRole(user.role, "User role is invalid in auth response");
         return {
             user: {
                 id: user._id.toString(),
                 name: user.name,
                 email: user.email,
-                role: user.role,
+                role: normalizedRole,
                 company: (_a = user.company) === null || _a === void 0 ? void 0 : _a.toString(),
                 branch: (_b = user.branch) === null || _b === void 0 ? void 0 : _b.toString(),
                 permissions: user.permissions || [],
             },
             tokens,
         };
+    }
+    resolveUserRole(role, errorMessage) {
+        const normalizedRole = (0, roles_constant_1.normalizeUserRole)(role);
+        if (!normalizedRole) {
+            throw new conflict_error_1.ConflictError(errorMessage);
+        }
+        return normalizedRole;
     }
 }
 exports.AuthService = AuthService;

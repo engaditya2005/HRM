@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { Types } from "mongoose";
 import { env } from "../../core/config/env.config";
 import User from "../modules/user/user.model";
+import { normalizeUserRole } from "../../shared/constants/roles.constant";
 
 export interface JwtPayload {
   id?: string;
@@ -64,7 +65,8 @@ export const verifyToken = async (
       });
     }
 
-    res.locals.user = user;
+    const normalizedRole = normalizeUserRole(user.role);
+    res.locals.user = normalizedRole ? { ...user, role: normalizedRole } : user;
     if (decoded.impersonatorId) {
       res.locals.impersonatorId = decoded.impersonatorId;
     }
@@ -94,7 +96,9 @@ export const authorizeRoles = (...allowedRoles: string[]) => {
       });
     }
 
-    if (!allowedRoles.includes(user.role)) {
+    const userRole = normalizeUserRole(user.role) ?? user.role;
+
+    if (!allowedRoles.includes(userRole)) {
       return res.status(403).json({
         success: false,
         message: `Forbidden: Only ${allowedRoles.join(", ")} can access this resource`,
@@ -116,16 +120,18 @@ export const checkPermission = (requiredPermission: string) => {
       });
     }
 
+    const userRole = normalizeUserRole(user.role) ?? user.role;
+
     if (
-      user.role === "SUPER_ADMIN" ||
-      user.role === "ADMIN" ||
-      user.role === "HR"
+      userRole === "SUPER_ADMIN" ||
+      userRole === "ADMIN" ||
+      userRole === "HR"
     ) {
       return next();
     }
 
     if (
-      (user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
+      (userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
       (requiredPermission === "EMPLOYEE_VIEW" ||
         requiredPermission === "ATTENDANCE_VIEW" ||
         requiredPermission === "EMPLOYEE_UPDATE")
@@ -134,7 +140,7 @@ export const checkPermission = (requiredPermission: string) => {
     }
 
     if (
-      (user.role === "JUNIOR_ADMIN" || user.role === "BRANCH_ADMIN") &&
+      (userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN") &&
       (requiredPermission === "ATTENDANCE_VIEW" || requiredPermission === "ATTENDANCE_MARK")
     ) {
       return next();

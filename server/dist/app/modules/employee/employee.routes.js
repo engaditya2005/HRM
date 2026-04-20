@@ -25,6 +25,6 @@ function createEmployeeRoutes(cache) {
         params: employee_schema_1.employeeParamsSchema,
         body: employee_schema_1.updateEmployeeSchema,
     }), controller.update);
-    router.delete("/:id", (0, authorize_middleware_1.authorizeRoles)(roles_constant_1.USER_ROLES.ADMIN, roles_constant_1.USER_ROLES.BRANCH_ADMIN), (0, authorize_middleware_2.checkPermission)(permissions_constant_1.PERMISSIONS.EMPLOYEE_DELETE), (0, validate_request_middleware_1.validateRequest)({ params: employee_schema_1.employeeParamsSchema }), controller.remove);
+    router.delete("/:id", (0, authorize_middleware_1.authorizeRoles)(roles_constant_1.USER_ROLES.ADMIN, roles_constant_1.USER_ROLES.BRANCH_ADMIN, roles_constant_1.USER_ROLES.JUNIOR_ADMIN), (0, authorize_middleware_2.checkPermission)(permissions_constant_1.PERMISSIONS.EMPLOYEE_DELETE), (0, validate_request_middleware_1.validateRequest)({ params: employee_schema_1.employeeParamsSchema }), controller.remove);
     return router;
 }

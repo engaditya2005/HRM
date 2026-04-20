@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -199,13 +232,20 @@ class EmployeeService {
         return updated;
     }
     async deleteEmployee(ctx, id) {
-        const employee = await this.employeeRepo.findByIdOrFail(ctx, id);
-        await (0, transaction_manager_1.withTransaction)(async (session) => {
-            await this.employeeRepo.softDelete(ctx, id);
-            if (employee.user) {
-                await user_model_1.default.findByIdAndUpdate(employee.user, { isActive: false, isDeleted: true, deletedAt: new Date() }, { session });
-            }
-        });
+        // Find employee by _id + company only (bypass branch scoping for delete)
+        const employeeFilter = { _id: new mongoose_1.Types.ObjectId(id), isDeleted: false };
+        if (ctx.tenantId)
+            employeeFilter.company = ctx.tenantId;
+        const EmployeeModel = (await Promise.resolve().then(() => __importStar(require("./employee.model")))).default;
+        const employee = await EmployeeModel.findOne(employeeFilter).lean();
+        if (!employee) {
+            throw new not_found_error_1.NotFoundError(`Employee with id '${id}' not found`);
+        }
+        // Soft-delete employee (no replica set = no transactions, run directly)
+        await EmployeeModel.findByIdAndUpdate(id, { $set: { isDeleted: true, deletedAt: new Date(), isActive: false, deletedBy: ctx.userId } });
+        if (employee.user) {
+            await user_model_1.default.findByIdAndUpdate(employee.user, { isActive: false, isDeleted: true, deletedAt: new Date() });
+        }
         if (ctx.tenantId) {
             const invalidation = new invalidation_service_1.CacheInvalidationService(this.cache);
             await Promise.all([

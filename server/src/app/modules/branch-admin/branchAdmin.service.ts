@@ -280,22 +280,22 @@ export class BranchAdminService {
     const year = new Date().getFullYear().toString().slice(-2);
     const prefix = `EMP${year}`;
 
-    const latest = await Employee.findOne({
+    // Get highest existing ID (including deleted) to avoid duplicates
+    const allIds = await Employee.find({
       company: new Types.ObjectId(companyId.toString()),
       employeeId: new RegExp(`^${prefix}`),
     })
-      .sort({ employeeId: -1 })
       .select("employeeId")
       .lean()
       .exec();
 
     let nextNum = 1;
-    if (latest?.employeeId?.startsWith(prefix)) {
-      const current = parseInt(latest.employeeId.replace(prefix, ""), 10);
-      if (!isNaN(current)) nextNum = current + 1;
+    if (allIds.length > 0) {
+      const nums = allIds
+        .map((e) => parseInt((e.employeeId || "").replace(prefix, ""), 10))
+        .filter((n) => !isNaN(n));
+      if (nums.length > 0) nextNum = Math.max(...nums) + 1;
     }
-
-    const employeeId = `${prefix}${nextNum.toString().padStart(4, "0")}`;
 
     const salary = data.salary;
     if (salary && !salary.gross) {
@@ -307,28 +307,45 @@ export class BranchAdminService {
         (salary.special || 0);
     }
 
-    const employee = new Employee({
-      ...data,
-      employeeId,
-      company: new Types.ObjectId(companyId.toString()),
-      branch: new Types.ObjectId(branchId.toString()),
-      basicSalary: salary?.basic || data.basicSalary || 0,
-      joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
-    });
+    // Retry loop — in case of duplicate key, try next number
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const employeeId = `${prefix}${(nextNum + attempt).toString().padStart(4, "0")}`;
+      try {
+        const employee = new Employee({
+          ...data,
+          employeeId,
+          company: new Types.ObjectId(companyId.toString()),
+          branch: new Types.ObjectId(branchId.toString()),
+          basicSalary: salary?.basic || data.basicSalary || 0,
+          joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
+        });
 
-    const saved = await employee.save();
+        const saved = await employee.save();
 
-    logger.info(
-      {
-        employeeId: saved._id.toString(),
-        employeeCode: employeeId,
-        branch: branchId.toString(),
-      },
-      "Employee created by branch admin"
-    );
+        logger.info(
+          {
+            employeeId: saved._id.toString(),
+            employeeCode: employeeId,
+            branch: branchId.toString(),
+          },
+          "Employee created by branch admin"
+        );
 
-    return saved;
+        return saved;
+      } catch (err: any) {
+        if (err?.code === 11000 && attempt < 9) {
+          // Duplicate key — try next number
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw new Error("Could not generate a unique employee ID after 10 attempts");
   }
+
+
+
 
   static async listBranchUsers(
     branchId: string | Types.ObjectId,

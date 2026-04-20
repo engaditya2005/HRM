@@ -100,7 +100,7 @@ export class DashboardController {
   });
 
   static getAdminDashboard = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user!;
     const companyId = loggedInUser.company;
 
     if (!companyId) {
@@ -266,7 +266,7 @@ export class DashboardController {
   });
 
   static getBranchAdminDashboard = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user!;
     const companyId = loggedInUser.company;
     const branchId = loggedInUser.branch;
 
@@ -395,7 +395,7 @@ export class DashboardController {
   });
 
   static getHRDashboard = catchAsync(async (_req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = _req.user!;
     const companyId = loggedInUser.company;
     const branchId = loggedInUser.branch;
 
@@ -489,7 +489,7 @@ export class DashboardController {
   });
 
   static getEmployeeDashboard = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user!;
 
     const employee = await Employee.findOne({ user: loggedInUser._id })
       .populate("company", "name")

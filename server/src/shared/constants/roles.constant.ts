@@ -37,6 +37,36 @@ export const MANAGEMENT_ROLES: ReadonlySet<UserRole> = new Set([
   USER_ROLES.HR,
 ]);
 
+export function normalizeUserRole(role?: string | null): UserRole | null {
+  if (!role) return null;
+
+  const normalized = role.trim().toUpperCase().replace(/[\s-]+/g, "_");
+
+  switch (normalized) {
+    case "SUPER_ADMIN":
+    case "SUPERADMIN":
+      return USER_ROLES.SUPER_ADMIN;
+    case "ADMIN":
+    case "COMPANY_ADMIN":
+    case "COMPANYADMIN":
+      return USER_ROLES.ADMIN;
+    case "BRANCH_ADMIN":
+    case "BRANCHADMIN":
+      return USER_ROLES.BRANCH_ADMIN;
+    case "JUNIOR_ADMIN":
+    case "JUNIORADMIN":
+      return USER_ROLES.JUNIOR_ADMIN;
+    case "HR":
+      return USER_ROLES.HR;
+    case "MANAGER":
+      return USER_ROLES.MANAGER;
+    case "EMPLOYEE":
+      return USER_ROLES.EMPLOYEE;
+    default:
+      return null;
+  }
+}
+
 export function isHigherRole(roleA: UserRole, roleB: UserRole): boolean {
   return ROLE_HIERARCHY[roleA] > ROLE_HIERARCHY[roleB];
 }

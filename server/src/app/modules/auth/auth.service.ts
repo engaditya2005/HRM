@@ -18,7 +18,7 @@ import { ForbiddenError } from "core/errors/forbidden.error";
 import { NotFoundError } from "core/errors/not-found.error";
 import { withTransaction } from "core/database/transaction.manager";
 import { logger } from "core/utils/logger.util";
-import { USER_ROLES, UserRole, isHigherRole } from "shared/constants/roles.constant";
+import { USER_ROLES, UserRole, isHigherRole, normalizeUserRole } from "shared/constants/roles.constant";
 import { ITenantContext } from "shared/interfaces/tenant-context.interface";
 
 export class AuthService {
@@ -162,7 +162,12 @@ export class AuthService {
       );
     }
 
-    if (isHigherRole(targetUser.role as UserRole, ctx.role)) {
+    const targetRole = this.resolveUserRole(
+      targetUser.role,
+      "Target user has an invalid role"
+    );
+
+    if (isHigherRole(targetRole, ctx.role)) {
       throw new ForbiddenError(
         "Cannot impersonate a user with higher privileges"
       );
@@ -170,7 +175,7 @@ export class AuthService {
 
     const tokenPayload: ITokenPayload = {
       userId: targetUser._id.toString(),
-      role: targetUser.role as UserRole,
+      role: targetRole,
       tenantId: targetUser.company?.toString(),
       branchId: targetUser.branch?.toString(),
     };
@@ -189,7 +194,7 @@ export class AuthService {
       {
         impersonator: ctx.userId.toString(),
         target: targetUserId,
-        targetRole: targetUser.role,
+        targetRole,
       },
       "User impersonation started"
     );
@@ -198,9 +203,14 @@ export class AuthService {
   }
 
   private generateTokens(user: IUserDocument): IAuthTokens {
+    const normalizedRole = this.resolveUserRole(
+      user.role,
+      "User role is invalid for token generation"
+    );
+
     const payload: ITokenPayload = {
       userId: user._id.toString(),
-      role: user.role as UserRole,
+      role: normalizedRole,
       tenantId: user.company?.toString(),
       branchId: user.branch?.toString(),
     };
@@ -228,17 +238,32 @@ export class AuthService {
     user: IUserDocument,
     tokens: IAuthTokens
   ): IAuthResponse {
+    const normalizedRole = this.resolveUserRole(
+      user.role,
+      "User role is invalid in auth response"
+    );
+
     return {
       user: {
         id: user._id.toString(),
         name: user.name,
         email: user.email,
-        role: user.role as UserRole,
+        role: normalizedRole,
         company: user.company?.toString(),
         branch: user.branch?.toString(),
         permissions: user.permissions || [],
       },
       tokens,
     };
+  }
+
+  private resolveUserRole(role: string, errorMessage: string): UserRole {
+    const normalizedRole = normalizeUserRole(role);
+
+    if (!normalizedRole) {
+      throw new ConflictError(errorMessage);
+    }
+
+    return normalizedRole;
   }
 }

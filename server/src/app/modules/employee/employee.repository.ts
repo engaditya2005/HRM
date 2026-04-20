@@ -54,15 +54,31 @@ export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
   }
 
   async findLatestEmployeeId(ctx: ITenantContext): Promise<string | null> {
-    const filter = this.scopedFilter(ctx);
-    const latest = await this.model
-      .findOne(filter)
-      .sort({ employeeId: -1 })
+    // Search ALL employees of this company INCLUDING deleted ones
+    // so we never re-generate an ID that already exists
+    const filter: any = {};
+    if (ctx.tenantId) filter.company = ctx.tenantId;
+
+    const year = new Date().getFullYear().toString().slice(-2);
+    const prefix = `EMP${year}`;
+    filter.employeeId = new RegExp(`^${prefix}`);
+
+    const all = await this.model
+      .find(filter)
       .select("employeeId")
       .lean()
       .exec();
 
-    return latest?.employeeId ?? null;
+    if (!all.length) return null;
+
+    const nums = all
+      .map((e) => parseInt((e.employeeId || "").replace(prefix, ""), 10))
+      .filter((n) => !isNaN(n));
+
+    if (!nums.length) return null;
+
+    const max = Math.max(...nums);
+    return `${prefix}${max.toString().padStart(4, "0")}`;
   }
 
   async findByEmail(

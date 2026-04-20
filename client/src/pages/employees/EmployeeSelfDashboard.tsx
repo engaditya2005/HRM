@@ -289,6 +289,13 @@ const EmployeeSelfDashboard = () => {
     [attendanceList]
   );
 
+  const shiftWindow = getShiftWindow();
+  const hasMissedCheckout =
+    Boolean(todayAttendance?.checkIn) &&
+    !todayAttendance?.checkOut &&
+    Boolean(shiftWindow?.checkOutClosesAt) &&
+    now > shiftWindow!.checkOutClosesAt;
+
   if (isLoading) {
     return <div className="text-slate-500">Loading employee dashboard...</div>;
   }
@@ -437,7 +444,7 @@ const EmployeeSelfDashboard = () => {
             })()}
             {todayAttendance && (
               <div className="ml-2">
-                {todayAttendance.checkIn && !todayAttendance.checkOut ? (
+                {hasMissedCheckout ? (
                   <span
                     title="Missed Checkout"
                     className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300"

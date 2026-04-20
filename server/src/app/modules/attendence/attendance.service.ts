@@ -325,6 +325,10 @@ export class AttendanceService {
 
     if (isFinalCheckout) {
        updateData.checkOut = now;
+       if (payload.checkOutLocation) {
+         updateData.checkOutLocation = payload.checkOutLocation;
+       }
+       updateData.checkOutMethod = payload.checkOutMethod || "Web";
        if (shift?.endTime) {
           const timeZone = getDefaultTimeZone();
           const officeEndTime = getStartOfDayInTimeZone(now, timeZone);

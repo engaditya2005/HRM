@@ -34,7 +34,7 @@ const AttendanceList = () => {
   const [checkInLoading, setCheckInLoading] = useState(false);
   const [checkOutLoading, setCheckOutLoading] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
-  const [manuallyOverriddenIds, setManuallyOverriddenIds] = useState<Set<string>>(new Set());
+
 
   const isEmployee = user?.role === 'EMPLOYEE';
   const canSearchEmployee = hasRole('JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR');
@@ -423,7 +423,6 @@ const AttendanceList = () => {
               )
             );
             toast.success(`Status updated to ${newStatus}`);
-            setManuallyOverriddenIds((prev) => new Set(prev).add(attendance._id));
           } catch (err: any) {
             toast.error(err?.response?.data?.message || 'Failed to update status');
           } finally {
@@ -433,16 +432,16 @@ const AttendanceList = () => {
         return (
         <select
             disabled={isUpdating}
-            value={attendance.checkIn && !attendance.checkOut && !manuallyOverriddenIds.has(attendance._id) ? 'MCO' : attendance.status}
+            value={attendance.status}
             onChange={(e) => handleStatusChange(e.target.value)}
             className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
               ${
-                attendance.checkIn && !attendance.checkOut && !manuallyOverriddenIds.has(attendance._id) ? 'bg-orange-50 text-orange-700 border-orange-300' :
                 attendance.status === 'Present' ? 'bg-green-50 text-green-700 border-green-200' :
                 attendance.status === 'Absent'  ? 'bg-red-50 text-red-700 border-red-200' :
                 attendance.status === 'Half-Day'? 'bg-amber-50 text-amber-700 border-amber-200' :
                 attendance.status === 'Late'    ? 'bg-amber-50 text-amber-700 border-amber-200' :
                 attendance.status === 'On-Leave'? 'bg-blue-50 text-blue-700 border-blue-200' :
+                attendance.status === 'MCO'     ? 'bg-orange-50 text-orange-700 border-orange-300' :
                 'bg-slate-50 text-slate-700 border-slate-200'
               }
               ${isUpdating ? 'opacity-50 cursor-not-allowed' : ''}`}

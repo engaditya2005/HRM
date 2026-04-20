@@ -291,6 +291,10 @@ class AttendanceService {
         };
         if (isFinalCheckout) {
             updateData.checkOut = now;
+            if (payload.checkOutLocation) {
+                updateData.checkOutLocation = payload.checkOutLocation;
+            }
+            updateData.checkOutMethod = payload.checkOutMethod || "Web";
             if (shift === null || shift === void 0 ? void 0 : shift.endTime) {
                 const timeZone = (0, timezone_1.getDefaultTimeZone)();
                 const officeEndTime = (0, timezone_1.getStartOfDayInTimeZone)(now, timeZone);

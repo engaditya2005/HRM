@@ -10,6 +10,7 @@ const env_config_1 = require("../config/env.config");
 const unauthorized_error_1 = require("../errors/unauthorized.error");
 const cache_keys_1 = require("../cache/cache.keys");
 const user_model_1 = __importDefault(require("@app/modules/user/user.model"));
+const roles_constant_1 = require("../../shared/constants/roles.constant");
 function createAuthenticateMiddleware(cache) {
     return async (req, _res, next) => {
         try {
@@ -54,7 +55,8 @@ function createAuthenticateMiddleware(cache) {
                 new Date(user.passwordChangedAt).getTime() / 1000 > payload.iat) {
                 throw new unauthorized_error_1.UnauthorizedError("Password was recently changed. Please log in again.");
             }
-            req.user = user;
+            const normalizedRole = (0, roles_constant_1.normalizeUserRole)(user.role);
+            req.user = normalizedRole ? { ...user, role: normalizedRole } : user;
             next();
         }
         catch (err) {

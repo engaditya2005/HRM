@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { UserRole, isHigherRole, USER_ROLES } from "../../shared/constants/roles.constant";
+import { UserRole, USER_ROLES, normalizeUserRole } from "../../shared/constants/roles.constant";
 import { Permission } from "../../shared/constants/permissions.constant";
 import { ForbiddenError } from "../errors/forbidden.error";
 import { UnauthorizedError } from "../errors/unauthorized.error";
@@ -10,7 +10,8 @@ export function authorizeRoles(...allowedRoles: UserRole[]) {
       throw new UnauthorizedError("Authentication required");
     }
 
-    const userRole = req.user.role as UserRole;
+    const userRole =
+      normalizeUserRole(req.user.role) ?? (req.user.role as UserRole);
 
     if (userRole === USER_ROLES.SUPER_ADMIN) {
       return next();
@@ -32,11 +33,15 @@ export function checkPermission(...requiredPermissions: Permission[]) {
       throw new UnauthorizedError("Authentication required");
     }
 
-    const userRole = req.user.role as UserRole;
+    const userRole =
+      normalizeUserRole(req.user.role) ?? (req.user.role as UserRole);
 
+    // Trusted admin roles bypass granular permission checks
     if (
       userRole === USER_ROLES.SUPER_ADMIN ||
-      userRole === USER_ROLES.ADMIN
+      userRole === USER_ROLES.ADMIN ||
+      userRole === USER_ROLES.BRANCH_ADMIN ||
+      userRole === USER_ROLES.JUNIOR_ADMIN
     ) {
       return next();
     }

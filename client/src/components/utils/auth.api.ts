@@ -1,13 +1,45 @@
 import api from "../../lib/api";
 import { API_ROUTES } from "../../constants/routes";
+import { ROLES } from "../../constants/roles";
 import type { AuthUser, RawAuthUser } from "../../types/types";
+
+const normalizeRole = (role: unknown): AuthUser["role"] | null => {
+  if (typeof role !== "string") return null;
+
+  const normalized = role.trim().toUpperCase().replace(/[\s-]+/g, "_");
+
+  switch (normalized) {
+    case "SUPER_ADMIN":
+    case "SUPERADMIN":
+      return ROLES.SUPER_ADMIN;
+    case "ADMIN":
+    case "COMPANY_ADMIN":
+    case "COMPANYADMIN":
+      return ROLES.ADMIN;
+    case "BRANCH_ADMIN":
+    case "BRANCHADMIN":
+      return ROLES.BRANCH_ADMIN;
+    case "JUNIOR_ADMIN":
+    case "JUNIORADMIN":
+      return ROLES.JUNIOR_ADMIN;
+    case "HR":
+      return ROLES.HR;
+    case "MANAGER":
+      return ROLES.MANAGER;
+    case "EMPLOYEE":
+      return ROLES.EMPLOYEE;
+    default:
+      return null;
+  }
+};
 
 export const normalizeAuthUser = (input: unknown): AuthUser | null => {
   if (!input || typeof input !== "object") return null;
   const candidate = input as RawAuthUser;
   const normalizedId = candidate._id || candidate.id;
+  const normalizedRole = normalizeRole(candidate.role);
 
-  if (!normalizedId || !candidate.name || !candidate.email || !candidate.role) {
+  if (!normalizedId || !candidate.name || !candidate.email || !normalizedRole) {
     return null;
   }
 
@@ -16,7 +48,7 @@ export const normalizeAuthUser = (input: unknown): AuthUser | null => {
     name: candidate.name,
     email: candidate.email,
     phone: candidate.phone,
-    role: candidate.role,
+    role: normalizedRole,
     company: candidate.company,
     branch: candidate.branch,
     permissions: candidate.permissions ?? [],

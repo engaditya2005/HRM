@@ -194,24 +194,24 @@ class BranchAdminService {
         };
     }
     static async createEmployee(data, companyId, branchId) {
-        var _a;
         const year = new Date().getFullYear().toString().slice(-2);
         const prefix = `EMP${year}`;
-        const latest = await employee_model_1.default.findOne({
+        // Get highest existing ID (including deleted) to avoid duplicates
+        const allIds = await employee_model_1.default.find({
             company: new mongoose_1.Types.ObjectId(companyId.toString()),
             employeeId: new RegExp(`^${prefix}`),
         })
-            .sort({ employeeId: -1 })
             .select("employeeId")
             .lean()
             .exec();
         let nextNum = 1;
-        if ((_a = latest === null || latest === void 0 ? void 0 : latest.employeeId) === null || _a === void 0 ? void 0 : _a.startsWith(prefix)) {
-            const current = parseInt(latest.employeeId.replace(prefix, ""), 10);
-            if (!isNaN(current))
-                nextNum = current + 1;
+        if (allIds.length > 0) {
+            const nums = allIds
+                .map((e) => parseInt((e.employeeId || "").replace(prefix, ""), 10))
+                .filter((n) => !isNaN(n));
+            if (nums.length > 0)
+                nextNum = Math.max(...nums) + 1;
         }
-        const employeeId = `${prefix}${nextNum.toString().padStart(4, "0")}`;
         const salary = data.salary;
         if (salary && !salary.gross) {
             salary.gross =
@@ -221,21 +221,35 @@ class BranchAdminService {
                     (salary.medical || 0) +
                     (salary.special || 0);
         }
-        const employee = new employee_model_1.default({
-            ...data,
-            employeeId,
-            company: new mongoose_1.Types.ObjectId(companyId.toString()),
-            branch: new mongoose_1.Types.ObjectId(branchId.toString()),
-            basicSalary: (salary === null || salary === void 0 ? void 0 : salary.basic) || data.basicSalary || 0,
-            joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
-        });
-        const saved = await employee.save();
-        logger_util_1.logger.info({
-            employeeId: saved._id.toString(),
-            employeeCode: employeeId,
-            branch: branchId.toString(),
-        }, "Employee created by branch admin");
-        return saved;
+        // Retry loop — in case of duplicate key, try next number
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const employeeId = `${prefix}${(nextNum + attempt).toString().padStart(4, "0")}`;
+            try {
+                const employee = new employee_model_1.default({
+                    ...data,
+                    employeeId,
+                    company: new mongoose_1.Types.ObjectId(companyId.toString()),
+                    branch: new mongoose_1.Types.ObjectId(branchId.toString()),
+                    basicSalary: (salary === null || salary === void 0 ? void 0 : salary.basic) || data.basicSalary || 0,
+                    joiningDate: data.dateOfJoining || data.joiningDate || new Date(),
+                });
+                const saved = await employee.save();
+                logger_util_1.logger.info({
+                    employeeId: saved._id.toString(),
+                    employeeCode: employeeId,
+                    branch: branchId.toString(),
+                }, "Employee created by branch admin");
+                return saved;
+            }
+            catch (err) {
+                if ((err === null || err === void 0 ? void 0 : err.code) === 11000 && attempt < 9) {
+                    // Duplicate key — try next number
+                    continue;
+                }
+                throw err;
+            }
+        }
+        throw new Error("Could not generate a unique employee ID after 10 attempts");
     }
     static async listBranchUsers(branchId, companyId) {
         const users = await user_model_1.default.find({

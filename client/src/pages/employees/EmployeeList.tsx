@@ -90,6 +90,7 @@ const EmployeeList = () => {
   const [resetShowPassword, setResetShowPassword] = useState(false);
   const [resetShowConfirm, setResetShowConfirm] = useState(false);
   const [isManualCheckInLoading, setIsManualCheckInLoading] = useState(false);
+  const [isEditLoading, setIsEditLoading] = useState(false);
   const [isManualCheckOutLoading, setIsManualCheckOutLoading] = useState(false);
   const [showStaffPassword, setShowStaffPassword] = useState(false);
   const [staffForm, setStaffForm] = useState<{
@@ -401,6 +402,45 @@ const EmployeeList = () => {
     }
   };
 
+  const openEditModal = async (employee: Employee) => {
+    setIsEditLoading(true);
+    try {
+      const response = await api.get(`/users?search=${encodeURIComponent(employee.email)}&limit=5`);
+      const users = response.data?.data?.users || response.data?.data || [];
+      const userRecord = Array.isArray(users)
+        ? users.find((u: { email: string }) => u.email === employee.email) || users[0]
+        : null;
+      if (!userRecord) {
+        toast.error('Could not find user for this employee');
+        return;
+      }
+      const deptId = typeof employee.department === 'object' ? employee.department?._id : employee.department || '';
+      const desigId = typeof employee.designation === 'object' ? employee.designation?._id : employee.designation || '';
+      const joiningDate = employee.joiningDate ? employee.joiningDate.split('T')[0] : '';
+      setStaffRole('EMPLOYEE');
+      setStaffForm({
+        name: userRecord.name || `${employee.firstName} ${employee.lastName}`,
+        email: userRecord.email || employee.email,
+        phone: employee.phone || '',
+        password: '',
+        permissions: userRecord.permissions || [],
+        department: deptId,
+        designation: desigId,
+        joiningDate,
+        employmentType: (employee.employmentType as EmploymentType) || EMPLOYMENT_TYPES[0],
+        geofenceEnabled: (employee as unknown as { geofenceEnabled?: boolean }).geofenceEnabled ?? true,
+      });
+      setStaffEditingUser({ ...userRecord, employee });
+      fetchDepartmentsDropdown();
+      fetchDesignationsDropdown();
+      setShowCreateStaffModal(true);
+    } catch {
+      toast.error('Failed to load employee data');
+    } finally {
+      setIsEditLoading(false);
+    }
+  };
+
   const submitCreateStaff = async () => {
     const isEditing = Boolean(staffEditingUser);
     if (
@@ -482,7 +522,7 @@ const EmployeeList = () => {
               ? staffEditingUser.employee._id
               : staffEditingUser.employee;
           if (employeeId) {
-            await api.put(`/employees/${employeeId}`, {
+            await api.patch(`/employees/${employeeId}`, {
               department: staffForm.department || undefined,
               designation: staffForm.designation || undefined,
               joiningDate: staffForm.joiningDate || undefined,
@@ -617,9 +657,10 @@ const EmployeeList = () => {
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                navigate(`/employees/${employee._id}/edit`);
+                openEditModal(employee);
               }}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors"
+              disabled={isEditLoading}
+              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors disabled:opacity-50"
               title="Edit"
             >
               <Edit className="w-4 h-4" />

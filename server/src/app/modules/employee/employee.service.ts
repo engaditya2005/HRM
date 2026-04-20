@@ -268,19 +268,28 @@ export class EmployeeService {
     ctx: ITenantContext,
     id: string
   ): Promise<void> {
-    const employee = await this.employeeRepo.findByIdOrFail(ctx, id);
+    // Find employee by _id + company only (bypass branch scoping for delete)
+    const employeeFilter: any = { _id: new Types.ObjectId(id), isDeleted: false };
+    if (ctx.tenantId) employeeFilter.company = ctx.tenantId;
 
-    await withTransaction(async (session) => {
-      await this.employeeRepo.softDelete(ctx, id);
+    const EmployeeModel = (await import("./employee.model")).default;
+    const employee = await EmployeeModel.findOne(employeeFilter).lean();
+    if (!employee) {
+      throw new NotFoundError(`Employee with id '${id}' not found`);
+    }
 
-      if (employee.user) {
-        await User.findByIdAndUpdate(
-          employee.user,
-          { isActive: false, isDeleted: true, deletedAt: new Date() },
-          { session }
-        );
-      }
-    });
+    // Soft-delete employee (no replica set = no transactions, run directly)
+    await EmployeeModel.findByIdAndUpdate(
+      id,
+      { $set: { isDeleted: true, deletedAt: new Date(), isActive: false, deletedBy: ctx.userId } }
+    );
+
+    if (employee.user) {
+      await User.findByIdAndUpdate(
+        employee.user,
+        { isActive: false, isDeleted: true, deletedAt: new Date() }
+      );
+    }
 
     if (ctx.tenantId) {
       const invalidation = new CacheInvalidationService(this.cache);

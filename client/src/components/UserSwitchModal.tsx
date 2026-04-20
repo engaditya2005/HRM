@@ -141,7 +141,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
 
         if (userCompanyId !== companyId) return false;
         if (branchId) return userBranchId === branchId;
-        return !userBranchId;
+        return !userBranchId && user.role === ROLES.ADMIN;
       })
       .sort((a, b) => rolePriority[a.role] - rolePriority[b.role]);
 
