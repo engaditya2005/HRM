@@ -70,16 +70,31 @@ export class LeaveService {
 
     // Check leave balance from EmployeeLeaveBalance
     const year = startDate.getFullYear();
-    const leaveBalance = await EmployeeLeaveBalance.findOne({
-      employee: employeeId,
-      leaveType: payload.leaveType,
-      year,
-    });
+    const leaveBalance = await EmployeeLeaveBalance.findOneAndUpdate(
+      {
+        employee: employeeId,
+        leaveType: payload.leaveType,
+        year,
+      },
+      {
+        $setOnInsert: {
+          employee: employeeId,
+          company: employee.company,
+          branch: employee.branch,
+          leaveType: leaveType._id,
+          year,
+          totalLeaves: leaveType.totalLeaves,
+          usedLeaves: 0,
+          remainingLeaves: leaveType.totalLeaves,
+        },
+      },
+      { upsert: true, new: true }
+    );
 
     if (!leaveBalance) {
       throw new AppError(
         HttpStatusCode.BadRequest,
-        "Request Failed",
+        "Failed to prepare leave balance",
         `No leave balance found for '${leaveType.name}'. Please contact your admin.`
       );
     }

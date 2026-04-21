@@ -20,9 +20,10 @@ import toast from 'react-hot-toast';
 import { Button, Card, Input, Select } from '../../components/ui';
 import { Separator } from '../../components/ui/separator';
 import { useAuthStore } from '../../store/authStore';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
 import { cn } from '@/lib/utils';
 import LocationPicker from '../../components/LocationPicker';
+import { API_ROUTES } from '../../constants/routes';
 
 /* ── Schemas ─────────────────────────────────────────────── */
 const profileSchema = z.object({
@@ -73,6 +74,7 @@ function applyTheme(theme: string) {
 
 /* ═══════════════════════════════════════════════════════════ */
 const Settings = () => {
+  const api = useApiClient();
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState('profile');
   const [isLoading, setIsLoading] = useState(false);
@@ -154,7 +156,7 @@ const Settings = () => {
     const fetchCompany = async () => {
       setIsCompanyLoading(true);
       try {
-        const response = await api.get('/companies/self');
+        const response = await api.get(API_ROUTES.TENANTS.SELF);
         const company = response.data?.data;
 
         setCompanyAddress(company?.address || '');
@@ -191,7 +193,10 @@ const Settings = () => {
     setIsLoading(true);
     try {
       // PUT /auth/me or /users/me — update currently-logged-in user's profile
-      await api.put('/auth/me', { name: data.name, phone: data.phone });
+      if (!user?._id) {
+        throw new Error('Unable to update profile');
+      }
+      await api.put(API_ROUTES.USERS.BY_ID(user._id), { name: data.name, phone: data.phone });
       toast.success('Profile updated successfully ✓');
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -204,9 +209,12 @@ const Settings = () => {
   const onPasswordSubmit = async (data: PasswordForm) => {
     setIsLoading(true);
     try {
-      await api.post('/auth/change-password', {
-        oldPassword: data.currentPassword,
-        newPassword: data.newPassword,
+      if (!user?._id) {
+        throw new Error('Unable to update password');
+      }
+      await api.put(API_ROUTES.USERS.RESET_PASSWORD(user._id), {
+        password: data.newPassword,
+        confirmPassword: data.confirmPassword,
       });
       toast.success('Password changed successfully ✓');
       resetPassword();
@@ -228,7 +236,7 @@ const Settings = () => {
         longitude: companyLocation?.lng,
         radius: companyRadius || undefined,
       };
-      await api.put('/companies/self', payload);
+      await api.put(API_ROUTES.TENANTS.SELF, payload);
       toast.success('Company location updated successfully ✓');
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -358,7 +366,7 @@ const Settings = () => {
                   </div>
                   <div>
                     <p className="text-sm font-medium">{user?.name}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{user?.role?.replace('_', ' ')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{user?.roleLabel || user?.role?.replace('_', ' ')}</p>
                     <button
                       type="button"
                       onClick={() => toast('Avatar upload coming soon', { icon: '🖼️' })}

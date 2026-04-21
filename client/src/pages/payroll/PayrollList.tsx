@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Wallet,
   DollarSign,
@@ -12,11 +12,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Badge, Table, Modal, Select, Input } from '../../components/ui';
-import type { Payroll } from '../../types';
-import api from '../../lib/api';
+import type { Employee, Payroll } from '../../types';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 
 const PayrollList = () => {
+  const api = useApiClient();
   const { hasRole, hasPermission } = useAuthStore();
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
   const [myPayslips, setMyPayslips] = useState<Payroll[]>([]);
@@ -46,7 +47,10 @@ const PayrollList = () => {
     { value: '12', label: 'December' },
   ];
 
-  const fetchPayrolls = async () => {
+  const getEmployeeFromPayroll = (payroll: Payroll): Employee | undefined =>
+    typeof payroll.employee === 'object' ? payroll.employee : undefined;
+
+  const fetchPayrolls = useCallback(async () => {
     setIsLoading(true);
     try {
       if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN')) {
@@ -68,11 +72,11 @@ const PayrollList = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [api, filters.month, filters.status, filters.year, hasRole]);
 
   useEffect(() => {
     fetchPayrolls();
-  }, [filters, hasRole]);
+  }, [fetchPayrolls]);
 
   const handleBulkGenerate = async () => {
     setBulkGenerating(true);
@@ -122,7 +126,8 @@ const PayrollList = () => {
       });
       const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
-      const empName = `${payroll.employee?.firstName || ''}_${payroll.employee?.lastName || ''}`.trim();
+      const employee = getEmployeeFromPayroll(payroll);
+      const empName = `${employee?.firstName || ''}_${employee?.lastName || ''}`.trim();
       const mon = months[payroll.month - 1]?.label || '';
       link.href = url;
       link.download = `Payslip_${empName}_${mon}_${payroll.year}.pdf`;
@@ -158,22 +163,25 @@ const PayrollList = () => {
     {
       key: 'employee',
       header: 'Employee',
-      render: (payroll: Payroll) => (
-        <div className="flex items-center gap-3">
+      render: (payroll: Payroll) => {
+        const employee = getEmployeeFromPayroll(payroll);
+        return (
+          <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
-            {payroll.employee?.firstName?.charAt(0)}
-            {payroll.employee?.lastName?.charAt(0)}
+            {employee?.firstName?.charAt(0)}
+            {employee?.lastName?.charAt(0)}
           </div>
           <div>
             <p className="font-bold text-slate-900 dark:text-slate-100">
-              {payroll.employee?.firstName} {payroll.employee?.lastName}
+              {employee?.firstName} {employee?.lastName}
             </p>
             <p className="text-xs text-slate-500">
-              {payroll.employee?.employeeId}
+              {employee?.employeeId}
             </p>
           </div>
         </div>
-      ),
+      );
+      },
     },
     {
       key: 'period',
@@ -217,7 +225,7 @@ const PayrollList = () => {
     {
       key: 'status',
       header: 'Status',
-      render: (payroll: Payroll) => getStatusBadge(payroll.status),
+      render: (payroll: Payroll) => getStatusBadge(payroll.status ?? 'Pending'),
     },
     {
       key: 'actions',
@@ -300,7 +308,7 @@ const PayrollList = () => {
     {
       key: 'status',
       header: 'Status',
-      render: (payroll: Payroll) => getStatusBadge(payroll.status),
+      render: (payroll: Payroll) => getStatusBadge(payroll.status ?? 'Pending'),
     },
     {
       key: 'actions',
@@ -517,17 +525,19 @@ const PayrollList = () => {
         title="Payslip Details"
         size="lg"
       >
-        {selectedPayroll && (
+        {selectedPayroll && (() => {
+          const employee = getEmployeeFromPayroll(selectedPayroll);
+          return (
           <div className="space-y-6">
             {/* Header */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700">
               <div>
                 <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                  {selectedPayroll.employee?.firstName}{' '}
-                  {selectedPayroll.employee?.lastName}
+                  {employee?.firstName}{' '}
+                  {employee?.lastName}
                 </h4>
                 <p className="text-sm text-slate-500">
-                  {selectedPayroll.employee?.employeeId}
+                  {employee?.employeeId}
                 </p>
               </div>
               <div className="text-right">
@@ -644,7 +654,8 @@ const PayrollList = () => {
               <Button onClick={() => setViewModal(false)}>Close</Button>
             </div>
           </div>
-        )}
+        );
+        })()}
       </Modal>
     </div>
   );

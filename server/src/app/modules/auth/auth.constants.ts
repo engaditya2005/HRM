@@ -1,0 +1,4 @@
+export const AUTH_CONSTANTS = {
+  ACCESS_TOKEN_EXPIRES_IN: "1h",
+  REFRESH_TOKEN_EXPIRES_IN: "7d",
+} as const;

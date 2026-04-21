@@ -28,8 +28,8 @@ const employeeLeaveBalanceSchema = new Schema<IEmployeeLeaveBalance>(
     },
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
-      required: true,
+      ref: "Tenant",
+      required: [true, "Tenant is required"],
     },
     branch: {
       type: Schema.Types.ObjectId,

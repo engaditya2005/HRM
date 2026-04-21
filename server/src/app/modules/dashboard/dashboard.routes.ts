@@ -1,39 +1,41 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import { DashboardController } from "./dashboard.controller";
-import { verifyToken, authorizeRoles } from "../../middleware/jwtAuth.middleware";
+import { authorizeRoles } from "core/middleware/authorize.middleware";
+import { USER_ROLES } from "shared/constants/roles.constant";
 
-const router = Router();
-
-router.use(verifyToken);
+export function createDashboardRoutes(_cache: CacheService): Router {
+  const router = Router();
 
 router.get(
   "/super-admin",
-  authorizeRoles("SUPER_ADMIN"),
+  authorizeRoles(USER_ROLES.SUPER_ADMIN),
   DashboardController.getSuperAdminDashboard
 );
 
 router.get(
   "/admin",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles(USER_ROLES.ADMIN),
   DashboardController.getAdminDashboard
 );
 
 router.get(
   "/branch-admin",
-  authorizeRoles("JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  authorizeRoles(USER_ROLES.JUNIOR_ADMIN, USER_ROLES.BRANCH_ADMIN),
   DashboardController.getBranchAdminDashboard
 );
 
 router.get(
   "/hr",
-  authorizeRoles("HR"),
+  authorizeRoles(USER_ROLES.HR),
   DashboardController.getHRDashboard
 );
 
 router.get(
   "/employee",
-  authorizeRoles("EMPLOYEE"),
+  authorizeRoles(USER_ROLES.EMPLOYEE),
   DashboardController.getEmployeeDashboard
 );
 
-export default router;
+  return router;
+}

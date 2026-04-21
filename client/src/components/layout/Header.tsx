@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { APP_ROUTES } from '../../constants/routes';
+import { ROLES } from '../../constants/roles';
 import UserSwitchModal from '../UserSwitchModal';
 import { SidebarTrigger } from '../ui/sidebar';
 import { Separator } from '../ui/separator';
@@ -19,29 +21,34 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 
 const AppHeader = () => {
-  const { user, logout, isSwitched, originalUser, switchBack } = useAuthStore();
+  const { user, logout, isSwitched, originalUser, switchBack, hasPermission } = useAuthStore();
   const navigate = useNavigate();
   const [showSwitchModal, setShowSwitchModal] = useState(false);
-  const canSwitchAccounts = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
-  const roleLabel = user?.role === 'JUNIOR_ADMIN' ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' ');
+  const isCustomAdminRole = !!user?.adminRole;
+  const canSwitchAccounts =
+    user?.role === ROLES.SUPER_ADMIN ||
+    (user?.role === ROLES.ADMIN && !isCustomAdminRole);
+  const roleLabel =
+    user?.roleLabel ||
+    (user?.role === ROLES.JUNIOR_ADMIN ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' '));
   const companyName = typeof user?.company === 'string' ? '' : user?.company?.name;
   const branchName = typeof user?.branch === 'string' ? '' : user?.branch?.name;
   const dashboardTitle =
-    user?.role === 'SUPER_ADMIN'
+    user?.role === ROLES.SUPER_ADMIN
       ? 'Super Admin Dashboard'
-      : user?.role === 'ADMIN'
+      : user?.role === ROLES.ADMIN
         ? companyName || 'Company Admin Dashboard'
-        : user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN'
-          ? branchName || 'Branch Admin Dashboard'
-          : user?.role === 'HR'
+        : user?.role === ROLES.JUNIOR_ADMIN || user?.role === ROLES.BRANCH_ADMIN
+          ? user?.roleLabel || branchName || 'Branch Admin Dashboard'
+          : user?.role === ROLES.HR
             ? 'HR Dashboard'
-            : user?.role === 'EMPLOYEE'
+            : user?.role === ROLES.EMPLOYEE
               ? 'Employee Dashboard'
               : '';
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    navigate(APP_ROUTES.LOGIN);
   };
 
   return (
@@ -155,13 +162,13 @@ const AppHeader = () => {
                 Switch Back to {originalUser?.name}
               </DropdownMenuItem>
             )}
-            {(user?.role === 'ADMIN' || user?.role === 'BRANCH_ADMIN' || user?.role === 'HR') && (
-              <DropdownMenuItem onClick={() => navigate('/admin-accounts')}>
+            {user?.role !== ROLES.SUPER_ADMIN && hasPermission("ROLE_MANAGE") ? (
+              <DropdownMenuItem onClick={() => navigate(APP_ROUTES.ADMIN_ACCESS)}>
                 <Users className="w-4 h-4" />
-                Admin Accounts
+                Admin Access
               </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onClick={() => navigate('/settings')}>
+            ) : null}
+            <DropdownMenuItem onClick={() => navigate(APP_ROUTES.SETTINGS)}>
               <Settings2 className="w-4 h-4" />
               Profile Settings
             </DropdownMenuItem>

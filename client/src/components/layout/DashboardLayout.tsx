@@ -1,16 +1,9 @@
-import { Outlet, Navigate } from 'react-router-dom';
-import { useAuthStore } from '../../store/authStore';
-import { SidebarProvider, SidebarInset } from '../ui/sidebar';
-import AppSidebar from './Sidebar';
-import AppHeader from './Header';
+import { Outlet } from "react-router-dom";
+import { SidebarProvider, SidebarInset } from "../ui/sidebar";
+import AppSidebar from "./Sidebar";
+import AppHeader from "./Header";
 
 const DashboardLayout = () => {
-  const { isAuthenticated, user } = useAuthStore();
-
-  if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace />;
-  }
-
   return (
     <SidebarProvider defaultOpen={true}>
       <AppSidebar />

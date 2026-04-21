@@ -1,117 +1,52 @@
-import mongoose, { Document, Schema } from "mongoose";
+import mongoose, { Schema } from "mongoose";
+import { IEmployeeDocument, IEmployeeModel } from "./employee.types";
+import {
+  baseTenantSchemaFields,
+  baseTenantSchemaOptions,
+  applySoftDeleteMiddleware,
+} from "../../../shared/base.model";
 
-/* ============================= */
-/*     EMPLOYEE INTERFACE        */
-/* ============================= */
-
-export interface IEmployee extends Document {
-  // Basic Info
-  employeeId: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  alternatePhone?: string;
-  dateOfBirth?: Date;
-  gender: "Male" | "Female" | "Other";
-  maritalStatus?: "Single" | "Married" | "Divorced" | "Widowed";
-  bloodGroup?: string;
-  profileImage?: string;
-
-  // Company Info
-  company: mongoose.Types.ObjectId;
-  branch?: mongoose.Types.ObjectId;
-  department?: mongoose.Types.ObjectId;
-  designation?: mongoose.Types.ObjectId;
-  reportingManager?: mongoose.Types.ObjectId;
-
-  // Employment Info
-  employmentType: "Full-Time" | "Part-Time" | "Contract" | "Intern" | "Probation";
-  joiningDate: Date;
-  confirmationDate?: Date;
-  resignationDate?: Date;
-  lastWorkingDate?: Date;
-  employmentStatus: "Active" | "Resigned" | "Terminated" | "On-Notice" | "Absconding";
-
-  // Salary Info
-  basicSalary: number;
-  grossSalary?: number;
-  ctc?: number;
-  bankName?: string;
-  accountNumber?: string;
-  ifscCode?: string;
-  panNumber?: string;
-  pfNumber?: string;
-  esiNumber?: string;
-  uanNumber?: string;
-
-  // Address
-  currentAddress?: {
-    street?: string;
-    city?: string;
-    state?: string;
-    country?: string;
-    pincode?: string;
-  };
-  permanentAddress?: {
-    street?: string;
-    city?: string;
-    state?: string;
-    country?: string;
-    pincode?: string;
-  };
-
-  // Emergency Contact
-  emergencyContact?: {
-    name?: string;
-    relationship?: string;
-    phone?: string;
-  };
-
-  // Documents
-  documents?: {
-    aadharNumber?: string;
-    passportNumber?: string;
-    drivingLicense?: string;
-    voterId?: string;
-  };
-
-  // Linked User Account
-  user?: mongoose.Types.ObjectId;
-
-  // Work Schedule
-  workShift?: string;
-  weekOff?: string[];
-
-  // Attendance Settings
-  allowMobileAttendance: boolean;
-  geofenceEnabled: boolean;
-  geofenceRadius?: number;
-
-  // Leave Balance
-  leaveBalance?: {
-    casual: number;
-    sick: number;
-    earned: number;
-    unpaid: number;
-  };
-
-  isActive: boolean;
-  isDeleted: boolean;
-  createdBy: mongoose.Types.ObjectId;
-}
-
-/* ============================= */
-/*            SCHEMA             */
-/* ============================= */
-
-const employeeSchema = new Schema<IEmployee>(
+const salarySubSchema = new Schema(
   {
-    // Basic Info
+    basic: { type: Number, required: true, min: 0 },
+    hra: { type: Number, default: 0, min: 0 },
+    conveyance: { type: Number, default: 0, min: 0 },
+    medical: { type: Number, default: 0, min: 0 },
+    special: { type: Number, default: 0, min: 0 },
+    gross: { type: Number, required: true, min: 0 },
+  },
+  { _id: false }
+);
+
+const bankDetailsSubSchema = new Schema(
+  {
+    bankName: { type: String, trim: true },
+    accountNumber: { type: String, trim: true },
+    ifscCode: { type: String, uppercase: true, trim: true },
+    panNumber: { type: String, uppercase: true, trim: true },
+  },
+  { _id: false }
+);
+
+const addressSubSchema = new Schema(
+  {
+    street: { type: String, trim: true },
+    city: { type: String, trim: true },
+    state: { type: String, trim: true },
+    zipCode: { type: String, trim: true },
+    country: { type: String, trim: true, default: "India" },
+  },
+  { _id: false }
+);
+
+const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
+  {
+    ...baseTenantSchemaFields,
     employeeId: {
       type: String,
-      required: [true, "Employee ID is required"],
+      required: true,
       trim: true,
+      uppercase: true,
     },
     firstName: {
       type: String,
@@ -136,230 +71,169 @@ const employeeSchema = new Schema<IEmployee>(
       required: [true, "Phone is required"],
       trim: true,
     },
-    alternatePhone: {
-      type: String,
-      trim: true,
-    },
-    dateOfBirth: {
-      type: Date,
-    },
+    dateOfBirth: { type: Date },
     gender: {
       type: String,
-      enum: ["Male", "Female", "Other"],
-      required: true,
+      enum: ["male", "female", "other"],
     },
-    maritalStatus: {
-      type: String,
-      enum: ["Single", "Married", "Divorced", "Widowed"],
-    },
-    bloodGroup: {
-      type: String,
-    },
-    profileImage: {
-      type: String,
-    },
-
-    // Company Info
-    company: {
-      type: Schema.Types.ObjectId,
-      ref: "Company",
-      required: [true, "Company is required"],
-    },
-    branch: {
-      type: Schema.Types.ObjectId,
-      ref: "Branch",
-    },
+    avatar: { type: String, trim: true },
     department: {
       type: Schema.Types.ObjectId,
       ref: "Department",
+      required: [true, "Department is required"],
+      index: true,
     },
     designation: {
       type: Schema.Types.ObjectId,
       ref: "Designation",
+      required: [true, "Designation is required"],
+      index: true,
+    },
+    shift: {
+      type: Schema.Types.ObjectId,
+      ref: "Shift",
+    },
+    workShift: {
+      type: Schema.Types.Mixed,
+      default: null,
     },
     reportingManager: {
       type: Schema.Types.ObjectId,
       ref: "Employee",
     },
-
-    // Employment Info
-    employmentType: {
-      type: String,
-      enum: ["Full-Time", "Part-Time", "Contract", "Intern", "Probation"],
-      default: "Full-Time",
-    },
-    joiningDate: {
-      type: Date,
-      required: [true, "Joining date is required"],
-    },
-    confirmationDate: {
-      type: Date,
-    },
-    resignationDate: {
-      type: Date,
-    },
-    lastWorkingDate: {
-      type: Date,
-    },
-    employmentStatus: {
-      type: String,
-      enum: ["Active", "Resigned", "Terminated", "On-Notice", "Absconding"],
-      default: "Active",
-    },
-
-    // Salary Info
-    basicSalary: {
-      type: Number,
-      required: [true, "Basic salary is required"],
-      default: 0,
-    },
-    grossSalary: {
-      type: Number,
-      default: 0,
-    },
-    ctc: {
-      type: Number,
-      default: 0,
-    },
-    bankName: {
-      type: String,
-      trim: true,
-    },
-    accountNumber: {
-      type: String,
-      trim: true,
-    },
-    ifscCode: {
-      type: String,
-      trim: true,
-    },
-    panNumber: {
-      type: String,
-      trim: true,
-    },
-    pfNumber: {
-      type: String,
-      trim: true,
-    },
-    esiNumber: {
-      type: String,
-      trim: true,
-    },
-    uanNumber: {
-      type: String,
-      trim: true,
-    },
-
-    // Address
-    currentAddress: {
-      street: String,
-      city: String,
-      state: String,
-      country: { type: String, default: "India" },
-      pincode: String,
-    },
-    permanentAddress: {
-      street: String,
-      city: String,
-      state: String,
-      country: { type: String, default: "India" },
-      pincode: String,
-    },
-
-    // Emergency Contact
-    emergencyContact: {
-      name: String,
-      relationship: String,
-      phone: String,
-    },
-
-    // Documents
-    documents: {
-      aadharNumber: String,
-      passportNumber: String,
-      drivingLicense: String,
-      voterId: String,
-    },
-
-    // Linked User Account
-    user: {
-      type: Schema.Types.ObjectId,
-      ref: "User",
-    },
-
-    // Work Schedule
-    workShift: {
-      type: String,
-      default: "General",
-    },
-    weekOff: {
-      type: [String],
-      default: ["Sunday"],
-    },
-
-    // Attendance Settings
-    allowMobileAttendance: {
-      type: Boolean,
-      default: true,
-    },
     geofenceEnabled: {
       type: Boolean,
       default: false,
     },
-    geofenceRadius: {
+    joiningDate: {
+      type: Date,
+    },
+    dateOfJoining: {
+      type: Date,
+      required: [true, "Date of joining is required"],
+    },
+    dateOfLeaving: { type: Date },
+    employmentType: {
+      type: String,
+      enum: ["full-time", "part-time", "contract", "intern"],
+      default: "full-time",
+    },
+    probationEndDate: { type: Date },
+
+    salary: {
+      type: salarySubSchema,
+      required: [true, "Salary details are required"],
+    },
+    basicSalary: {
       type: Number,
-      default: 100,
+      default: 0,
+      min: 0,
     },
-
-    // Leave Balance
+    bankDetails: { type: bankDetailsSubSchema },
+    bankName: { type: String, trim: true },
+    accountNumber: { type: String, trim: true },
+    ifscCode: { type: String, uppercase: true, trim: true },
+    panNumber: { type: String, uppercase: true, trim: true },
     leaveBalance: {
-      casual: { type: Number, default: 12 },
-      sick: { type: Number, default: 12 },
-      earned: { type: Number, default: 15 },
-      unpaid: { type: Number, default: 0 },
+      type: Schema.Types.Mixed,
+      default: {},
     },
-
-    isActive: {
-      type: Boolean,
-      default: true,
-    },
-    isDeleted: {
-      type: Boolean,
-      default: false,
-    },
-    createdBy: {
+      address: { type: addressSubSchema },
+    user: {
       type: Schema.Types.ObjectId,
       ref: "User",
-      required: true,
     },
   },
-  {
-    timestamps: true,
-  }
+  baseTenantSchemaOptions
 );
 
-/* ============================= */
-/*           INDEXES             */
-/* ============================= */
-
 employeeSchema.index({ company: 1, employeeId: 1 }, { unique: true });
-employeeSchema.index({ company: 1 });
-employeeSchema.index({ email: 1 });
-employeeSchema.index({ department: 1 });
-employeeSchema.index({ branch: 1 });
-employeeSchema.index({ employmentStatus: 1 });
 
-/* ============================= */
-/*         VIRTUAL FIELDS        */
-/* ============================= */
+employeeSchema.index({ company: 1, email: 1 }, { unique: true });
 
-employeeSchema.virtual("fullName").get(function () {
+employeeSchema.index({
+  company: 1,
+  branch: 1,
+  department: 1,
+  isActive: 1,
+  isDeleted: 1,
+});
+
+employeeSchema.index({ company: 1, branch: 1, isActive: 1 });
+employeeSchema.index({ company: 1, isDeleted: 1, isActive: 1, createdAt: -1 });
+employeeSchema.index({
+  company: 1,
+  branch: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({
+  company: 1,
+  department: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({
+  company: 1,
+  designation: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({
+  company: 1,
+  employmentType: 1,
+  isDeleted: 1,
+  isActive: 1,
+  createdAt: -1,
+});
+employeeSchema.index({ company: 1, isDeleted: 1, employeeId: -1 });
+
+employeeSchema.index({ user: 1 }, { sparse: true });
+
+employeeSchema.virtual("fullName").get(function (this: IEmployeeDocument) {
   return `${this.firstName} ${this.lastName}`;
 });
 
-employeeSchema.set("toJSON", { virtuals: true });
-employeeSchema.set("toObject", { virtuals: true });
+employeeSchema.pre("save", function (this: IEmployeeDocument) {
+  if (this.isModified("dateOfJoining") && !this.joiningDate) {
+    this.joiningDate = this.dateOfJoining;
+  }
+  if (this.isModified("joiningDate") && !this.dateOfJoining) {
+    this.dateOfJoining = this.joiningDate;
+  }
 
-const Employee = mongoose.model<IEmployee>("Employee", employeeSchema);
+  if (this.isModified("salary") && this.salary?.basic) {
+    this.basicSalary = this.salary.basic;
+  }
+  if (this.isModified("basicSalary") && this.salary) {
+    this.salary.basic = this.basicSalary;
+  }
 
+  if (this.isModified("bankDetails") && this.bankDetails) {
+    this.bankName = this.bankDetails.bankName;
+    this.accountNumber = this.bankDetails.accountNumber;
+  }
+  if (this.isModified("bankName") || this.isModified("accountNumber")) {
+    if (!this.bankDetails) {
+      (this as any).bankDetails = {};
+    }
+    if (this.bankName) this.bankDetails!.bankName = this.bankName;
+    if (this.accountNumber)
+      this.bankDetails!.accountNumber = this.accountNumber;
+  }
+});
+
+applySoftDeleteMiddleware(employeeSchema);
+
+employeeSchema.statics.findByTenant = function (tenantId) {
+  return this.find({ company: tenantId, isActive: true, isDeleted: false });
+};
+
+const Employee = mongoose.model<IEmployeeDocument, IEmployeeModel>(
+  "Employee",
+  employeeSchema
+);
 export default Employee;

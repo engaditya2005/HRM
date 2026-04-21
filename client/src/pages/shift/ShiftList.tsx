@@ -340,7 +340,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Badge, Table, Modal, Input } from '../../components/ui';
 import type { Shift } from '../../types';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 
 const shiftSchema = z.object({
@@ -363,8 +363,15 @@ const shiftSchema = z.object({
 });
 
 type ShiftForm = z.infer<typeof shiftSchema>;
+type ShiftPayload = ShiftForm & {
+    type: 'Regular' | 'Break';
+    slots?: Array<{ startTime: string; endTime: string }>;
+    startTime?: string;
+    endTime?: string;
+};
 
 const ShiftList = () => {
+    const api = useApiClient();
     const { hasRole } = useAuthStore();
     const [shifts, setShifts] = useState<Shift[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -471,7 +478,7 @@ const ShiftList = () => {
 
     const onSubmit = async (data: ShiftForm) => {
         try {
-            const payload: any = { ...data, type: selectedTab };
+            const payload: ShiftPayload = { ...data, type: selectedTab };
 
             if (selectedTab === 'Regular') {
                 if (!data.startTime || !data.endTime) {

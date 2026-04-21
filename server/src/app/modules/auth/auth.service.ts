@@ -1,263 +1,297 @@
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import UserModel from "../user/user.model";
-import { IUserLogin, IUserRegister } from "./auth.types";
-import { JWT_SECRET, JWT_REFRESH_SECRET } from "../../config/env";
-import AppError from "../../errors/AppError";
-import { HttpStatusCode } from "axios";
-import RefreshTokenModel from "./refreshToken.model";
+import jwt, { type SignOptions } from "jsonwebtoken";
+import crypto from "crypto";
+import { Types } from "mongoose";
+import { env } from "core/config/env.config";   
+import User from "../user/user.model";
+import { IUserDocument } from "../user/user.types";
+import {
+  ILoginInput,
+  IAuthResponse,
+  IAuthTokens,
+  ITokenPayload,
+} from "./auth.types";
+import { CacheService } from "core/cache/cache.service";
+import { CacheKeys } from "core/cache/cache.keys";
+import { UnauthorizedError } from "core/errors/unauthorized.error";
+import { ConflictError } from "core/errors/conflict.error";
+import { ForbiddenError } from "core/errors/forbidden.error";
+import { NotFoundError } from "core/errors/not-found.error";
+import { withTransaction } from "core/database/transaction.manager";
+import { logger } from "core/utils/logger.util";
+import { USER_ROLES, UserRole, isHigherRole, normalizeUserRole } from "shared/constants/roles.constant";
+import { ITenantContext } from "shared/interfaces/tenant-context.interface";
 
-/* ============================= */
-/*     TOKEN HELPER FUNCTIONS    */
-/* ============================= */
+function mergePermissions(user: IUserDocument): string[] {
+  const rolePermissions = Array.isArray((user as any).adminRole?.permissions)
+    ? ((user as any).adminRole.permissions as string[])
+    : null;
+  const directPermissions = Array.isArray(user.permissions)
+    ? (user.permissions as string[])
+    : [];
 
-function generateTokens(userId: string, role: string, impersonatorId?: string) {
-  const accessToken = jwt.sign({ id: userId, role, impersonatorId }, JWT_SECRET, { expiresIn: "1h" });
-  const refreshToken = jwt.sign({ id: userId, impersonatorId }, JWT_REFRESH_SECRET, { expiresIn: "7d" });
-  return { accessToken, refreshToken };
-}
+  // Custom admin roles should only inherit the template permissions that were selected for the role.
+  if (rolePermissions) {
+    return [...new Set(rolePermissions)];
+  }
 
-async function saveRefreshToken(userId: string, token: string) {
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-  await RefreshTokenModel.create({ user: userId, token, expiresAt });
+  return [...new Set(directPermissions)];
 }
 
 export class AuthService {
-  /* =============================
-          REGISTER USER
-     ============================= */
-  static async registerUser(payload: IUserRegister) {
-    const { name, email, password, phone, role, company } = payload;
+  constructor(private readonly cache: CacheService) {}
 
-    const existingUser = await UserModel.findOne({ email: email.toLowerCase() });
-    if (existingUser) {
-      throw new AppError(HttpStatusCode.BadRequest, "Registration Failed", "User with this email already exists!");
-    }
-
-    if ((role as string) === "SUPER_ADMIN") {
-      throw new AppError(HttpStatusCode.Forbidden, "Registration Failed", "Cannot register as SUPER_ADMIN!");
-    }
-
-    if (role === "ADMIN" && !company) {
-      throw new AppError(HttpStatusCode.BadRequest, "Registration Failed", "Company is required for Admin registration!");
-    }
-
-    const newUser = await UserModel.create({
-      name,
-      email: email.toLowerCase(),
-      password,
-      phone,
-      role: role || "EMPLOYEE",
-      company,
-      isActive: true,
-      isDeleted: false,
-    });
-
-    const { accessToken, refreshToken } = generateTokens(newUser._id.toString(), newUser.role);
-    await saveRefreshToken(newUser._id.toString(), refreshToken);
-
-    const userObj = newUser.toObject();
-    delete (userObj as any).password;
-
-    return { user: userObj, accessToken, refreshToken };
-  }
-
-  /* =============================
-          LOGIN USER
-     ============================= */
-  static async loginUser(payload: IUserLogin) {
-    const { email, password } = payload;
-
-    const user = await UserModel.findOne({
-      email: email.toLowerCase(),
-      isDeleted: false,
-    }).select("+password");
+  async login(input: ILoginInput, ip: string): Promise<IAuthResponse> {
+    const user = await User.findByEmailForAuth(input.email);
 
     if (!user) {
-      throw new AppError(HttpStatusCode.Unauthorized, "Login Failed", "Invalid email or password!");
+      throw new UnauthorizedError("Invalid email or password");
     }
 
-    if (!user.isActive) {
-      throw new AppError(HttpStatusCode.Forbidden, "Login Failed", "Your account is deactivated. Please contact admin.");
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      throw new AppError(HttpStatusCode.Unauthorized, "Login Failed", "Invalid email or password!");
-    }
-
-    const { accessToken, refreshToken } = generateTokens(user._id.toString(), user.role);
-    await saveRefreshToken(user._id.toString(), refreshToken);
-
-    const userObj = user.toObject();
-    delete (userObj as any).password;
-
-    return { user: userObj, accessToken, refreshToken };
-  }
-
-  /* =============================
-          REFRESH TOKEN
-     ============================= */
-  static async refreshToken(incomingRefreshToken: string) {
-    try {
-      // 1. Verify JWT signature
-      const payload: any = jwt.verify(incomingRefreshToken, JWT_REFRESH_SECRET);
-
-      // 2. Check token exists in DB (not logged out)
-      const storedToken = await RefreshTokenModel.findOne({ token: incomingRefreshToken });
-      if (!storedToken) {
-        throw new AppError(HttpStatusCode.Unauthorized, "Token Error", "Refresh token has been revoked. Please login again.");
-      }
-
-      const user = await UserModel.findById(payload.id);
-      if (!user || user.isDeleted) {
-        throw new AppError(HttpStatusCode.Unauthorized, "Token Error", "Invalid refresh token!");
-      }
-
-      if (!user.isActive) {
-        throw new AppError(HttpStatusCode.Forbidden, "Token Error", "Your account is deactivated!");
-      }
-
-      // 3. Rotate: delete old token, save new one
-      await RefreshTokenModel.deleteOne({ token: incomingRefreshToken });
-      const { accessToken, refreshToken: newRefreshToken } = generateTokens(user._id.toString(), user.role, payload.impersonatorId);
-      await saveRefreshToken(user._id.toString(), newRefreshToken);
-
-      return { accessToken, refreshToken: newRefreshToken };
-    } catch (error: any) {
-      if (error instanceof AppError) throw error;
-      throw new AppError(HttpStatusCode.Unauthorized, "Token Error", "Invalid or expired refresh token!");
-    }
-  }
-
-  /* =============================
-          LOGOUT USER
-     ============================= */
-  static async logoutUser(refreshToken: string) {
-    if (refreshToken) {
-      // Remove from DB to invalidate it
-      await RefreshTokenModel.deleteOne({ token: refreshToken });
-    }
-  }
-
-  /* =============================
-          GET CURRENT USER
-     ============================= */
-  static async getCurrentUser(userId: string) {
-    const user = await UserModel.findById(userId)
-      .select("-password -__v")
-      .populate("company", "name code phone")
-      .populate("branch", "name code phone")
-      .lean();
-
-    if (!user || user.isDeleted) {
-      throw new AppError(HttpStatusCode.NotFound, "User Error", "User not found!");
-    }
-
-    return user;
-  }
-
-  /* =============================
-          CHANGE PASSWORD
-     ============================= */
-  static async changePassword(userId: string, oldPassword: string, newPassword: string) {
-    const user = await UserModel.findById(userId).select("+password");
-
-    if (!user) {
-      throw new AppError(HttpStatusCode.NotFound, "User Error", "User not found!");
-    }
-
-    const isMatch = await bcrypt.compare(oldPassword, user.password);
-    if (!isMatch) {
-      throw new AppError(HttpStatusCode.BadRequest, "Password Error", "Current password is incorrect!");
-    }
-
-    user.password = newPassword;
-    await user.save();
-
-    // Invalidate all existing refresh tokens for security
-    await RefreshTokenModel.deleteMany({ user: userId });
-
-    return { message: "Password changed successfully" };
-  }
-
-  /* =============================
-          SWITCH USER (SUPER/COMPANY ADMIN)
-     ============================= */
-  static async switchUser(actorUserId: string, targetUserId: string) {
-    const actor = await UserModel.findById(actorUserId).select("-password").lean();
-
-    if (!actor || actor.isDeleted || !actor.isActive) {
-      throw new AppError(HttpStatusCode.Unauthorized, "Switch Failed", "Unauthorized session");
-    }
-
-    if (actor.role !== "SUPER_ADMIN" && actor.role !== "ADMIN") {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Switch Failed",
-        "Only super admin or company admin can switch accounts"
+    if (user.isLocked()) {
+      throw new ForbiddenError(
+        "Account is temporarily locked due to too many failed login attempts. Please try again later."
       );
     }
 
-    if (targetUserId.toString() === actor._id.toString()) {
-      throw new AppError(HttpStatusCode.BadRequest, "Switch Failed", "Cannot switch into your own account");
+    const isPasswordValid = await user.comparePassword(input.password);
+
+    if (!isPasswordValid) {
+      await user.incrementLoginAttempts();
+      throw new UnauthorizedError("Invalid email or password");
     }
 
-    const targetUser = await UserModel.findById(targetUserId)
-      .select("-password -__v")
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .lean();
-
-    if (!targetUser || targetUser.isDeleted) {
-      throw new AppError(HttpStatusCode.NotFound, "Switch Failed", "Target user not found");
+    if (user.failedLoginAttempts > 0) {
+      await user.resetLoginAttempts();
     }
 
-    if (!targetUser.isActive) {
-      throw new AppError(HttpStatusCode.Forbidden, "Switch Failed", "Target user is inactive");
-    }
+    const tokens = this.generateTokens(user);
 
-    if (targetUser.role === "SUPER_ADMIN") {
-      throw new AppError(HttpStatusCode.BadRequest, "Switch Failed", "Cannot switch into another SUPER_ADMIN");
-    }
+    const refreshHash = this.hashToken(tokens.refreshToken);
+    await User.findByIdAndUpdate(user._id, {
+      refreshTokenHash: refreshHash,
+      lastLoginAt: new Date(),
+      lastLoginIp: ip,
+    });
 
-    if (actor.role === "ADMIN") {
-      if (!actor.company) {
-        throw new AppError(HttpStatusCode.Forbidden, "Switch Failed", "Company admin must belong to a company");
-      }
+    const tenantKey = user.company?.toString() || "global";
+    await this.cache.del(
+      CacheKeys.user.byId(tenantKey, user._id.toString())
+    );
 
-      if (targetUser.company?._id?.toString() !== actor.company?.toString()) {
-        throw new AppError(
-          HttpStatusCode.Forbidden,
-          "Switch Failed",
-          "Company admin can only switch users within their own company"
-        );
-      }
-    }
+    logger.info(
+      {
+        userId: user._id.toString(),
+        role: user.role,
+        ip,
+      },
+      "User logged in"
+    );
 
-    const { accessToken, refreshToken } = generateTokens(targetUser._id.toString(), targetUser.role, actorUserId);
-    await saveRefreshToken(targetUser._id.toString(), refreshToken);
-
-    return { user: targetUser, accessToken, refreshToken };
+    return this.buildAuthResponse(user, tokens);
   }
 
-  /* =============================
-          SWITCH BACK (RESTORE)
-     ============================= */
-  static async switchBack(impersonatorId: string) {
-    const originalUser = await UserModel.findById(impersonatorId)
-      .select("-password -__v")
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .lean();
-
-    if (!originalUser || originalUser.isDeleted || !originalUser.isActive) {
-      throw new AppError(HttpStatusCode.Unauthorized, "Restore Failed", "Original user account is no longer available");
+  async refreshTokens(refreshToken: string): Promise<IAuthTokens> {
+    let payload: ITokenPayload;
+    try {
+      payload = jwt.verify(
+        refreshToken,
+        env.JWT_REFRESH_SECRET
+      ) as ITokenPayload;
+    } catch {
+      throw new UnauthorizedError("Invalid or expired refresh token");
     }
 
-    const { accessToken, refreshToken } = generateTokens(originalUser._id.toString(), originalUser.role);
-    await saveRefreshToken(originalUser._id.toString(), refreshToken);
+    const user = await User.findById(payload.userId)
+      .select("+refreshTokenHash")
+      .populate("adminRole", "name permissions isActive")
+      .exec();
 
-    return { user: originalUser, accessToken, refreshToken };
+    if (!user || !user.isActive || user.isDeleted) {
+      throw new UnauthorizedError("User not found or deactivated");
+    }
+
+    const incomingHash = this.hashToken(refreshToken);
+    if (user.refreshTokenHash !== incomingHash) {
+      logger.warn(
+        { userId: user._id.toString() },
+        "Refresh token mismatch — possible token theft"
+      );
+      await User.findByIdAndUpdate(user._id, {
+        $unset: { refreshTokenHash: 1 },
+      });
+      throw new UnauthorizedError("Refresh token has been revoked");
+    }
+
+    const newTokens = this.generateTokens(user);
+    const newRefreshHash = this.hashToken(newTokens.refreshToken);
+
+    await User.findByIdAndUpdate(user._id, {
+      refreshTokenHash: newRefreshHash,
+    });
+
+    return newTokens;
+  }
+
+  async logout(userId: string): Promise<void> {
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $unset: { refreshTokenHash: 1 } },
+      { new: false }
+    )
+      .select("company")
+      .lean()
+      .exec();
+
+    if (user) {
+      const tenantKey = user.company?.toString() || "global";
+      await this.cache.del(CacheKeys.user.byId(tenantKey, userId));
+    }
+
+    logger.info({ userId }, "User logged out");
+  }
+
+  async switchUser(
+    ctx: ITenantContext,
+    targetUserId: string
+  ): Promise<IAuthResponse> {
+    if (
+      ctx.role !== USER_ROLES.SUPER_ADMIN &&
+      ctx.role !== USER_ROLES.ADMIN
+    ) {
+      throw new ForbiddenError("Only admins can switch users");
+    }
+
+    const targetUser = await User.findById(targetUserId)
+      .select("+permissions")
+      .populate("adminRole", "name permissions isActive")
+      .exec();
+
+    if (!targetUser || !targetUser.isActive || targetUser.isDeleted) {
+      throw new NotFoundError("Target user not found");
+    }
+
+    if (
+      ctx.role === USER_ROLES.ADMIN &&
+      ctx.tenantId &&
+      !targetUser.isTenantMember(ctx.tenantId)
+    ) {
+      throw new ForbiddenError(
+        "Cannot impersonate users outside your company"
+      );
+    }
+
+    const targetRole = this.resolveUserRole(
+      targetUser.role,
+      "Target user has an invalid role"
+    );
+
+    if (isHigherRole(targetRole, ctx.role)) {
+      throw new ForbiddenError(
+        "Cannot impersonate a user with higher privileges"
+      );
+    }
+
+    const tokenPayload: ITokenPayload = {
+      userId: targetUser._id.toString(),
+      role: targetRole,
+      tenantId: targetUser.company?.toString(),
+      branchId: targetUser.branch?.toString(),
+    };
+
+    const accessToken = jwt.sign(tokenPayload, env.JWT_SECRET, {
+      expiresIn: "30m",
+    });
+
+    const tokens: IAuthTokens = {
+      accessToken,
+      refreshToken: "",
+      expiresIn: "30m",
+    };
+
+    logger.warn(
+      {
+        impersonator: ctx.userId.toString(),
+        target: targetUserId,
+        targetRole,
+      },
+      "User impersonation started"
+    );
+
+    return this.buildAuthResponse(targetUser, tokens);
+  }
+
+  private generateTokens(user: IUserDocument): IAuthTokens {
+    const normalizedRole = this.resolveUserRole(
+      user.role,
+      "User role is invalid for token generation"
+    );
+
+    const payload: ITokenPayload = {
+      userId: user._id.toString(),
+      role: normalizedRole,
+      tenantId: user.company?.toString(),
+      branchId: user.branch?.toString(),
+    };
+
+    const accessToken = jwt.sign(payload, env.JWT_SECRET, {
+      expiresIn: env.JWT_ACCESS_EXPIRY as SignOptions["expiresIn"],
+    });
+
+    const refreshToken = jwt.sign(payload, env.JWT_REFRESH_SECRET, {
+      expiresIn: env.JWT_REFRESH_EXPIRY as SignOptions["expiresIn"],
+    });
+
+    return {
+      accessToken,
+      refreshToken,
+      expiresIn: env.JWT_ACCESS_EXPIRY,
+    };
+  }
+
+  private hashToken(token: string): string {
+    return crypto.createHash("sha256").update(token).digest("hex");
+  }
+
+  private buildAuthResponse(
+    user: IUserDocument,
+    tokens: IAuthTokens
+  ): IAuthResponse {
+    const normalizedRole = this.resolveUserRole(
+      user.role,
+      "User role is invalid in auth response"
+    );
+
+    return {
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: normalizedRole,
+        roleLabel: (user as any).adminRole?.name,
+        company: user.company?.toString(),
+        branch: user.branch?.toString(),
+        permissions: mergePermissions(user),
+        adminRole: (user as any).adminRole
+          ? {
+              id: (user as any).adminRole._id?.toString?.() || (user as any).adminRole.id,
+              name: (user as any).adminRole.name,
+              permissions: Array.isArray((user as any).adminRole.permissions)
+                ? (user as any).adminRole.permissions
+                : [],
+            }
+          : null,
+      },
+      tokens,
+    };
+  }
+
+  private resolveUserRole(role: string, errorMessage: string): UserRole {
+    const normalizedRole = normalizeUserRole(role);
+
+    if (!normalizedRole) {
+      throw new ConflictError(errorMessage);
+    }
+
+    return normalizedRole;
   }
 }

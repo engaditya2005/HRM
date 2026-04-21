@@ -1,0 +1,103 @@
+import { z } from "zod";
+
+const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid ObjectId");
+
+const salarySchema = z.object({
+  basic: z.number().min(0, "Basic salary must be non-negative"),
+  hra: z.number().min(0).default(0),
+  conveyance: z.number().min(0).default(0),
+  medical: z.number().min(0).default(0),
+  special: z.number().min(0).default(0),
+});
+
+const bankDetailsSchema = z
+  .object({
+    bankName: z.string().min(1).max(100),
+    accountNumber: z.string().min(5).max(30),
+    ifscCode: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code"),
+    panNumber: z
+      .string()
+      .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Invalid PAN number"),
+  })
+  .optional();
+
+const addressSchema = z
+  .object({
+    street: z.string().min(1).max(255),
+    city: z.string().min(1).max(100),
+    state: z.string().min(1).max(100),
+    zipCode: z.string().min(4).max(10),
+    country: z.string().min(1).max(100).default("India"),
+  })
+  .optional();
+
+export const createEmployeeSchema = z.object({
+  firstName: z.string().min(1).max(50).trim(),
+  lastName: z.string().min(1).max(50).trim(),
+  email: z.string().email().toLowerCase().trim(),
+  phone: z
+    .string()
+    .regex(/^\+?[\d\s-]{7,15}$/, "Invalid phone number")
+    .trim(),
+  dateOfBirth: z.string().datetime().optional(),
+  gender: z.enum(["male", "female", "other"]).optional(),
+  branch: objectId.optional(),
+  department: objectId,
+  designation: objectId,
+  shift: objectId.optional(),
+  reportingManager: objectId.optional(),
+  dateOfJoining: z.string().datetime(),
+  employmentType: z
+    .enum(["full-time", "part-time", "contract", "intern"])
+    .default("full-time"),
+  salary: salarySchema,
+  bankDetails: bankDetailsSchema,
+  address: addressSchema,
+  createUserAccount: z.boolean().default(false),
+  userPassword: z.string().min(8).optional(),
+});
+
+export const updateEmployeeSchema = z.object({
+  firstName: z.string().min(1).max(50).trim().optional(),
+  lastName: z.string().min(1).max(50).trim().optional(),
+  phone: z
+    .string()
+    .regex(/^\+?[\d\s-]{7,15}$/)
+    .trim()
+    .optional(),
+  dateOfBirth: z.string().datetime().optional(),
+  gender: z.enum(["male", "female", "other"]).optional(),
+  department: objectId.optional(),
+  designation: objectId.optional(),
+  shift: objectId.optional(),
+  reportingManager: objectId.optional(),
+  employmentType: z
+    .enum(["full-time", "part-time", "contract", "intern"])
+    .optional(),
+  salary: salarySchema.partial().optional(),
+  bankDetails: bankDetailsSchema,
+  address: addressSchema,
+  isActive: z.boolean().optional(),
+});
+
+export const listEmployeesQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  sortBy: z.string().default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
+  search: z.string().optional(),
+  branch: objectId.optional(),
+  department: objectId.optional(),
+  designation: objectId.optional(),
+  employmentType: z
+    .enum(["full-time", "part-time", "contract", "intern"])
+    .optional(),
+  isActive: z
+    .string()
+    .transform((v) => v === "true")
+    .optional(),
+});
+
+export const employeeParamsSchema = z.object({
+  id: objectId,
+});

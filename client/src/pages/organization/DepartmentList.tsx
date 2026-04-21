@@ -13,7 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Input, Badge, Table, Modal } from '../../components/ui';
 import type { Department } from '../../types';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 
 const departmentSchema = z.object({
@@ -25,6 +25,7 @@ const departmentSchema = z.object({
 type DepartmentForm = z.infer<typeof departmentSchema>;
 
 const DepartmentList = () => {
+  const api = useApiClient();
   const { hasRole } = useAuthStore();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [isLoading, setIsLoading] = useState(true);

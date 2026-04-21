@@ -6,7 +6,7 @@ import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
 import Attendance from "../attendence/attendance.model";
 import Leave from "../leave/leave.model";
-import Company from "../company/company.model";
+import Tenant from "../tenant/tenant.model";
 import Branch from "../branch/branch.model";
 import Department from "../department/department.model";
 import Payroll from "../payroll/payroll.model";
@@ -15,7 +15,7 @@ import User from "../user/user.model";
 export class DashboardController {
   static getSuperAdminDashboard = catchAsync(async (_req, res) => {
     // Fetch all active company IDs first
-    const activeCompanies = await Company.find({ isDeleted: false }).select("_id").lean();
+    const activeCompanies = await Tenant.find({ isDeleted: false }).select("_id").lean();
     const activeCompanyIds = activeCompanies.map(c => c._id);
 
     const [
@@ -24,8 +24,8 @@ export class DashboardController {
       totalBranches,
       totalCompanyAdmins,
     ] = await Promise.all([
-      Company.countDocuments({ isDeleted: false }),
-      Company.countDocuments({ isDeleted: false, isActive: true }),
+      Tenant.countDocuments({ isDeleted: false }),
+      Tenant.countDocuments({ isDeleted: false, isActive: true }),
       Branch.countDocuments({ isDeleted: false, company: { $in: activeCompanyIds } }),
       User.countDocuments({ role: "ADMIN", isDeleted: false, company: { $in: activeCompanyIds } }),
     ]);
@@ -53,7 +53,7 @@ export class DashboardController {
     ]);
 
     const [recentCompanies, recentCompanyAdmins, recentBranchAdmins] = await Promise.all([
-      Company.find({ isDeleted: false })
+      Tenant.find({ isDeleted: false })
         .select("name code email isActive createdAt")
         .sort({ createdAt: -1 })
         .limit(5)
@@ -100,7 +100,7 @@ export class DashboardController {
   });
 
   static getAdminDashboard = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user!;
     const companyId = loggedInUser.company;
 
     if (!companyId) {
@@ -118,44 +118,35 @@ export class DashboardController {
     const currentYear = today.getFullYear();
 
     const [
-      totalEmployees,
-      activeEmployees,
       totalBranches,
-      totalDepartments,
-      totalBranchAdmins,
       todayPresent,
       todayAbsent,
       todayOnLeave,
       pendingLeaves,
       monthlyPayroll,
     ] = await Promise.all([
-      Employee.countDocuments({ company: companyId, isDeleted: false }),
-      Employee.countDocuments({
-        company: companyId,
-        isDeleted: false,
-        isActive: true,
-        employmentStatus: "Active",
-      }),
       Branch.countDocuments({ company: companyId, isDeleted: false }),
-      Department.countDocuments({ company: companyId, isDeleted: false }),
-      User.countDocuments({ company: companyId, role: "JUNIOR_ADMIN", isDeleted: false }),
       Attendance.countDocuments({
         company: companyId,
+        branch: null,
         date: today,
         status: { $in: ["Present", "Late"] },
       }),
       Attendance.countDocuments({
         company: companyId,
+        branch: null,
         date: today,
         status: "Absent",
       }),
       Attendance.countDocuments({
         company: companyId,
+        branch: null,
         date: today,
         status: "On-Leave",
       }),
       Leave.countDocuments({
         company: companyId,
+        branch: null,
         status: "Pending",
       }),
       Payroll.aggregate([
@@ -190,22 +181,14 @@ export class DashboardController {
       Employee.countDocuments({ 
         company: companyId, 
         isDeleted: false,
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       }),
       Employee.countDocuments({ 
         company: companyId, 
         isDeleted: false,
         isActive: true,
         employmentStatus: "Active",
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       }),
       Department.countDocuments({ 
         company: companyId, 
@@ -222,11 +205,7 @@ export class DashboardController {
       Employee.find({
         company: companyId,
         isDeleted: false,
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       })
         .select("employeeId firstName lastName email joiningDate department")
         .populate("department", "name")
@@ -236,11 +215,7 @@ export class DashboardController {
       Leave.find({
         company: companyId,
         status: "Pending",
-        $or: [
-          { branch: { $exists: false } },
-          { branch: null },
-          { branch: { $in: activeBranchIds } }
-        ]
+        branch: null,
       })
         .select("leaveType startDate endDate totalDays reason")
         .populate("employee", "firstName lastName employeeId")
@@ -291,7 +266,7 @@ export class DashboardController {
   });
 
   static getBranchAdminDashboard = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user!;
     const companyId = loggedInUser.company;
     const branchId = loggedInUser.branch;
 
@@ -420,7 +395,7 @@ export class DashboardController {
   });
 
   static getHRDashboard = catchAsync(async (_req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = _req.user!;
     const companyId = loggedInUser.company;
     const branchId = loggedInUser.branch;
 
@@ -514,7 +489,7 @@ export class DashboardController {
   });
 
   static getEmployeeDashboard = catchAsync(async (req, res) => {
-    const loggedInUser = res.locals.user;
+    const loggedInUser = req.user!;
 
     const employee = await Employee.findOne({ user: loggedInUser._id })
       .populate("company", "name")

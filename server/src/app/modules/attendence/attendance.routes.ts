@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import { AttendanceController } from "./attendance.controller";
 import { verifyToken, authorizeRoles, checkPermission } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
@@ -6,9 +7,10 @@ import { z } from "zod";
 import mongoose from "mongoose";
 import { Request, Response, NextFunction } from "express";
 
-const router = Router();
+export function createAttendanceRoutes(_cache: CacheService): Router {
+  const router = Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
 
 // Allow branch/junior admin to access attendance without explicit permission flags
 const allowBranchAdminOr = (permission: string) => {
@@ -71,6 +73,26 @@ router.post(
   AttendanceController.checkOut
 );
 
+// Break In (Regular shift only)
+router.post(
+  "/break-in",
+  authorizeRoles("EMPLOYEE"),
+  AttendanceController.breakIn
+);
+
+// Break Out (Regular shift only)
+router.post(
+  "/break-out",
+  authorizeRoles("EMPLOYEE"),
+  AttendanceController.breakOut
+);
+
+// Auto-mark MCO (employee self-trigger when checkout window passed)
+router.post(
+  "/auto-mco",
+  authorizeRoles("EMPLOYEE"),
+  AttendanceController.autoMarkMCO
+);
 // Manual check-in by admin (uses roster/shift logic)
 router.post(
   "/manual-check-in",
@@ -206,4 +228,5 @@ router.get(
   AttendanceController.triggerAttendanceCheck
 );
 
-export default router;
+  return router;
+}

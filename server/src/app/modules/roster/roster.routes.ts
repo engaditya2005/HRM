@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { RosterController } from "./roster.controller";
@@ -8,9 +9,10 @@ import {
 } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
 
-const router = Router();
+export function createRosterRoutes(_cache: CacheService): Router {
+  const router = Router();
 
-router.use(verifyToken);
+  router.use(verifyToken);
 
 // Create single roster entry
 router.post(
@@ -158,4 +160,5 @@ router.delete(
   RosterController.deleteRoster
 );
 
-export default router;
+  return router;
+}

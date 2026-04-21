@@ -37,8 +37,8 @@ const departmentSchema = new Schema<IDepartment>(
     },
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
-      required: [true, "Company is required"],
+      ref: "Tenant",
+      required: [true, "Tenant is required"],
     },
     branch: {
       type: Schema.Types.ObjectId,
@@ -78,6 +78,9 @@ const departmentSchema = new Schema<IDepartment>(
 
 departmentSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
 departmentSchema.index({ company: 1 });
+departmentSchema.index({ company: 1, isDeleted: 1, createdAt: -1 });
+departmentSchema.index({ company: 1, branch: 1, isDeleted: 1, createdAt: -1 });
+departmentSchema.index({ company: 1, branch: 1, isDeleted: 1, isActive: 1 });
 
 const Department = mongoose.model<IDepartment>("Department", departmentSchema);
 

@@ -3,9 +3,6 @@ import mongoose from 'mongoose';
 
 const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'];
 
-/* =============================
-      CREATE USER (SUPER_ADMIN)
-   ============================= */
 const createUserValidationSchema = z.object({
   body: z.object({
     name: z
@@ -82,8 +79,11 @@ const createEmployeeValidationSchema = z.object({
       .string({ message: 'Company ID is required' })
       .refine((val) => mongoose.Types.ObjectId.isValid(val), { message: 'Company ID is invalid' }),
     branch: z
-      .string({ message: 'Branch ID is required' })
-      .refine((val) => mongoose.Types.ObjectId.isValid(val), { message: 'Branch ID is invalid' }),
+      .string()
+      .optional()
+      .refine((val) => !val || mongoose.Types.ObjectId.isValid(val), {
+        message: 'Branch ID is invalid',
+      }),
     department: z.string().max(50).optional(),
     designation: z.string().max(50).optional(),
     joiningDate: z.string().optional(),

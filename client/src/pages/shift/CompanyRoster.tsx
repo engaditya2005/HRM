@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths, getDay } from 'date-fns';
 import { Card, Button, Modal } from '../../components/ui';
 import type { Employee, Shift, Roster, Branch, Department } from '../../types';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -42,6 +42,7 @@ const SHORT_STATUS_LABEL: Record<string, string> = {
 };
 
 const CompanyRoster = () => {
+    const api = useApiClient();
     const { hasRole } = useAuthStore();
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [rosters, setRosters] = useState<Roster[]>([]);
@@ -82,13 +83,13 @@ const CompanyRoster = () => {
             const start = format(monthStart, 'yyyy-MM-dd');
             const end = format(monthEnd, 'yyyy-MM-dd');
 
-            const params: Record<string, string> = { startDate: start, endDate: end, limit: '200' };
+            const params: Record<string, string> = { startDate: start, endDate: end, limit: '50' };
             if (selectedBranch) params.branch = selectedBranch;
 
             const [rosterRes, empRes, shiftRes] = await Promise.all([
                 api.get('/rosters', { params }),
-                api.get('/employees', { params: { limit: '200', ...(selectedBranch ? { branch: selectedBranch } : {}), ...(selectedDept ? { department: selectedDept } : {}) } }),
-                api.get('/shifts/dropdown'),
+                api.get('/employees', { params: { limit: '50', ...(selectedBranch ? { branch: selectedBranch } : {}), ...(selectedDept ? { department: selectedDept } : {}) } }),
+                api.get('/shifts/dropdown', { params: { ...(selectedBranch ? { branch: selectedBranch } : {}) } }),
             ]);
 
             const rosterData = rosterRes.data.data;

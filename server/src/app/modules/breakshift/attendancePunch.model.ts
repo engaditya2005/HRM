@@ -50,7 +50,7 @@ const attendancePunchSchema = new Schema<IAttendancePunch>(
     },
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
+      ref: "Tenant",
       required: true,
     },
     branch: {

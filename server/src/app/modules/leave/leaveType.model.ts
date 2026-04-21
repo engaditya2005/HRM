@@ -21,12 +21,12 @@ export interface ILeaveType extends Document {
 /*            SCHEMA             */
 /* ============================= */
 
-const leaveTypeSchema = new Schema<ILeaveType>(
+const leaveTypeSchema = new Schema<ILeaveType>( 
   {
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
-      required: [true, "Company is required"],
+      ref: "Tenant",
+      required: [true, "Tenant is required"],
     },
     name: {
       type: String,

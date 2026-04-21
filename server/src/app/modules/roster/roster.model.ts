@@ -17,7 +17,7 @@ const rosterSchema = new Schema<IRoster>(
   {
     company: {
       type: Schema.Types.ObjectId,
-      ref: "Company",
+      ref: "Tenant",
       required: [true, "Company is required"],
     },
     branch: {

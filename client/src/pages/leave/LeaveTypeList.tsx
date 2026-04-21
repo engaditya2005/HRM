@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Plus,
   Edit2,
@@ -15,8 +15,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, Card, Badge, Table, Modal, Input, Select } from '../../components/ui';
 import type { LeaveType } from '../../types';
-import api from '../../lib/api';
+import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
+import { getErrorMessage } from '../../utils/errorMessage';
 
 const leaveTypeSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -30,6 +31,7 @@ const leaveTypeSchema = z.object({
 type LeaveTypeForm = z.infer<typeof leaveTypeSchema>;
 
 const LeaveTypeList = () => {
+  const api = useApiClient();
   const { hasRole } = useAuthStore();
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,22 +54,22 @@ const LeaveTypeList = () => {
     defaultValues: { isAllBranches: true, status: 'Active' },
   });
 
-  const fetchLeaveTypes = async () => {
+  const fetchLeaveTypes = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await api.get('/leave-types');
       const data = res.data.data;
       setLeaveTypes(Array.isArray(data?.leaveTypes) ? data.leaveTypes : []);
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to fetch leave types');
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, 'Failed to fetch leave types'));
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [api]);
 
   useEffect(() => {
     fetchLeaveTypes();
-  }, []);
+  }, [fetchLeaveTypes]);
 
   const openCreate = () => {
     setEditingType(null);
@@ -99,8 +101,8 @@ const LeaveTypeList = () => {
       }
       setModalOpen(false);
       fetchLeaveTypes();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Operation failed');
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, 'Operation failed'));
     }
   };
 
@@ -111,8 +113,8 @@ const LeaveTypeList = () => {
       toast.success('Leave type deleted');
       setDeleteModal({ open: false, type: null });
       fetchLeaveTypes();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to delete');
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, 'Failed to delete'));
     }
   };
 
@@ -121,8 +123,8 @@ const LeaveTypeList = () => {
     try {
       const res = await api.post(`/leave-types/${id}/assign`);
       toast.success(res.data.message || 'Assigned successfully');
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Assignment failed');
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, 'Assignment failed'));
     } finally {
       setAssigningId(null);
     }
@@ -216,7 +218,7 @@ const LeaveTypeList = () => {
     },
   ];
 
-  if (!hasRole('ADMIN')) {
+  if (!hasRole('SUPER_ADMIN', 'ADMIN')) {
     return (
       <div className="flex items-center justify-center h-64">
         <p className="text-slate-500">You don't have access to this page.</p>

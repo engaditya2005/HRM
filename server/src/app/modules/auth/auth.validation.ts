@@ -1,9 +1,6 @@
 import { z } from "zod";
 import mongoose from "mongoose";
 
-/* =============================
-        REGISTER VALIDATION
-   ============================= */
 export const registerValidationSchema = z.object({
   body: z.object({
     name: z
@@ -38,9 +35,6 @@ export const registerValidationSchema = z.object({
   }),
 });
 
-/* =============================
-        LOGIN VALIDATION
-   ============================= */
 export const loginValidationSchema = z.object({
   body: z.object({
     email: z
@@ -52,19 +46,12 @@ export const loginValidationSchema = z.object({
   }),
 });
 
-/* =============================
-       REFRESH TOKEN VALIDATION
-   ============================= */
-// refreshToken comes from httpOnly cookie; body field is optional fallback
 export const refreshTokenValidationSchema = z.object({
   body: z.object({
     refreshToken: z.string().optional(),
   }),
 });
 
-/* =============================
-       CHANGE PASSWORD VALIDATION
-   ============================= */
 export const changePasswordValidationSchema = z.object({
   body: z.object({
     oldPassword: z

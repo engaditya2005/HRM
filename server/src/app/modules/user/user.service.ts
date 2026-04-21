@@ -1,317 +1,119 @@
-import User, { IUser } from "./user.model";
+import User from "./user.model";
 import { Types } from "mongoose";
-import { HttpStatusCode } from "axios";
-import AppError from "../../errors/AppError";
 import bcrypt from "bcryptjs";
-import Employee from "../employee/employee.model";
-import Roster from "../roster/roster.model";
+import { IPaginatedResult } from "shared/interfaces/pagination.interface";
+import { OffsetPaginationInput, toOffsetPagination } from "core/utils/pagination.util";
+import { IUserDocument } from "./user.types";
+
+export type IUserListQuery = OffsetPaginationInput;
+const SALT_ROUNDS = 12;
 
 export class UserService {
-
-  /* =============================
-          CREATE NEW USER
-     ============================= */
-  static async createNewUser(payload: Partial<IUser>) {
-
-    if (!payload.email) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Email is required!"
-      );
-    }
-
-    const email = payload.email.toLowerCase();
-
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "User with this email already exists!"
-      );
-    }
-
-    // Role validation
-    if (!payload.role) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Role is required!"
-      );
-    }
-
-    // Company required except SUPER_ADMIN
-    if (payload.role !== "SUPER_ADMIN" && !payload.company) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Company is required!"
-      );
-    }
-
-    // Junior Admin must have permissions
-    if (
-      payload.role === "JUNIOR_ADMIN" &&
-      (!payload.permissions || payload.permissions.length === 0)
-    ) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Permissions required for Junior Admin!"
-      );
-    }
-
-    const newUser = await User.create({
-      ...payload,
-      email,
-    });
-
-    const userObj = newUser.toObject();
-    delete (userObj as any).password;
-
-    return userObj;
+  static async findById(
+    userId: string | Types.ObjectId
+  ): Promise<IUserDocument | null> {
+    return User.findOne({
+      _id: new Types.ObjectId(userId.toString()),
+      isActive: true,
+      isDeleted: false,
+    }).exec();
   }
 
-
-  /* =============================
-          GET USER BY ID
-     ============================= */
-  static async findUserById(_id: string | Types.ObjectId) {
-    const user = await User.findById(_id)
-      .select("-password -__v -updatedAt")
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName email")
-      .lean();
-
-    if (!user || user.isDeleted) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "User not found!"
-      );
-    }
-
-    return user;
+  static async findByEmail(email: string): Promise<IUserDocument | null> {
+    return User.findOne({
+      email: email.toLowerCase().trim(),
+      isActive: true,
+      isDeleted: false,
+    }).exec();
   }
 
-
-  /* =============================
-          GET USER BY EMAIL (FOR LOGIN)
-     ============================= */
-  static async findUserByEmail(email: string, withPassword = false) {
-    const query = User.findOne({ email: email.toLowerCase() });
-
-    if (withPassword) {
-      query.select("+password");
-    } else {
-      query.select("-password -__v -updatedAt");
-    }
-
-    const user = await query
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName email");
-
-    if (!user || user.isDeleted) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "User not found!"
-      );
-    }
-
-    return user;
+  static async findByCompany(
+    companyId: string | Types.ObjectId,
+    filter: Partial<Pick<IUserDocument, "role" | "branch" | "isActive">> = {}
+  ): Promise<IUserDocument[]> {
+    return User.find({
+      company: new Types.ObjectId(companyId.toString()),
+      isDeleted: false,
+      ...filter,
+    }).exec();
   }
 
+  static async createUser(data: Partial<IUserDocument>): Promise<IUserDocument> {
+    const user = new User(data);
+    return user.save();
+  }
 
-  /* =============================
-          GET USER LIST
-     ============================= */
-  static async findUserList(
-    filter: Record<string, any> = {},
-    query: { page?: number; limit?: number } = { page: 1, limit: 10 }
-  ) {
-    const page = query.page || 1;
-    const limit = query.limit || 10;
-    const skip = (page - 1) * limit;
+  static async listUsers(
+    filter: Record<string, unknown> = {},
+    query: IUserListQuery = {}
+  ): Promise<IPaginatedResult<IUserDocument>> {
+    const { page, limit, skip } = toOffsetPagination(query);
 
-    const finalFilter = { ...filter, isDeleted: false };
+    const mongoFilter = { ...(filter as Record<string, unknown>), isDeleted: false };
 
-    const users = await User.find(finalFilter)
-      .select("-password -__v -updatedAt")
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName email")
-      .limit(limit)
-      .skip(skip)
-      .sort({ createdAt: -1 })
-      .lean();
+    const [users, total] = await Promise.all([
+      User.find(mongoFilter)
+        .select("-password -__v")
+        .populate("company", "name code")
+        .populate("branch", "name code")
+        .populate("employee", "firstName lastName email phone employeeId employmentType department designation joiningDate")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .exec(),
+      User.countDocuments(mongoFilter).exec(),
+    ]);
 
-    const total = await User.countDocuments(finalFilter);
+    const totalPages = Math.ceil(total / limit);
 
     return {
-      users,
-      total,
-      page,
-      totalPages: Math.ceil(total / limit),
+      data: users,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      },
     };
   }
 
-
-  /* =============================
-          UPDATE USER
-     ============================= */
   static async updateUser(
-    query: Record<string, string | Types.ObjectId>,
-    updateDocument: Partial<IUser>
-  ) {
+    userId: string | Types.ObjectId,
+    data: Partial<IUserDocument>
+  ): Promise<IUserDocument | null> {
+    const updateData: Partial<IUserDocument> = { ...data };
 
-    // Prevent updating to SUPER_ADMIN
-    if (updateDocument.role === "SUPER_ADMIN") {
-      throw new AppError(
-        HttpStatusCode.Forbidden,
-        "Permission Denied",
-        "Cannot assign SUPER_ADMIN role"
-      );
+    if (typeof updateData.password === "string" && updateData.password.trim().length > 0) {
+      const salt = await bcrypt.genSalt(SALT_ROUNDS);
+      updateData.password = await bcrypt.hash(updateData.password, salt) as IUserDocument["password"];
+      updateData.passwordChangedAt = new Date() as IUserDocument["passwordChangedAt"];
     }
 
-    // Junior admin permissions validation
-    if (
-      updateDocument.role === "JUNIOR_ADMIN" &&
-      updateDocument.permissions &&
-      updateDocument.permissions.length === 0
-    ) {
-      throw new AppError(
-        HttpStatusCode.BadRequest,
-        "Request Failed",
-        "Permissions required for Junior Admin!"
-      );
-    }
+    return User.findByIdAndUpdate(userId, { $set: updateData }, { new: true }).exec();
+  }
 
-    // Password hashing if updated
-    if (updateDocument.password) {
-      const salt = await bcrypt.genSalt(10);
-      updateDocument.password = await bcrypt.hash(updateDocument.password, salt);
-    }
-
-    const updatedUser = await User.findOneAndUpdate(
-      query,
-      updateDocument,
+  static async softDeleteUser(
+    userId: string | Types.ObjectId,
+    deletedBy: Types.ObjectId
+  ): Promise<IUserDocument | null> {
+    return User.findByIdAndUpdate(
+      userId,
+      {
+        $set: {
+          isDeleted: true,
+          isActive: false,
+          deletedAt: new Date(),
+          deletedBy,
+        },
+      },
       { new: true }
-    )
-      .select("-password")
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName email")
-      .lean();
-
-    if (!updatedUser) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "User not found!"
-      );
-    }
-
-    return updatedUser;
+    ).exec();
   }
 
-
-  /* =============================
-          HARD DELETE USER
-     ============================= */
-  static async deleteUserById(_id: string | Types.ObjectId) {
-    const user = await User.findByIdAndDelete(_id).lean();
-
-    if (!user) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "User not found!"
-      );
-    }
-
-    // Hard delete associated employee if exists
-    if (user.employee) {
-      await Employee.findByIdAndDelete(user.employee);
-      // Hard delete associated rosters
-      await Roster.deleteMany({ employee: user.employee });
-    } else {
-      // In case we only have user id in Employee model for some reason
-      const employee = await Employee.findOneAndDelete({ user: _id });
-      if (employee) {
-        await Roster.deleteMany({ employee: employee._id });
-      }
-    }
-
-    return user;
+  static async countUsers(filter: Record<string, unknown> = {}): Promise<number> {
+    const mongoFilter = { ...(filter as Record<string, unknown>), isDeleted: false };
+    return User.countDocuments(mongoFilter).exec();
   }
-
-
-  /* =============================
-          RESTORE USER
-     ============================= */
-  static async restoreUserById(_id: string | Types.ObjectId) {
-    const user = await User.findByIdAndUpdate(
-      _id,
-      { isDeleted: false },
-      { new: true }
-    )
-      .select("-password")
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName email")
-      .lean();
-
-    if (!user) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "User not found!"
-      );
-    }
-
-    return user;
-  }
-
-
-  /* =============================
-          CHANGE USER STATUS
-     ============================= */
-  static async changeUserStatus(
-    _id: string | Types.ObjectId,
-    isActive: boolean
-  ) {
-    const user = await User.findByIdAndUpdate(
-      _id,
-      { isActive },
-      { new: true }
-    )
-      .select("-password")
-      .populate("company", "name code")
-      .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName email")
-      .lean();
-
-    if (!user || user.isDeleted) {
-      throw new AppError(
-        HttpStatusCode.NotFound,
-        "Request Failed",
-        "User not found!"
-      );
-    }
-
-    return user;
-  }
-
-
-  /* =============================
-          COUNT USERS
-     ============================= */
-  static async countUsers(filter: Record<string, any> = {}) {
-    return await User.countDocuments({ ...filter, isDeleted: false });
-  }
-
 }

@@ -1,88 +1,71 @@
 import { Router } from "express";
+import { CacheService } from "core/cache/cache.service";
+import { createAuthenticateMiddleware } from "core/middleware/authenticate.middleware";
+import { tenantContextMiddleware } from "core/middleware/tenant-context.middleware";
 
-// Auth
-import authRoutes from "../modules/auth/auth.routes";
-
-// User Management
-import userRoutes from "../modules/user/user.routes";
-
-// Company Management
-import companyRoutes from "../modules/company/company.routes";
-import branchRoutes from "../modules/branch/branch.routes";
-import departmentRoutes from "../modules/department/department.routes";
-import designationRoutes from "../modules/designation/designation.routes";
-
-// Employee Management
-import employeeRoutes from "../modules/employee/employee.routes";
-import shiftRoutes from "../modules/shift/shift.routes";
-import rosterRoutes from "../modules/roster/roster.routes";
-
-// Attendance & Leave
-import attendanceRoutes from "../modules/attendence/attendance.routes";
+import { createAuthRoutes } from "../modules/auth/auth.routes";
+import { createUserRoutes } from "../modules/user/user.routes";
+import { createTenantRoutes } from "../modules/tenant/tenant.routes";
+import { createBranchRoutes } from "../modules/branch/branch.routes";
+import { createDepartmentRoutes } from "../modules/department/department.routes";
+import { createDesignationRoutes } from "../modules/designation/designation.routes";
+import { createEmployeeRoutes } from "../modules/employee/employee.routes";
+import { createShiftRoutes } from "../modules/shift/shift.routes";
+import { createRosterRoutes } from "../modules/roster/roster.routes";
+import { createAttendanceRoutes } from "../modules/attendence/attendance.routes";
 import attendanceCronRoutes from "../modules/attendance/attendance.cron.routes";
-import leaveRoutes from "../modules/leave/leave.routes";
 import leaveTypeRoutes from "../modules/leave/leaveType.routes";
-
-// Payroll
-import payrollRoutes from "../modules/payroll/payroll.routes";
-
-// Dashboard
-import dashboardRoutes from "../modules/dashboard/dashboard.routes";
+import { createLeaveRoutes } from "../modules/leave/leave.routes";
+import { createPayrollRoutes } from "../modules/payroll/payroll.routes";
+import { createDashboardRoutes } from "../modules/dashboard/dashboard.routes";
 import branchAdminRoutes from "../modules/branch-admin/branchAdmin.routes";
-import breakShiftRoutes from "../modules/breakshift/breakShift.routes"; // Break/Split Shift
-const router = Router();
+import breakShiftRoutes from "../modules/breakshift/breakShift.routes";
+import { createAdminRoleRoutes } from "../modules/admin-access/adminRole.routes";
 
-/* ============================= */
-/*          API ROUTES           */
-/* ============================= */
+export function createAppRoutes(cache: CacheService): Router {
+  const router = Router();
 
-// Health Check
-router.get("/health", (_req, res) => {
-  res.json({
-    success: true,
-    message: "HRM API is running! 🚀",
-    timestamp: new Date().toISOString(),
+  router.get("/health", (_req, res) => {
+    res.json({
+      success: true,
+      message: "HRM API is running! 🚀",
+      timestamp: new Date().toISOString(),
+    });
   });
-});
 
-// Authentication
-router.use("/auth", authRoutes);
+  router.use("/auth", createAuthRoutes(cache));
 
-// User Management (Admin users)
-router.use("/users", userRoutes);
+  const authenticate = createAuthenticateMiddleware(cache);
+  router.use(authenticate);
+  router.use(tenantContextMiddleware);
 
-// Company Management (SUPER_ADMIN only)
-router.use("/companies", companyRoutes);
+  router.use("/users", createUserRoutes(cache));
 
-// Branch Management
-router.use("/branches", branchRoutes);
+  router.use("/tenants", createTenantRoutes(cache));
 
-// Department Management
-router.use("/departments", departmentRoutes);
+  router.use("/branches", createBranchRoutes(cache));
 
-// Designation Management
-router.use("/designations", designationRoutes);
+  router.use("/departments", createDepartmentRoutes(cache));
 
-// Employee Management
-router.use("/employees", employeeRoutes);
-router.use("/shifts", shiftRoutes);
-router.use("/rosters", rosterRoutes);
+  router.use("/designations", createDesignationRoutes(cache));
 
-// Attendance Management
-router.use("/attendance", attendanceRoutes);
-router.use("/attendance", attendanceCronRoutes);
+  router.use("/employees", createEmployeeRoutes(cache));
+  router.use("/shifts", createShiftRoutes(cache));
+  router.use("/rosters", createRosterRoutes(cache));
 
-// Leave Management
-router.use("/leaves", leaveRoutes);
-router.use("/leave-types", leaveTypeRoutes);
+  router.use("/attendance", createAttendanceRoutes(cache));
+  router.use("/attendance", attendanceCronRoutes);
 
-// Payroll Management
-router.use("/payroll", payrollRoutes);
+  router.use("/leaves", createLeaveRoutes(cache));
+  router.use("/leave-types", leaveTypeRoutes);
 
-// Dashboard
-router.use("/dashboard", dashboardRoutes);
+  router.use("/payroll", createPayrollRoutes(cache));
 
-// Branch Admin Management
-router.use("/branch-admin", branchAdminRoutes);
-router.use("/break-attendance", breakShiftRoutes); // Break/Split Shift Punches
-export default router;
+  router.use("/dashboard", createDashboardRoutes(cache));
+
+  router.use("/branch-admin", branchAdminRoutes);
+  router.use("/admin-access", createAdminRoleRoutes(cache));
+  router.use("/break-attendance", breakShiftRoutes);
+
+  return router;
+}

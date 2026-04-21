@@ -1,37 +1,10 @@
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import api from '../lib/api';
-
-export interface User {
-  _id: string;
-  name: string;
-  email: string;
-  phone?: string;
-  role: 'SUPER_ADMIN' | 'ADMIN' | 'BRANCH_ADMIN' | 'JUNIOR_ADMIN' | 'HR' | 'MANAGER' | 'EMPLOYEE';
-  company?: string | { _id: string; name?: string; phone?: string };
-  branch?: string | { _id: string; name?: string; phone?: string };
-  permissions?: string[];
-  isActive?: boolean;
-}
-
-interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  isInitializing: boolean;
-  originalUser: User | null;
-  isSwitched: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-  fetchMe: () => Promise<void>;
-  silentRefresh: () => Promise<boolean>;
-  hasPermission: (permission: string) => boolean;
-  hasRole: (...roles: string[]) => boolean;
-  switchToUser: (userId: string) => Promise<void>;
-  switchBack: () => Promise<void>;
-  clearAuth: () => void;
-  _refreshPromise?: Promise<boolean> | null;
-}
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { ROLES, type Role } from "../constants/roles";
+import { authApi, normalizeAuthUser } from "../components/utils/auth.api";
+import { tokenStorage } from "../components/utils/tokenStorage";
+import { parseAuthTokens } from "../lib/parseAuthTokens";
+import type { AuthState } from "../types/types";
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -46,20 +19,38 @@ export const useAuthStore = create<AuthState>()(
       login: async (email: string, password: string) => {
         set({ isLoading: true });
         try {
-          const response = await api.post('/auth/login', { email, password });
-          const { tokens, user } = response.data.data;
+          const payload = await authApi.login(email, password);
+          tokenStorage.setTokens(parseAuthTokens(payload));
 
-          // Store only the short-lived access token in sessionStorage
-          // Refresh token is automatically stored in httpOnly cookie by the server
-          sessionStorage.setItem('accessToken', tokens.accessToken);
+          const loginUser = normalizeAuthUser(payload.user);
 
           try {
-            const meResponse = await api.get('/auth/me');
-            set({ user: meResponse.data.data.user, isAuthenticated: true, isLoading: false });
+            const meData = await authApi.me();
+            const meUser = normalizeAuthUser(meData?.user ?? meData);
+            if (meUser) {
+              set({
+                user: meUser,
+                isAuthenticated: true,
+                isLoading: false,
+                isInitializing: false,
+              });
+              return;
+            }
           } catch {
-            // Fallback to login response user if /auth/me fails
-            set({ user, isAuthenticated: true, isLoading: false });
+            // fallback to user from login response
           }
+
+          if (loginUser) {
+            set({
+              user: loginUser,
+              isAuthenticated: true,
+              isLoading: false,
+              isInitializing: false,
+            });
+            return;
+          }
+
+          throw new Error("Unable to authenticate user");
         } catch (error) {
           set({ isLoading: false });
           throw error;
@@ -67,7 +58,8 @@ export const useAuthStore = create<AuthState>()(
       },
 
       clearAuth: () => {
-        sessionStorage.removeItem('accessToken');
+        tokenStorage.clearTokens();
+        tokenStorage.clearOriginalTokens();
         set({
           user: null,
           isAuthenticated: false,
@@ -79,50 +71,61 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: async () => {
-        try {
-          await api.post('/auth/logout');
-        } catch {
-          // ignore errors
-        } finally {
-          get().clearAuth();
-        }
+        await authApi.logout().catch(() => undefined);
+        get().clearAuth();
       },
 
       fetchMe: async () => {
         try {
-          const response = await api.get('/auth/me');
-          set({ user: response.data.data.user, isAuthenticated: true });
+          const meData = await authApi.me();
+          const meUser = normalizeAuthUser(meData?.user ?? meData);
+          if (!meUser) {
+            get().clearAuth();
+            return;
+          }
+          set({ user: meUser, isAuthenticated: true });
         } catch {
           get().clearAuth();
         }
       },
 
-      // Define a module-level variable to hold the refresh promise
-      // outside the store state to prevent reactivity issues
       silentRefresh: async () => {
-        // If there's an ongoing API call for refresh, return its result to prevent concurrent rotation
         if (get()._refreshPromise) {
           return get()._refreshPromise as Promise<boolean>;
         }
 
         const refreshPromise = (async () => {
           try {
-            // Check if we have an access token in sessionStorage
-            const accessToken = sessionStorage.getItem('accessToken');
-            
-            // If no access token exists, try to refresh from server using refresh token cookie
-            if (!accessToken) {
-              const response = await api.post('/auth/refresh-token', {});
-              const { accessToken: newAccessToken } = response.data.data.tokens;
-              sessionStorage.setItem('accessToken', newAccessToken);
+            const accessToken = tokenStorage.getAccessToken();
+            const refreshToken = tokenStorage.getRefreshToken();
+
+            if (!accessToken && !refreshToken) {
+              set({ isInitializing: false });
+              return false;
             }
 
-            // Fetch current user info to validate session
-            const meResponse = await api.get('/auth/me');
-            set({ user: meResponse.data.data.user, isAuthenticated: true, isInitializing: false });
+            if (!accessToken) {
+              if (!refreshToken) {
+                throw new Error("Refresh token is missing");
+              }
+              const refreshData = await authApi.refresh(refreshToken);
+              tokenStorage.setTokens(parseAuthTokens(refreshData));
+            }
+
+            const meData = await authApi.me();
+            const meUser = normalizeAuthUser(meData?.user ?? meData);
+            if (!meUser) {
+              throw new Error("Unable to parse current user");
+            }
+
+            set({ user: meUser, isAuthenticated: true, isInitializing: false });
             return true;
           } catch {
-            get().clearAuth();
+            if (!get().isAuthenticated) {
+              get().clearAuth();
+            } else {
+              set({ isInitializing: false });
+            }
             return false;
           } finally {
             set({ _refreshPromise: null });
@@ -136,11 +139,27 @@ export const useAuthStore = create<AuthState>()(
       hasPermission: (permission: string) => {
         const { user } = get();
         if (!user) return false;
-        if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN' || user.role === 'BRANCH_ADMIN') return true;
-        return user.permissions?.includes(permission) || user.permissions?.includes('ALL') || false;
+        const hasCustomAdminRole = !!user.adminRole;
+        if (user.role === ROLES.SUPER_ADMIN) {
+          return true;
+        }
+        if (
+          !hasCustomAdminRole &&
+          (user.role === ROLES.ADMIN ||
+            user.role === ROLES.BRANCH_ADMIN ||
+            user.role === ROLES.JUNIOR_ADMIN ||
+            user.role === ROLES.HR)
+        ) {
+          return true;
+        }
+        return (
+          user.permissions?.includes(permission) ||
+          user.permissions?.includes("ALL") ||
+          false
+        );
       },
 
-      hasRole: (...roles: string[]) => {
+      hasRole: (...roles: Role[]) => {
         const { user } = get();
         if (!user) return false;
         return roles.includes(user.role);
@@ -148,32 +167,31 @@ export const useAuthStore = create<AuthState>()(
 
       switchToUser: async (userId: string) => {
         const { user } = get();
-        if (!user || (user.role !== 'SUPER_ADMIN' && user.role !== 'ADMIN')) {
-          throw new Error('Only super admin or company admin can switch accounts');
+        if (!user || (user.role !== ROLES.SUPER_ADMIN && user.role !== ROLES.ADMIN)) {
+          throw new Error("Only super admin or company admin can switch accounts");
         }
 
         set({ isLoading: true });
         try {
-          const response = await api.post(`/auth/switch-user/${userId}`);
-          const switchedUser = response.data?.data?.user as User | undefined;
-          const accessToken = response.data?.data?.accessToken as string | undefined;
-
-          if (!switchedUser || !accessToken) {
-            throw new Error('Selected account not found');
+          const payload = await authApi.switchUser(userId);
+          const switchedUser = normalizeAuthUser(payload.user);
+          const tokens = parseAuthTokens(payload);
+          if (!switchedUser || !tokens.accessToken) {
+            throw new Error("Selected account not found");
           }
 
-          // Save current access token to restore on switchBack
-          const currentAccessToken = sessionStorage.getItem('accessToken');
-          sessionStorage.setItem('originalAccessToken', currentAccessToken || '');
+          tokenStorage.saveOriginalTokensForSwitch();
+          tokenStorage.setTokens(tokens);
 
-          // Set new access token
-          sessionStorage.setItem('accessToken', accessToken);
-          // Note: new refresh token cookie is set automatically by server
+          const meData = await authApi.me().catch(() => null);
+          const activeUser =
+            normalizeAuthUser(meData?.user ?? meData) ?? switchedUser;
 
           set({
             originalUser: user,
-            user: switchedUser,
+            user: activeUser,
             isSwitched: true,
+            isAuthenticated: true,
             isLoading: false,
           });
         } catch (error) {
@@ -188,22 +206,27 @@ export const useAuthStore = create<AuthState>()(
 
         set({ isLoading: true });
         try {
-          const response = await api.post('/auth/switch-back');
-          const originalUser = response.data?.data?.user as User | undefined;
-          const accessToken = response.data?.data?.accessToken as string | undefined;
-
-          if (!originalUser || !accessToken) {
-            throw new Error('Failed to restore original session');
+          const originalUser = get().originalUser;
+          const originalTokens = tokenStorage.restoreOriginalTokensAfterSwitch();
+          if (!originalUser || !originalTokens.accessToken) {
+            throw new Error("Failed to restore original session");
           }
 
-          // Set original access token
-          sessionStorage.setItem('accessToken', accessToken);
-          sessionStorage.removeItem('originalAccessToken');
+          tokenStorage.setTokens({
+            accessToken: originalTokens.accessToken,
+            refreshToken: originalTokens.refreshToken ?? undefined,
+          });
+          tokenStorage.clearOriginalTokens();
+
+          const meData = await authApi.me().catch(() => null);
+          const activeUser =
+            normalizeAuthUser(meData?.user ?? meData) ?? originalUser;
 
           set({
-            user: originalUser,
+            user: activeUser,
             originalUser: null,
             isSwitched: false,
+            isAuthenticated: true,
             isLoading: false,
           });
         } catch (error) {
@@ -213,14 +236,25 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'auth-storage',
+      name: "auth-storage",
       partialize: (state) => ({
-        // Only persist user info for display; authentication is re-validated via cookie on load
         user: state.user,
-        isAuthenticated: state.isAuthenticated,
         originalUser: state.originalUser,
         isSwitched: state.isSwitched,
       }),
+      onRehydrateStorage: () => {
+        return (state) => {
+          if (!state) return;
+          const hasToken = tokenStorage.hasAnyToken();
+          if (!hasToken) {
+            state.user = null;
+            state.originalUser = null;
+            state.isSwitched = false;
+          }
+          state.isAuthenticated = hasToken && !!state.user;
+          state.isInitializing = hasToken;
+        };
+      },
     }
   )
 );

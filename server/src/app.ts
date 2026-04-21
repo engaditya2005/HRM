@@ -1,30 +1,13 @@
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import router from "./app/routes";
+import { CacheService } from "./core/cache/cache.service";
+import { createAppRoutes } from "./app/routes";
 import AppError from "./app/errors/AppError";
+import { AppError as CoreAppError } from "./core/errors/app.error";
+import { requestLoggerMiddleware } from "./core/middleware/request-logger.middleware";
 
 const app = express();
-
-/* ============================= */
-/*         MIDDLEWARE            */
-/* ============================= */
-
-// Request Logger
-app.use((req: Request, res: Response, next: NextFunction) => {
-  const start = Date.now();
-  res.on("finish", () => {
-    const duration = Date.now() - start;
-    console.log(
-      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode} - ${duration}ms`
-    );
-  });
-  next();
-});
-
-/* ============================= */
-/*        CORS FIX (IMPORTANT)   */
-/* ============================= */
 
 const allowedOrigins = [
   "https://fligohr.in",
@@ -44,26 +27,23 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Cache-Control",
+      "Pragma",
+    ],
   })
 );
 
-// VERY IMPORTANT (Preflight fix)
-// Express/path-to-regexp now rejects bare "*" patterns, so use regex catch-all.
 app.options(/.*/, cors());
-
-/* ============================= */
-/*        OTHER MIDDLEWARE       */
-/* ============================= */
 
 app.use(cookieParser());
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-/* ============================= */
-/*          ROUTES               */
-/* ============================= */
+app.use(requestLoggerMiddleware);
 
 app.get("/", (_req: Request, res: Response) => {
   res.json({
@@ -73,11 +53,8 @@ app.get("/", (_req: Request, res: Response) => {
   });
 });
 
-app.use("/api", router);
-
-/* ============================= */
-/*       404 HANDLER             */
-/* ============================= */
+const cache = new CacheService(process.env.REDIS_URL ?? "redis://localhost:6379", 300);
+app.use("/api", createAppRoutes(cache));
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({
@@ -86,14 +63,15 @@ app.use((_req: Request, res: Response) => {
   });
 });
 
-/* ============================= */
-/*     GLOBAL ERROR HANDLER      */
-/* ============================= */
-
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  console.error("🔥 Error:", err);
-
   if (err instanceof AppError) {
+    return res.status(err.statusCode).json({
+      success: false,
+      message: err.message,
+    });
+  }
+
+  if (err instanceof CoreAppError) {
     return res.status(err.statusCode).json({
       success: false,
       message: err.message,

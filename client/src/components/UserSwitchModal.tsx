@@ -1,17 +1,28 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Building2, ChevronDown, GitBranch, Users } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import type { Branch, Company, User } from '../types';
-import api from '../lib/api';
+import { getRefId, type Branch, type Company, type User } from '../types';
+import { useApiClient } from '../hooks/useApiClient';
 import toast from 'react-hot-toast';
 import { Button, Modal, Badge } from './ui';
+import { API_ROUTES } from '../constants/routes';
+import { ROLES } from '../constants/roles';
 
 interface UserSwitchModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+type ApiListPayload<T, K extends string> =
+  | T[]
+  | ({ data?: T[] } & Partial<Record<K, T[]>>)
+  | undefined
+  | null;
+type CompanyRefLite = string | { _id: string; name?: string; phone?: string } | undefined;
+type BranchRefLite = string | { _id: string; name?: string } | undefined;
+
 const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
+  const api = useApiClient();
   const { user: currentUser, switchToUser, isSwitched, originalUser } = useAuthStore();
   const [users, setUsers] = useState<User[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -20,52 +31,39 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
   const [loading, setLoading] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [switchingTargetId, setSwitchingTargetId] = useState('');
-  const canSwitchAccounts = currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'ADMIN';
+  const canSwitchAccounts = currentUser?.role === ROLES.SUPER_ADMIN || currentUser?.role === ROLES.ADMIN;
 
-  useEffect(() => {
-    if (isOpen && canSwitchAccounts) {
-      fetchSwitchingData();
-    }
-  }, [isOpen, canSwitchAccounts]);
-
-  const toArray = <T,>(payload: unknown, key: string): T[] => {
+  const toArray = <T, K extends string>(payload: ApiListPayload<T, K>, key: K): T[] => {
     if (!payload) return [];
     if (Array.isArray(payload)) return payload as T[];
-    if (typeof payload === 'object' && payload !== null) {
-      const record = payload as Record<string, unknown>;
-      if (Array.isArray(record[key])) return record[key] as T[];
-      if (Array.isArray(record.data)) return record.data as T[];
-    }
+    if (Array.isArray(payload[key])) return payload[key] as T[];
+    if (Array.isArray(payload.data)) return payload.data as T[];
     return [];
   };
 
-  const getCompanyId = (value?: any) =>
-    typeof value === 'object' ? value?._id : value;
+  const getCompanyId = (value: CompanyRefLite): string | undefined => getRefId(value);
+  const getCompanyName = (value: CompanyRefLite): string | undefined =>
+    typeof value === 'object' ? value.name : undefined;
+  const getBranchId = (value: BranchRefLite): string | undefined => getRefId(value);
 
-  const getCompanyName = (value?: any) =>
-    typeof value === 'object' ? value?.name : undefined;
-
-  const getBranchId = (value?: any) =>
-    typeof value === 'object' ? value?._id : value;
-
-  const fetchSwitchingData = async () => {
+  const fetchSwitchingData = useCallback(async () => {
     if (!currentUser || !canSwitchAccounts) return;
 
     setLoading(true);
     try {
       const [usersRes, branchesRes, companiesRes] = await Promise.all([
-        api.get('/users?limit=500'),
-        api.get('/branches?limit=500'),
-        currentUser.role === 'SUPER_ADMIN' ? api.get('/companies?limit=500') : Promise.resolve(null),
+        api.get(`${API_ROUTES.USERS.BASE}?limit=50`),
+        api.get(`${API_ROUTES.BRANCHES.BASE}?limit=50`),
+        currentUser.role === ROLES.SUPER_ADMIN ? api.get(`${API_ROUTES.TENANTS.BASE}?limit=50`) : Promise.resolve(null),
       ]);
 
-      const userRows = toArray<User>(usersRes.data?.data, 'users');
-      const branchRows = toArray<Branch>(branchesRes.data?.data, 'branches').filter((b) => b.isActive);
+      const userRows = toArray(usersRes.data?.data, 'users') as User[];
+      const branchRows = (toArray(branchesRes.data?.data, 'branches') as Branch[]).filter((b) => b.isActive);
       const currentCompanyId = getCompanyId(currentUser.company);
 
       let companyRows: Company[] = [];
-      if (currentUser.role === 'SUPER_ADMIN') {
-        companyRows = toArray<Company>(companiesRes?.data?.data, 'companies').filter((c) => c.isActive);
+      if (currentUser.role === ROLES.SUPER_ADMIN) {
+        companyRows = (toArray(companiesRes?.data?.data, 'tenants') as Company[]).filter((c) => c.isActive);
       } else if (currentCompanyId) {
         const branchCompany = branchRows.find((branch) => getCompanyId(branch.company) === currentCompanyId)?.company;
         const fallbackName = getCompanyName(branchCompany) || getCompanyName(currentUser.company) || 'My Company';
@@ -94,7 +92,13 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [api, canSwitchAccounts, currentUser]);
+
+  useEffect(() => {
+    if (isOpen && canSwitchAccounts) {
+      fetchSwitchingData();
+    }
+  }, [isOpen, canSwitchAccounts, fetchSwitchingData]);
 
   const handleSwitch = async (targetUserId: string, targetName: string) => {
     setSwitching(true);
@@ -114,9 +118,9 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
   const filteredUsers = users.filter((user) =>
     user._id !== currentUser?._id &&
     user.isActive &&
-    user.role !== 'SUPER_ADMIN' &&
+    user.role !== ROLES.SUPER_ADMIN &&
     (
-      currentUser?.role === 'SUPER_ADMIN' ||
+      currentUser?.role === ROLES.SUPER_ADMIN ||
       getCompanyId(user.company) === getCompanyId(currentUser?.company)
     )
   );
@@ -139,7 +143,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
 
         if (userCompanyId !== companyId) return false;
         if (branchId) return userBranchId === branchId;
-        return !userBranchId;
+        return !userBranchId && user.role === ROLES.ADMIN;
       })
       .sort((a, b) => rolePriority[a.role] - rolePriority[b.role]);
 
@@ -175,7 +179,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
         {/* Current User Info */}
         <div className="p-4 bg-slate-800/50 rounded-xl border border-slate-700/50">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-teal-500/25">
+            <div className="w-12 h-12 rounded-xl bg-linear-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-teal-500/25">
               {currentUser?.name.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1">
@@ -194,7 +198,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
         {isSwitched && (
           <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
             <div className="flex items-start gap-3">
-              <Users className="w-5 h-5 text-amber-400 mt-0.5 flex-shrink-0" />
+              <Users className="w-5 h-5 text-amber-400 mt-0.5 shrink-0" />
               <div>
                 <p className="text-sm font-medium text-amber-400">
                   You are currently switched in
@@ -213,7 +217,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-500"></div>
           </div>
         ) : (
-          <div className="max-h-[26rem] overflow-y-auto space-y-3 pr-1">
+          <div className="max-h-104 overflow-y-auto space-y-3 pr-1">
             {companies.length === 0 ? (
               <p className="text-center text-slate-400 py-4">
                 No companies found

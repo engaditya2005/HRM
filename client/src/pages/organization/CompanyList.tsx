@@ -1,30 +1,24 @@
-import { useState, useEffect } from 'react';
-import {
-  Building2,
-  Plus,
-  Edit,
-  Trash2,
-  Search,
-  Users,
-} from 'lucide-react';
-import toast from 'react-hot-toast';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Button, Card, Input, Badge, Table, Modal } from '../../components/ui';
-import type { Company } from '../../types';
-import api from '../../lib/api';
-import { Eye, EyeOff } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { Building2, Plus, Edit, Trash2, Search, Users } from "lucide-react";
+import toast from "react-hot-toast";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Button, Card, Input, Badge, Table, Modal } from "../../components/ui";
+import type { Company } from "../../types";
+import { useApiClient } from "../../hooks/useApiClient";
+import { Eye, EyeOff } from "lucide-react";
+import { API_ROUTES } from "../../constants/routes";
 
 const companySchema = z.object({
-  name: z.string().min(2, 'Company name must be at least 2 characters'),
+  name: z.string().min(2, "Company name must be at least 2 characters"),
   code: z.string().optional(),
   phone: z.string().optional(),
   address: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   adminName: z.string().optional(),
-  adminRole: z.literal('ADMIN').optional(),
+  adminRole: z.literal("ADMIN").optional(),
   adminEmail: z.string().optional(),
   adminPassword: z.string().optional(),
 });
@@ -33,24 +27,20 @@ type CompanyForm = z.infer<typeof companySchema>;
 
 // parseLatLng removed
 
-
-
-
-
-
-
-
-
 // formatLatLng removed
 
 const CompanyList = () => {
+  const api = useApiClient();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [formModal, setFormModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
-  const [deleteModal, setDeleteModal] = useState<{ open: boolean; company: Company | null }>({
+  const [deleteModal, setDeleteModal] = useState<{
+    open: boolean;
+    company: Company | null;
+  }>({
     open: false,
     company: null,
   });
@@ -64,20 +54,18 @@ const CompanyList = () => {
   } = useForm<CompanyForm>({
     resolver: zodResolver(companySchema),
     defaultValues: {
-      adminRole: 'ADMIN',
+      adminRole: "ADMIN",
     },
   });
 
   const fetchCompanies = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get('/companies');
+      const response = await api.get(API_ROUTES.TENANTS.BASE);
       const payload = response.data?.data;
-
-      // Backend shape:
-      // { success, message, data: { companies, total, page, totalPages } }
-      // Keep fallback for older shapes.
-      if (Array.isArray(payload?.companies)) {
+      if (Array.isArray(payload?.tenants)) {
+        setCompanies(payload.tenants);
+      } else if (Array.isArray(payload?.companies)) {
         setCompanies(payload.companies);
       } else if (Array.isArray(payload)) {
         setCompanies(payload);
@@ -87,7 +75,7 @@ const CompanyList = () => {
         setCompanies([]);
       }
     } catch {
-      console.error('Failed to fetch companies');
+      console.error("Failed to fetch companies");
       setCompanies([]);
     } finally {
       setIsLoading(false);
@@ -101,29 +89,29 @@ const CompanyList = () => {
   const fetchCompanyAdmin = async (companyId: string) => {
     try {
       const response = await api.get(
-        `/users?role=ADMIN&company=${encodeURIComponent(companyId)}&limit=1`
+        `/users?role=ADMIN&company=${encodeURIComponent(companyId)}&limit=1`,
       );
       const users = response.data?.data?.users || [];
       const adminUser = users[0];
 
-      setValue('adminName', adminUser?.name || '');
-      setValue('adminRole', 'ADMIN');
-      setValue('adminEmail', adminUser?.email || '');
-      setValue('adminPassword', '');
+      setValue("adminName", adminUser?.name || "");
+      setValue("adminRole", "ADMIN");
+      setValue("adminEmail", adminUser?.email || "");
+      setValue("adminPassword", "");
     } catch {
-      setValue('adminName', '');
-      setValue('adminRole', 'ADMIN');
-      setValue('adminEmail', '');
-      setValue('adminPassword', '');
-      toast.error('Unable to fetch company admin details');
+      setValue("adminName", "");
+      setValue("adminRole", "ADMIN");
+      setValue("adminEmail", "");
+      setValue("adminPassword", "");
+      toast.error("Unable to fetch company admin details");
     }
   };
 
   const openEditModal = async (company: Company) => {
     setEditingCompany(company);
-    setValue('name', company.name);
-    setValue('code', company.code);
-    setValue('phone', company.phone || '');
+    setValue("name", company.name);
+    setValue("code", company.code);
+    setValue("phone", company.phone || "");
     setFormModal(true);
     await fetchCompanyAdmin(company._id);
   };
@@ -132,18 +120,18 @@ const CompanyList = () => {
     setFormModal(false);
     setEditingCompany(null);
     reset({
-      adminRole: 'ADMIN',
+      adminRole: "ADMIN",
     });
   };
 
   const onSubmit = async (data: CompanyForm) => {
     try {
       if (!data.adminName || data.adminName.trim().length < 2) {
-        toast.error('Admin name is required');
+        toast.error("Admin name is required");
         return;
       }
       if (!data.adminEmail) {
-        toast.error('Admin email is required');
+        toast.error("Admin email is required");
         return;
       }
 
@@ -153,15 +141,18 @@ const CompanyList = () => {
           ...(data.code?.trim() ? { code: data.code.trim() } : {}),
           phone: data.phone,
           adminName: data.adminName.trim(),
-          adminRole: 'ADMIN' as const,
+          adminRole: "ADMIN" as const,
           adminEmail: data.adminEmail.trim(),
           ...(data.adminPassword ? { adminPassword: data.adminPassword } : {}),
         };
-        await api.put(`/companies/${editingCompany._id}`, updatePayload);
-        toast.success('Company updated successfully');
+        await api.patch(
+          API_ROUTES.TENANTS.BY_ID(editingCompany._id),
+          updatePayload,
+        );
+        toast.success("Company updated successfully");
       } else {
         if (!data.adminPassword || data.adminPassword.length < 6) {
-          toast.error('Admin password must be at least 6 characters');
+          toast.error("Admin password must be at least 6 characters");
           return;
         }
 
@@ -169,64 +160,68 @@ const CompanyList = () => {
           name: data.name,
           phone: data.phone,
           adminName: data.adminName.trim(),
-          adminRole: 'ADMIN' as const,
+          adminRole: "ADMIN" as const,
           adminEmail: data.adminEmail.trim(),
           adminPassword: data.adminPassword,
           ...(data.code?.trim() ? { code: data.code.trim() } : {}),
         };
-        await api.post('/companies', createPayload);
-        toast.success('Company created successfully');
+        await api.post(API_ROUTES.TENANTS.BASE, createPayload);
+        toast.success("Company created successfully");
       }
       closeFormModal();
       fetchCompanies();
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to save company');
+      toast.error(err.response?.data?.message || "Failed to save company");
     }
   };
 
   const handleDelete = async () => {
     if (!deleteModal.company) return;
     try {
-      await api.delete(`/companies/${deleteModal.company._id}`);
-      toast.success('Company deleted successfully');
+      await api.delete(API_ROUTES.TENANTS.BY_ID(deleteModal.company._id));
+      toast.success("Company deleted successfully");
       setDeleteModal({ open: false, company: null });
       fetchCompanies();
     } catch {
-      toast.error('Failed to delete company');
+      toast.error("Failed to delete company");
     }
   };
 
   const filteredCompanies = companies.filter((company) => {
-    const name = company.name?.toLowerCase() || '';
-    const code = company.code?.toLowerCase() || '';
+    const name = company.name?.toLowerCase() || "";
+    const code = company.code?.toLowerCase() || "";
     const query = searchQuery.toLowerCase();
     return name.includes(query) || code.includes(query);
   });
 
   const columns = [
     {
-      key: 'company',
-      header: 'Company',
+      key: "company",
+      header: "Company",
       render: (company: Company) => (
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
             <Building2 className="w-6 h-6 text-white" />
           </div>
           <div>
-            <p className="font-bold text-slate-900 dark:text-slate-100">{company.name}</p>
+            <p className="font-bold text-slate-900 dark:text-slate-100">
+              {company.name}
+            </p>
             <p className="text-xs text-slate-500">{company.code}</p>
           </div>
         </div>
       ),
     },
     {
-      key: 'contact',
-      header: 'Contact',
+      key: "contact",
+      header: "Contact",
       render: (company: Company) => (
         <div>
-          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{company.email || '-'}</p>
-          <p className="text-xs text-slate-500">{company.phone || '-'}</p>
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            {company.email || "-"}
+          </p>
+          <p className="text-xs text-slate-500">{company.phone || "-"}</p>
         </div>
       ),
     },
@@ -243,17 +238,17 @@ const CompanyList = () => {
     //   ),
     // },
     {
-      key: 'status',
-      header: 'Status',
+      key: "status",
+      header: "Status",
       render: (company: Company) => (
-        <Badge variant={company.isActive ? 'success' : 'danger'} size="sm">
-          {company.isActive ? 'Active' : 'Inactive'}
+        <Badge variant={company.isActive ? "success" : "danger"} size="sm">
+          {company.isActive ? "Active" : "Inactive"}
         </Badge>
       ),
     },
     {
-      key: 'actions',
-      header: 'Actions',
+      key: "actions",
+      header: "Actions",
       render: (company: Company) => (
         <div className="flex items-center gap-2">
           <button
@@ -297,7 +292,7 @@ const CompanyList = () => {
           onClick={() => setFormModal(true)}
           leftIcon={<Plus className="w-4 h-4" />}
           className="animate-fadeIn"
-          style={{ animationDelay: '100ms' }}
+          style={{ animationDelay: "100ms" }}
         >
           Add Company
         </Button>
@@ -305,7 +300,12 @@ const CompanyList = () => {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '150ms' }}>
+        <Card
+          variant="stat"
+          padding="sm"
+          className="animate-fadeIn"
+          style={{ animationDelay: "150ms" }}
+        >
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-violet-500/20 flex items-center justify-center text-violet-500">
               <Building2 className="w-6 h-6" />
@@ -314,11 +314,18 @@ const CompanyList = () => {
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
                 {companies.length}
               </p>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Companies</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                Total Companies
+              </p>
             </div>
           </div>
         </Card>
-        <Card variant="stat" padding="sm" className="animate-fadeIn" style={{ animationDelay: '200ms' }}>
+        <Card
+          variant="stat"
+          padding="sm"
+          className="animate-fadeIn"
+          style={{ animationDelay: "200ms" }}
+        >
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center text-green-500">
               <Users className="w-6 h-6" />
@@ -327,24 +334,28 @@ const CompanyList = () => {
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
                 {companies.filter((c) => c.isActive).length}
               </p>
-              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Active</p>
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                Active
+              </p>
             </div>
           </div>
         </Card>
       </div>
 
       {/* Search */}
-      <Card className="animate-fadeIn" style={{ animationDelay: '250ms' }}>
+      <Card className="animate-fadeIn" style={{ animationDelay: "250ms" }}>
         <Input
           placeholder="Search companies..."
           leftIcon={<Search className="w-5 h-5" />}
           value={searchQuery}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            setSearchQuery(e.target.value)
+          }
         />
       </Card>
 
       {/* Table */}
-      <div className="animate-fadeIn" style={{ animationDelay: '300ms' }}>
+      <div className="animate-fadeIn" style={{ animationDelay: "300ms" }}>
         <Table
           data={filteredCompanies}
           columns={columns}
@@ -357,28 +368,32 @@ const CompanyList = () => {
       <Modal
         isOpen={formModal}
         onClose={closeFormModal}
-        title={editingCompany ? 'Edit Company' : 'Add Company'}
+        title={editingCompany ? "Edit Company" : "Add Company"}
         size="md"
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" autoComplete="off">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="space-y-4"
+          autoComplete="off"
+        >
           <Input
             label="Company Name"
             placeholder="Enter company name"
             error={errors.name?.message}
-            {...register('name')}
+            {...register("name")}
           />
           <Input
             label="Company Code"
             placeholder="Enter company code (optional)"
             error={errors.code?.message}
-            {...register('code')}
+            {...register("code")}
           />
           <div className="grid grid-cols-2 gap-4">
             <Input
               label="Phone"
               placeholder="+91 XXXXXXXXXX"
               error={errors.phone?.message}
-              {...register('phone')}
+              {...register("phone")}
             />
           </div>
           <div className="pt-2">
@@ -390,20 +405,16 @@ const CompanyList = () => {
             label="Admin Name"
             placeholder="Enter admin name"
             error={errors.adminName?.message}
-            {...register('adminName')}
+            {...register("adminName")}
           />
-          <Input
-            label="Role"
-            value="Company Admin"
-            readOnly
-          />
+          <Input label="Role" value="Company Admin" readOnly />
           <Input
             label="Admin Email"
             type="email"
             placeholder="admin@company.com"
             error={errors.adminEmail?.message}
             autoComplete="new-password"
-            {...register('adminEmail')}
+            {...register("adminEmail")}
           />
           {/* <Input
             label={editingCompany ? 'Admin Password (Optional)' : 'Admin Password'}
@@ -415,12 +426,18 @@ const CompanyList = () => {
           /> */}
           <div className="relative">
             <Input
-              label={editingCompany ? 'Admin Password (Optional)' : 'Admin Password'}
-              type={showPassword ? 'text' : 'password'}
-              placeholder={editingCompany ? 'Leave blank to keep same password' : 'Enter password'}
+              label={
+                editingCompany ? "Admin Password (Optional)" : "Admin Password"
+              }
+              type={showPassword ? "text" : "password"}
+              placeholder={
+                editingCompany
+                  ? "Leave blank to keep same password"
+                  : "Enter password"
+              }
               error={errors.adminPassword?.message}
               autoComplete="new-password"
-              {...register('adminPassword')}
+              {...register("adminPassword")}
             />
 
             <button
@@ -432,22 +449,12 @@ const CompanyList = () => {
             </button>
           </div>
 
-
-
-
-
-
-
-
-
-
-
           <div className="flex items-center justify-end gap-3 pt-4">
             <Button type="button" variant="ghost" onClick={closeFormModal}>
               Cancel
             </Button>
             <Button type="submit">
-              {editingCompany ? 'Update' : 'Create'}
+              {editingCompany ? "Update" : "Create"}
             </Button>
           </div>
         </form>
@@ -462,11 +469,12 @@ const CompanyList = () => {
       >
         <div className="space-y-4">
           <p className="text-slate-500">
-            Are you sure you want to delete{' '}
+            Are you sure you want to delete{" "}
             <span className="font-bold text-slate-900 dark:text-slate-100">
               {deleteModal.company?.name}
             </span>
-            ? This will also delete all associated branches, employees, and data.
+            ? This will also delete all associated branches, employees, and
+            data.
           </p>
           <div className="flex items-center justify-end gap-3">
             <Button
@@ -486,4 +494,3 @@ const CompanyList = () => {
 };
 
 export default CompanyList;
-
