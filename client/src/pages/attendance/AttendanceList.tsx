@@ -29,6 +29,17 @@ type AttendanceRecord = Attendance & {
   employeeName?: string;
   employeeCode?: string;
   department?: EntityRef<Department>;
+  breaks?: Array<{
+    _id?: string;
+    startTime?: string;
+    endTime?: string;
+    duration?: number;
+  }>;
+  totalBreakUsed?: number;
+  shiftBreakAllowance?: number;
+  breakDuration?: number;
+  lateMinutes?: number;
+  notes?: string;
 };
 
 const AttendanceList = () => {
@@ -340,16 +351,17 @@ const AttendanceList = () => {
       const checkOut = r.checkOut ? format(new Date(r.checkOut), "hh:mm a") : "-";
 
       // Break data
-      const breaksArr = (r as any).breaks || [];
+      const breaksArr = r.breaks ?? [];
       const breakSessions = breaksArr.length;
-      const totalBreakUsed = (r as any).totalBreakUsed ?? 0;
-      const allowedBreak = (r as any).shiftBreakAllowance ?? (r as any).breakDuration ?? 0;
+      const totalBreakUsed = r.totalBreakUsed ?? 0;
+      const allowedBreak = r.shiftBreakAllowance ?? r.breakDuration ?? 0;
       const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
 
-      const workingHours = r.totalHours !== undefined ? r.totalHours : (r as any).workingHours ?? 0;
+      const workingHours =
+        r.totalHours !== undefined ? r.totalHours : r.workingHours ?? 0;
       const status = r.status;
-      const lateMin = (r as any).lateMinutes ?? 0;
-      const notes = (r as any).notes ?? "";
+      const lateMin = r.lateMinutes ?? 0;
+      const notes = r.notes ?? "";
       const hasExtra = extraBreak > 0;
 
       return { empCode, empName, dept, date, checkIn, checkOut, breakSessions, totalBreakUsed, allowedBreak, extraBreak, workingHours, status, lateMin, notes, hasExtra };
@@ -359,7 +371,6 @@ const AttendanceList = () => {
     const headerFg = "#ffffff";
     const extraBg = "#fef2f2";
     const extraFg = "#b91c1c";
-    const normalBg = "#ffffff";
     const altBg = "#f8fafc";
 
     let tableHtml = `
