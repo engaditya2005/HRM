@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import compression from "compression";
 
-import { env } from "./config/env.config";
+import { corsConfig } from "./config/cors.config";
 import { CacheService } from "./cache/cache.service";
 import { requestLoggerMiddleware } from "./middleware/request-logger.middleware";
 import { createRateLimiter } from "./middleware/rate-limiter.middleware";
@@ -18,15 +18,8 @@ export function createApp(cache: CacheService): Express {
   const app = express();
 
   app.use(helmet());
-  app.use(
-    cors({
-      origin: env.CORS_ORIGINS as string[],
-      credentials: true,
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
-      exposedHeaders: ["X-Request-Id", "X-RateLimit-Limit", "X-RateLimit-Remaining"],
-    })
-  );
+  app.use(cors(corsConfig));
+  app.options("*", cors(corsConfig));
 
   app.use(compression());
   app.use(express.json({ limit: "10mb" }));
