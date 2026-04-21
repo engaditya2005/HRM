@@ -55,6 +55,8 @@ router.get(
   UserController.getUserById
 );
 
+//get user by id is the dkd
+
 // Update user
 router.put(
   '/:id',

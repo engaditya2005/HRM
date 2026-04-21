@@ -333,22 +333,38 @@ const AttendanceList = () => {
 
     // Build HTML table (Excel opens .xls HTML tables natively)
     const esc = (v: string | number) =>
-      String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      String(v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
 
     const headers = [
-      "Emp Code", "Employee Name", "Department", "Date",
-      "Check In", "Check Out",
-      "Break Sessions", "Total Break (min)", "Allowed Break (min)", "Extra Break (min)",
-      "Working Hours", "Status", "Late (min)", "Notes",
+      "Emp Code",
+      "Employee Name",
+      "Department",
+      "Date",
+      "Check In",
+      "Check Out",
+      "Break Sessions",
+      "Total Break (min)",
+      "Allowed Break (min)",
+      "Extra Break (min)",
+      "Working Hours",
+      "Status",
+      "Late (min)",
+      "Notes",
     ];
 
     const toRowData = (r: AttendanceRecord) => {
       const empName = getEmpName(r);
       const empCode = getEmpCode(r);
-      const dept = typeof r.department === "object" ? r.department?.name ?? "-" : "-";
+      const dept =
+        typeof r.department === "object" ? (r.department?.name ?? "-") : "-";
       const date = r.date ? format(new Date(r.date), "dd MMM yyyy") : "-";
       const checkIn = r.checkIn ? format(new Date(r.checkIn), "hh:mm a") : "-";
-      const checkOut = r.checkOut ? format(new Date(r.checkOut), "hh:mm a") : "-";
+      const checkOut = r.checkOut
+        ? format(new Date(r.checkOut), "hh:mm a")
+        : "-";
 
       // Break data
       const breaksArr = r.breaks ?? [];
@@ -358,13 +374,29 @@ const AttendanceList = () => {
       const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
 
       const workingHours =
-        r.totalHours !== undefined ? r.totalHours : r.workingHours ?? 0;
+        r.totalHours !== undefined ? r.totalHours : (r.workingHours ?? 0);
       const status = r.status;
       const lateMin = r.lateMinutes ?? 0;
       const notes = r.notes ?? "";
       const hasExtra = extraBreak > 0;
 
-      return { empCode, empName, dept, date, checkIn, checkOut, breakSessions, totalBreakUsed, allowedBreak, extraBreak, workingHours, status, lateMin, notes, hasExtra };
+      return {
+        empCode,
+        empName,
+        dept,
+        date,
+        checkIn,
+        checkOut,
+        breakSessions,
+        totalBreakUsed,
+        allowedBreak,
+        extraBreak,
+        workingHours,
+        status,
+        lateMin,
+        notes,
+        hasExtra,
+      };
     };
 
     const headerBg = "#1e293b";
@@ -427,7 +459,9 @@ const AttendanceList = () => {
       ? `attendance_${(firstRecord ? getEmpName(firstRecord) : "employee").replace(/ /g, "_")}_${filters.startDate}_to_${filters.endDate}.xls`
       : `attendance_report_${filters.startDate}_to_${filters.endDate}.xls`;
 
-    const blob = new Blob([tableHtml], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const blob = new Blob([tableHtml], {
+      type: "application/vnd.ms-excel;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -438,8 +472,6 @@ const AttendanceList = () => {
     URL.revokeObjectURL(url);
     toast.success("Excel report downloaded successfully!");
   };
-
-
 
   const columns = [
     {

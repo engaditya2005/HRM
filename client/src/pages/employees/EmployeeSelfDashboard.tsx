@@ -99,7 +99,9 @@ type TodayShift = {
   breakDurationMinutes?: number;
 };
 
-const normalizeGender = (gender?: Employee["gender"]): ProfileForm["gender"] => {
+const normalizeGender = (
+  gender?: Employee["gender"],
+): ProfileForm["gender"] => {
   if (gender === "Male" || gender === "Female" || gender === "Other") {
     return gender;
   }
@@ -138,10 +140,15 @@ const EmployeeSelfDashboard = () => {
       year: date.getFullYear(),
     };
   }, []);
-  const { dashboardDataQuery, checkInMutation, checkOutMutation, breakInMutation, breakOutMutation } =
-    useEmployeeExtendedApi({
-      dashboardParams: currentMonthYear,
-    });
+  const {
+    dashboardDataQuery,
+    checkInMutation,
+    checkOutMutation,
+    breakInMutation,
+    breakOutMutation,
+  } = useEmployeeExtendedApi({
+    dashboardParams: currentMonthYear,
+  });
   const api = useApiClient();
 
   const {
@@ -191,12 +198,15 @@ const EmployeeSelfDashboard = () => {
     const att = (result.todayAttendance as any) || null;
     setTodayAttendance(att);
     setTodayShift((result.todayShift as TodayShift) || null);
-    setAttendanceSummary((result.attendanceSummary as AttendanceSummary) || null);
+    setAttendanceSummary(
+      (result.attendanceSummary as AttendanceSummary) || null,
+    );
     setAttendanceList((result.attendanceList as Attendance[]) || []);
     setRecentLeaves((result.recentLeaves as LeaveItem[]) || []);
     setLeaveBalance((result.leaveBalance as LeaveBalanceItem[]) || []);
     // Sync break used from DB
-    if (att?.totalBreakUsed !== undefined) setTotalBreakUsed(att.totalBreakUsed);
+    if (att?.totalBreakUsed !== undefined)
+      setTotalBreakUsed(att.totalBreakUsed);
 
     reset({
       firstName: profile.firstName || "",
@@ -212,7 +222,8 @@ const EmployeeSelfDashboard = () => {
       currentAddressState: profile.currentAddress?.state || "",
       currentAddressPincode: profile.currentAddress?.pincode || "",
       emergencyContactName: profile.emergencyContact?.name || "",
-      emergencyContactRelationship: profile.emergencyContact?.relationship || "",
+      emergencyContactRelationship:
+        profile.emergencyContact?.relationship || "",
       emergencyContactPhone: profile.emergencyContact?.phone || "",
     });
     setIsLoading(false);
@@ -241,26 +252,39 @@ const EmployeeSelfDashboard = () => {
 
     if (now > shiftWindow.checkOutClosesAt) {
       mcoTriggeredRef.current = true;
-      api.post("/attendance/auto-mco", {}).then((res: any) => {
-        const updated = res?.data?.data;
-        if (updated) {
-          setTodayAttendance((prev: any) => prev ? { ...prev, status: "MCO" } : prev);
-          toast("Attendance marked as Missed Check-Out (MCO)", { icon: "⚠️" });
-        }
-      }).catch(() => {
-        mcoTriggeredRef.current = false; // allow retry on error
-      });
+      api
+        .post("/attendance/auto-mco", {})
+        .then((res: any) => {
+          const updated = res?.data?.data;
+          if (updated) {
+            setTodayAttendance((prev: any) =>
+              prev ? { ...prev, status: "MCO" } : prev,
+            );
+            toast("Attendance marked as Missed Check-Out (MCO)", {
+              icon: "⚠️",
+            });
+          }
+        })
+        .catch(() => {
+          mcoTriggeredRef.current = false; // allow retry on error
+        });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, todayAttendance]);
 
   /* ── Early check-in countdown (separate from now to avoid stale closure) ── */
   useEffect(() => {
     const shiftWindow = getShiftWindow();
-    if (!shiftWindow?.checkInOpenAt) { setSecsUntilCheckIn(0); return; }
-    const secs = Math.max(0, Math.floor((shiftWindow.checkInOpenAt.getTime() - now.getTime()) / 1000));
+    if (!shiftWindow?.checkInOpenAt) {
+      setSecsUntilCheckIn(0);
+      return;
+    }
+    const secs = Math.max(
+      0,
+      Math.floor((shiftWindow.checkInOpenAt.getTime() - now.getTime()) / 1000),
+    );
     setSecsUntilCheckIn(secs);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, todayShift]);
 
   /* ── Shift window helpers ── */
@@ -303,7 +327,9 @@ const EmployeeSelfDashboard = () => {
     const lastPunch = punches.length > 0 ? punches[punches.length - 1] : null;
     // For Regular shift: find active break session
     const breaksArr = (todayAttendance as any)?.breaks || [];
-    const activeBreakSession = breaksArr.find((b: any) => b.breakIn && !b.breakOut);
+    const activeBreakSession = breaksArr.find(
+      (b: any) => b.breakIn && !b.breakOut,
+    );
 
     const interval = setInterval(() => {
       const now = new Date().getTime();
@@ -318,7 +344,7 @@ const EmployeeSelfDashboard = () => {
         setBreakTimer(
           `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`,
         );
-      // Break shift: timer from last OUT punch
+        // Break shift: timer from last OUT punch
       } else if (lastPunch?.punchType === "OUT" && !todayAttendance?.checkOut) {
         const breakStart = new Date(lastPunch.time).getTime();
         const diff = Math.max(0, now - breakStart);
@@ -335,11 +361,12 @@ const EmployeeSelfDashboard = () => {
       // ── Cooldown: 5 min from last check-in (works for both shift types) ──
       // Break shift: uses lastPunch (IN) time
       // Regular shift: uses todayAttendance.checkIn time
-      const checkInTime = lastPunch?.punchType === "IN"
-        ? new Date(lastPunch.time).getTime()
-        : todayAttendance?.checkIn && !todayAttendance?.checkOut
-          ? new Date(todayAttendance.checkIn).getTime()
-          : null;
+      const checkInTime =
+        lastPunch?.punchType === "IN"
+          ? new Date(lastPunch.time).getTime()
+          : todayAttendance?.checkIn && !todayAttendance?.checkOut
+            ? new Date(todayAttendance.checkIn).getTime()
+            : null;
 
       if (checkInTime && !todayAttendance?.checkOut) {
         const diffSeconds = Math.floor((now - checkInTime) / 1000);
@@ -453,7 +480,8 @@ const EmployeeSelfDashboard = () => {
       const res = await breakInMutation.mutateAsync();
       const data = res.data?.data;
       if (data?.attendance) setTodayAttendance(data.attendance);
-      if (data?.totalBreakUsed !== undefined) setTotalBreakUsed(data.totalBreakUsed);
+      if (data?.totalBreakUsed !== undefined)
+        setTotalBreakUsed(data.totalBreakUsed);
       toast.success("Break started!");
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -470,9 +498,13 @@ const EmployeeSelfDashboard = () => {
       const res = await breakOutMutation.mutateAsync();
       const data = res.data?.data;
       if (data?.attendance) setTodayAttendance(data.attendance);
-      if (data?.totalBreakUsed !== undefined) setTotalBreakUsed(data.totalBreakUsed);
+      if (data?.totalBreakUsed !== undefined)
+        setTotalBreakUsed(data.totalBreakUsed);
       if (data?.limitExceeded) {
-        toast.error(data.message || "Break limit exceeded! Extra time deducted from working hours.");
+        toast.error(
+          data.message ||
+            "Break limit exceeded! Extra time deducted from working hours.",
+        );
       } else if (data?.limitReached) {
         toast(data.message || "Break limit reached!", { icon: "⚠️" });
       } else {
@@ -591,21 +623,33 @@ const EmployeeSelfDashboard = () => {
             {(() => {
               const isBreakShift = todayShift?.type === "Break";
               const punches = todayAttendance?.punches || [];
-              const lastPunch = punches.length > 0 ? punches[punches.length - 1] : null;
-              const completedSlots = punches.filter((p: Punch) => p.punchType === "IN").length;
+              const lastPunch =
+                punches.length > 0 ? punches[punches.length - 1] : null;
+              const completedSlots = punches.filter(
+                (p: Punch) => p.punchType === "IN",
+              ).length;
               const totalSlots = todayShift?.slots?.length || 1;
               const window = getShiftWindow();
               const checkInOpenAt = window?.checkInOpenAt || null;
               const checkOutClosesAt = window?.checkOutClosesAt || null;
-              const beforeCheckInWindow = checkInOpenAt ? now < checkInOpenAt : false;
-              const afterCheckOutWindow = checkOutClosesAt ? now > checkOutClosesAt : false;
+              const beforeCheckInWindow = checkInOpenAt
+                ? now < checkInOpenAt
+                : false;
+              const afterCheckOutWindow = checkOutClosesAt
+                ? now > checkOutClosesAt
+                : false;
 
               // Regular shift break state
               const isRegularShift = !isBreakShift;
               const breaksArr = (todayAttendance as any)?.breaks || [];
-              const activeBreak = breaksArr.find((b: any) => b.breakIn && !b.breakOut);
+              const activeBreak = breaksArr.find(
+                (b: any) => b.breakIn && !b.breakOut,
+              );
               const allowedBreak = todayShift?.breakDurationMinutes ?? 60;
-              const breakPct = Math.min(100, Math.round((totalBreakUsed / allowedBreak) * 100));
+              const breakPct = Math.min(
+                100,
+                Math.round((totalBreakUsed / allowedBreak) * 100),
+              );
               const breakLimitReached = totalBreakUsed >= allowedBreak;
               const breakLimitExceeded = totalBreakUsed > allowedBreak;
 
@@ -616,17 +660,27 @@ const EmployeeSelfDashboard = () => {
                   const secs = secsUntilCheckIn % 60;
                   return (
                     <div className="flex flex-col gap-2">
-                      <Button disabled leftIcon={<Clock className="w-4 h-4" />} className="opacity-80">
-                        Check In opens in {mins}m {String(secs).padStart(2,"0")}s
+                      <Button
+                        disabled
+                        leftIcon={<Clock className="w-4 h-4" />}
+                        className="opacity-80"
+                      >
+                        Check In opens in {mins}m{" "}
+                        {String(secs).padStart(2, "0")}s
                       </Button>
                       <p className="text-xs text-slate-400 text-center">
-                        Early check-in: {todayShift?.earlyCheckInAllowed ?? 0} min before shift start
+                        Early check-in: {todayShift?.earlyCheckInAllowed ?? 0}{" "}
+                        min before shift start
                       </p>
                     </div>
                   );
                 }
                 return (
-                  <Button onClick={handleCheckIn} isLoading={isCheckInLoading} leftIcon={<LogIn className="w-4 h-4" />}>
+                  <Button
+                    onClick={handleCheckIn}
+                    isLoading={isCheckInLoading}
+                    leftIcon={<LogIn className="w-4 h-4" />}
+                  >
                     Check In
                   </Button>
                 );
@@ -639,11 +693,16 @@ const EmployeeSelfDashboard = () => {
 
               // ── REGULAR SHIFT: show Check Out + Break In/Out ──
               if (isRegularShift && todayAttendance?.checkIn) {
-                const isMCO = (todayAttendance as any)?.status === "MCO" || afterCheckOutWindow;
+                const isMCO =
+                  (todayAttendance as any)?.status === "MCO" ||
+                  afterCheckOutWindow;
                 if (isMCO) {
                   return (
                     <div className="flex flex-col gap-1">
-                      <Badge variant="danger" className="bg-red-100 text-red-700 border-red-300 text-sm px-3 py-1.5">
+                      <Badge
+                        variant="danger"
+                        className="bg-red-100 text-red-700 border-red-300 text-sm px-3 py-1.5"
+                      >
                         ⚠️ Missed Check-Out (MCO)
                       </Badge>
                       <p className="text-xs text-slate-400">
@@ -670,7 +729,7 @@ const EmployeeSelfDashboard = () => {
                       <Button
                         variant="primary"
                         className={`border-amber-500 ${
-                          (!!activeBreak || isBreakButtonDisabled)
+                          !!activeBreak || isBreakButtonDisabled
                             ? "bg-amber-300 hover:bg-amber-300 cursor-not-allowed"
                             : "bg-amber-500 hover:bg-amber-600"
                         }`}
@@ -704,7 +763,9 @@ const EmployeeSelfDashboard = () => {
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                           </span>
-                          <span className="text-sm font-bold text-amber-600 font-mono">{breakTimer}</span>
+                          <span className="text-sm font-bold text-amber-600 font-mono">
+                            {breakTimer}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -713,26 +774,43 @@ const EmployeeSelfDashboard = () => {
                     {allowedBreak > 0 && (
                       <div className="w-full max-w-xs">
                         <div className="flex justify-between items-center mb-1">
-                          <span className="text-xs text-slate-500 font-medium">Break Used</span>
-                          <span className={`text-xs font-bold ${
-                            breakLimitExceeded ? "text-red-600" : breakLimitReached ? "text-orange-500" : "text-slate-600"
-                          }`}>
+                          <span className="text-xs text-slate-500 font-medium">
+                            Break Used
+                          </span>
+                          <span
+                            className={`text-xs font-bold ${
+                              breakLimitExceeded
+                                ? "text-red-600"
+                                : breakLimitReached
+                                  ? "text-orange-500"
+                                  : "text-slate-600"
+                            }`}
+                          >
                             {totalBreakUsed}/{allowedBreak} min
-                            {breakLimitExceeded && ` (+${totalBreakUsed - allowedBreak} extra)`}
+                            {breakLimitExceeded &&
+                              ` (+${totalBreakUsed - allowedBreak} extra)`}
                           </span>
                         </div>
                         <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                           <div
                             className={`h-2 rounded-full transition-all duration-500 ${
-                              breakLimitExceeded ? "bg-red-500" : breakLimitReached ? "bg-orange-400" : "bg-emerald-400"
+                              breakLimitExceeded
+                                ? "bg-red-500"
+                                : breakLimitReached
+                                  ? "bg-orange-400"
+                                  : "bg-emerald-400"
                             }`}
                             style={{ width: `${breakPct}%` }}
                           />
                         </div>
                         {breakLimitReached && (
-                          <p className={`text-xs mt-1 font-semibold ${
-                            breakLimitExceeded ? "text-red-600" : "text-orange-500"
-                          }`}>
+                          <p
+                            className={`text-xs mt-1 font-semibold ${
+                              breakLimitExceeded
+                                ? "text-red-600"
+                                : "text-orange-500"
+                            }`}
+                          >
                             {breakLimitExceeded
                               ? `⚠ Extra break deducted from working hours`
                               : `⚠ Break limit reached`}
@@ -751,7 +829,12 @@ const EmployeeSelfDashboard = () => {
                 const checkoutMissed = isLastSlot && afterCheckOutWindow;
                 if (checkoutMissed) {
                   return (
-                    <Badge variant="danger" className="bg-red-100 text-red-700 border-red-300">⚠ Missed Checkout</Badge>
+                    <Badge
+                      variant="danger"
+                      className="bg-red-100 text-red-700 border-red-300"
+                    >
+                      ⚠ Missed Checkout
+                    </Badge>
                   );
                 }
                 return (
@@ -760,17 +843,36 @@ const EmployeeSelfDashboard = () => {
                     onClick={handleCheckOut}
                     isLoading={isCheckOutLoading}
                     disabled={isCooldown}
-                    leftIcon={isLastSlot ? <LogOut className="w-4 h-4" /> : <Coffee className="w-4 h-4" />}
+                    leftIcon={
+                      isLastSlot ? (
+                        <LogOut className="w-4 h-4" />
+                      ) : (
+                        <Coffee className="w-4 h-4" />
+                      )
+                    }
                   >
-                    {isLastSlot ? "Check Out" : isCooldown ? `Break in ${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s` : "Start Break"}
+                    {isLastSlot
+                      ? "Check Out"
+                      : isCooldown
+                        ? `Break in ${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s`
+                        : "Start Break"}
                   </Button>
                 );
               }
 
-              if (lastPunch?.punchType === "OUT" && !todayAttendance?.checkOut) {
+              if (
+                lastPunch?.punchType === "OUT" &&
+                !todayAttendance?.checkOut
+              ) {
                 return (
                   <div className="flex flex-col sm:flex-row items-center gap-3">
-                    <Button variant="primary" className="bg-teal-600 hover:bg-teal-700" onClick={handleCheckIn} isLoading={isCheckInLoading} leftIcon={<LogIn className="w-4 h-4" />}>
+                    <Button
+                      variant="primary"
+                      className="bg-teal-600 hover:bg-teal-700"
+                      onClick={handleCheckIn}
+                      isLoading={isCheckInLoading}
+                      leftIcon={<LogIn className="w-4 h-4" />}
+                    >
                       Re-Check In
                     </Button>
                     <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-center gap-2">
@@ -778,7 +880,9 @@ const EmployeeSelfDashboard = () => {
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                       </span>
-                      <span className="text-sm font-bold text-amber-600 font-mono">{breakTimer}</span>
+                      <span className="text-sm font-bold text-amber-600 font-mono">
+                        {breakTimer}
+                      </span>
                     </div>
                   </div>
                 );

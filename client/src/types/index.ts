@@ -484,6 +484,7 @@ export interface Attendance {
   notes?: string;
   punches?: Punch[];
   breakDuration?: number;
+  manualStatusOverride?: boolean;
   createdAt: string;
 }
 
