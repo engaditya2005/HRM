@@ -194,20 +194,24 @@ export class UserController {
     }
 
     if (loggedInUser.role === 'ADMIN') {
+      let requestedRoles: string[] = [];
       if (role) {
         if (typeof role === 'string' && role.includes(',')) {
-          filter.role = { $in: role.split(',') };
+          requestedRoles = role.split(',').map((r) => r.trim()).filter(Boolean);
+          filter.role = { $in: requestedRoles };
         } else {
+          requestedRoles = [String(role)];
           filter.role = role;
         }
       } else {
+        requestedRoles = ['EMPLOYEE'];
         filter.role = 'EMPLOYEE';
       }
 
       const branchQuery = req.query.branch;
       if (branchQuery) {
         filter.branch = branchQuery;
-      } else {
+      } else if (!requestedRoles.includes('EMPLOYEE')) {
         filter.branch = { $in: [null, undefined] };
       }
     } else if (

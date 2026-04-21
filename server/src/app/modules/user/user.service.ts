@@ -1,10 +1,12 @@
 import User from "./user.model";
 import { Types } from "mongoose";
+import bcrypt from "bcryptjs";
 import { IPaginatedResult } from "shared/interfaces/pagination.interface";
 import { OffsetPaginationInput, toOffsetPagination } from "core/utils/pagination.util";
 import { IUserDocument } from "./user.types";
 
 export type IUserListQuery = OffsetPaginationInput;
+const SALT_ROUNDS = 12;
 
 export class UserService {
   static async findById(
@@ -81,7 +83,15 @@ export class UserService {
     userId: string | Types.ObjectId,
     data: Partial<IUserDocument>
   ): Promise<IUserDocument | null> {
-    return User.findByIdAndUpdate(userId, { $set: data }, { new: true }).exec();
+    const updateData: Partial<IUserDocument> = { ...data };
+
+    if (typeof updateData.password === "string" && updateData.password.trim().length > 0) {
+      const salt = await bcrypt.genSalt(SALT_ROUNDS);
+      updateData.password = await bcrypt.hash(updateData.password, salt) as IUserDocument["password"];
+      updateData.passwordChangedAt = new Date() as IUserDocument["passwordChangedAt"];
+    }
+
+    return User.findByIdAndUpdate(userId, { $set: updateData }, { new: true }).exec();
   }
 
   static async softDeleteUser(

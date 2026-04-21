@@ -182,10 +182,15 @@ export const useEmployeeApi = (
 
   const findUserByEmployeeEmailMutation = useMutation({
     mutationFn: async (email: string) => {
-      const response = await api.get(`/users?search=${encodeURIComponent(email)}&limit=5`);
+      const normalizedEmail = email?.trim();
+      if (!normalizedEmail) return null;
+      const response = await api.get(`/users?search=${encodeURIComponent(normalizedEmail)}&limit=5`);
       const users = response.data?.data?.users || response.data?.data || [];
       if (!Array.isArray(users)) return null;
-      return users.find((u: { email: string }) => u.email === email) || users[0] || null;
+      const exact = users.find(
+        (u: { email?: string }) => (u.email || "").toLowerCase() === normalizedEmail.toLowerCase(),
+      );
+      return exact || users[0] || null;
     },
   });
 
