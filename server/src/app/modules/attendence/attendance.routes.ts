@@ -73,6 +73,26 @@ router.post(
   AttendanceController.checkOut
 );
 
+// Break In (Regular shift only)
+router.post(
+  "/break-in",
+  authorizeRoles("EMPLOYEE"),
+  AttendanceController.breakIn
+);
+
+// Break Out (Regular shift only)
+router.post(
+  "/break-out",
+  authorizeRoles("EMPLOYEE"),
+  AttendanceController.breakOut
+);
+
+// Auto-mark MCO (employee self-trigger when checkout window passed)
+router.post(
+  "/auto-mco",
+  authorizeRoles("EMPLOYEE"),
+  AttendanceController.autoMarkMCO
+);
 // Manual check-in by admin (uses roster/shift logic)
 router.post(
   "/manual-check-in",

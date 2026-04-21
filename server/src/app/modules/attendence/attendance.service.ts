@@ -347,6 +347,217 @@ export class AttendanceService {
   }
 
   /* =============================
+          BREAK IN
+     ============================= */
+  static async breakIn(employeeId: Types.ObjectId) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Must be checked in today
+    const attendance = await Attendance.findOne({ employee: employeeId, date: today });
+    if (!attendance || !attendance.checkIn) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You must be checked in to start a break!");
+    }
+    if (attendance.checkOut) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You have already checked out for today!");
+    }
+
+    // Only for Regular shifts — verify shift type
+    const employee = await Employee.findById(employeeId).populate('workShift').lean();
+    const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
+    let shift: any = null;
+    if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
+      shift = await Shift.findById(rosterForToday.shift).lean();
+    }
+    if (!shift && employee?.workShift) {
+      if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+        shift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+      } else if (typeof employee.workShift === 'object') {
+        shift = employee.workShift;
+      }
+    }
+    if (shift?.type === 'Break') {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Break In/Out is only for Regular shifts!");
+    }
+
+    // Check no active break session (breakOut = null)
+    const activeBreak = (attendance.breaks || []).find((b: any) => !b.breakOut);
+    if (activeBreak) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You are already on a break! Please break out first.");
+    }
+
+    const now = new Date();
+    const updated = await Attendance.findByIdAndUpdate(
+      attendance._id,
+      {
+        $push: {
+          breaks: { breakIn: now, breakOut: null, duration: 0 },
+        },
+        $set: { shiftBreakAllowance: shift?.breakDurationMinutes ?? 0 },
+      },
+      { new: true }
+    );
+
+    return {
+      attendance: updated,
+      breakIn: now,
+      totalBreakUsed: updated?.totalBreakUsed || 0,
+      allowedBreakMinutes: shift?.breakDurationMinutes ?? 60,
+    };
+  }
+
+  /* =============================
+          BREAK OUT
+     ============================= */
+  static async breakOut(employeeId: Types.ObjectId) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const attendance = await Attendance.findOne({ employee: employeeId, date: today });
+    if (!attendance || !attendance.checkIn) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You must be checked in to end a break!");
+    }
+    if (attendance.checkOut) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You have already checked out for today!");
+    }
+
+    // Find active break session
+    const breaks = (attendance.breaks as any[]) || [];
+    const activeBreakIndex = breaks.findIndex((b: any) => !b.breakOut);
+    if (activeBreakIndex === -1) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You are not currently on a break!");
+    }
+
+    // Get shift for allowed break duration
+    const employee = await Employee.findById(employeeId).populate('workShift').lean();
+    const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
+    let shift: any = null;
+    if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
+      shift = await Shift.findById(rosterForToday.shift).lean();
+    }
+    if (!shift && employee?.workShift) {
+      if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+        shift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+      } else if (typeof employee.workShift === 'object') {
+        shift = employee.workShift;
+      }
+    }
+
+    const allowedBreakMinutes: number = shift?.breakDurationMinutes ?? 60;
+    const now = new Date();
+    const activeBreak = breaks[activeBreakIndex];
+    const sessionDuration = Math.round((now.getTime() - new Date(activeBreak.breakIn).getTime()) / 60000);
+
+    // Update this break session
+    breaks[activeBreakIndex].breakOut = now;
+    breaks[activeBreakIndex].duration = sessionDuration;
+
+    // Recalculate total break used
+    const newTotalBreakUsed = breaks.reduce((sum: number, b: any) => sum + (b.duration || 0), 0);
+
+    // Calculate extra break beyond allowance
+    const extraBreakMinutes = Math.max(0, newTotalBreakUsed - allowedBreakMinutes);
+
+    // Adjust totalHours: deduct extra break from working hours
+    let totalHours = attendance.totalHours || 0;
+    if (extraBreakMinutes > 0 && attendance.checkIn) {
+      // Recalculate from raw check-in time minus extra break
+      const rawWorkMs = now.getTime() - new Date(attendance.checkIn).getTime();
+      const rawWorkMinutes = rawWorkMs / 60000;
+      totalHours = parseFloat(((rawWorkMinutes - extraBreakMinutes) / 60).toFixed(2));
+    }
+
+    const updatePayload: any = {
+      breaks,
+      totalBreakUsed: newTotalBreakUsed,
+      shiftBreakAllowance: allowedBreakMinutes,
+    };
+
+    // Only update totalHours if extra break occurred
+    if (extraBreakMinutes > 0) {
+      updatePayload.totalHours = totalHours;
+    }
+
+    const updated = await Attendance.findByIdAndUpdate(attendance._id, updatePayload, { new: true });
+
+    const limitReached = newTotalBreakUsed >= allowedBreakMinutes;
+    const limitExceeded = newTotalBreakUsed > allowedBreakMinutes;
+
+    return {
+      attendance: updated,
+      sessionDuration,
+      totalBreakUsed: newTotalBreakUsed,
+      allowedBreakMinutes,
+      extraBreakMinutes,
+      limitReached,
+      limitExceeded,
+      message: limitExceeded
+        ? `Break limit exceeded! ${extraBreakMinutes} extra minutes will be deducted from your working hours.`
+        : limitReached
+        ? "Break limit reached! Any further breaks will be deducted from working hours."
+        : "Break ended successfully.",
+    };
+  }
+
+  /* =============================
+          AUTO MARK MCO
+     ============================= */
+  static async autoMarkMCO(employeeId: Types.ObjectId) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const attendance = await Attendance.findOne({ employee: employeeId, date: today });
+    if (!attendance) return null;
+    if (!attendance.checkIn) return null;
+    if (attendance.checkOut) return null;
+    if (attendance.status === "MCO") return attendance;
+
+    // Get shift
+    const employee = await Employee.findById(employeeId).populate('workShift').lean();
+    const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
+    let shift: any = null;
+    if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
+      shift = await Shift.findById(rosterForToday.shift).lean();
+    }
+    if (!shift && employee?.workShift) {
+      if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+        shift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+      } else if (typeof employee.workShift === 'object') {
+        shift = employee.workShift;
+      }
+    }
+    if (!shift) return null;
+
+    // Determine checkout close time based on shift type
+    const lateMins = shift.lateCheckOutAllowed || 0;
+    const now = new Date();
+    const checkOutClosesAt = new Date(today);
+
+    if (shift.type === 'Break' && Array.isArray(shift.slots) && shift.slots.length > 0) {
+      // Break shift: use last slot's endTime
+      const lastSlot = shift.slots[shift.slots.length - 1];
+      if (!lastSlot?.endTime) return null;
+      const [eh, em] = lastSlot.endTime.split(':').map(Number);
+      checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
+    } else if (shift.endTime) {
+      // Regular shift: use shift.endTime
+      const [eh, em] = shift.endTime.split(':').map(Number);
+      checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
+    } else {
+      return null;
+    }
+
+    if (now <= checkOutClosesAt) return null;
+
+    const updated = await Attendance.findByIdAndUpdate(
+      attendance._id,
+      { status: "MCO" },
+      { new: true }
+    );
+    return updated;
+  }
+
+  /* =============================
           GET TODAY'S ATTENDANCE
      ============================= */
   static async getTodayAttendance(employeeId: Types.ObjectId) {

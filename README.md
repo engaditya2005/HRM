@@ -140,7 +140,7 @@ HRM/
 │   │   │   │   ├── Header.tsx           # Top navigation bar
 │   │   │   │   └── Sidebar.tsx          # Side navigation
 │   │   │   ├── ui/                  # Reusable UI components
-│   │   │   └── UserSwitchModal.tsx  # Role/user switching
+│   │   │   └── rSwitchModal.tsx  # Role/user switching
 │   │   ├── lib/                     # Utilities (axios instance, helpers)
 │   │   ├── pages/
 │   │   │   ├── auth/                # Login page

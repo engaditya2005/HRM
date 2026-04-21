@@ -349,6 +349,14 @@ export const useEmployeeExtendedApi = (options?: EmployeeExtendedOptions) => {
     }) => api.post("/attendance/check-out", payload),
   });
 
+  const breakInMutation = useMutation({
+    mutationFn: () => api.post("/attendance/break-in", {}),
+  });
+
+  const breakOutMutation = useMutation({
+    mutationFn: () => api.post("/attendance/break-out", {}),
+  });
+
   const dashboardDataMutation = useMutation({
     mutationFn: fetchEmployeeSelfDashboardData,
   });
@@ -372,6 +380,8 @@ export const useEmployeeExtendedApi = (options?: EmployeeExtendedOptions) => {
       updateEmployeeMutation,
       checkInMutation,
       checkOutMutation,
+      breakInMutation,
+      breakOutMutation,
       dashboardDataMutation,
       dashboardDataQuery,
     }),
@@ -382,6 +392,8 @@ export const useEmployeeExtendedApi = (options?: EmployeeExtendedOptions) => {
       updateEmployeeMutation,
       checkInMutation,
       checkOutMutation,
+      breakInMutation,
+      breakOutMutation,
       dashboardDataMutation,
       dashboardDataQuery,
     ],

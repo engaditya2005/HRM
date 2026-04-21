@@ -39,7 +39,16 @@ export interface IAttendance extends Document {
   // Working Hours
   totalHours?: number;
   overtimeHours?: number;
-  breakDuration?: number;
+  breakDuration?: number;   // allowed break from shift (minutes)
+  
+  // Break Sessions (for Regular shift break-in/break-out)
+  breaks?: {
+    breakIn: Date;
+    breakOut?: Date;
+    duration?: number; // minutes
+  }[];
+  totalBreakUsed?: number;  // cumulative break minutes used today
+  shiftBreakAllowance?: number; // allowed break from shift (minutes)
   
   // Status
   status: "Present" | "Absent" | "Half-Day" | "Late" | "On-Leave" | "Holiday" | "Week-Off" | "MCO";
@@ -154,6 +163,22 @@ const attendanceSchema = new Schema<IAttendance>(
       default: 0,
     },
     breakDuration: {
+      type: Number,
+      default: 0,
+    },
+    // Break sessions for Regular shift
+    breaks: [
+      {
+        breakIn: { type: Date, required: true },
+        breakOut: { type: Date, default: null },
+        duration: { type: Number, default: 0 }, // minutes
+      },
+    ],
+    totalBreakUsed: {
+      type: Number,
+      default: 0,
+    },
+    shiftBreakAllowance: {
       type: Number,
       default: 0,
     },

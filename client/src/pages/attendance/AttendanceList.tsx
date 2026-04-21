@@ -288,7 +288,7 @@ const AttendanceList = () => {
     return <Badge variant={variants[status] || "default"}>{status}</Badge>;
   };
 
-  const exportToCSV = () => {
+  const exportToExcel = () => {
     const sourceRecords = employeeSearch.trim()
       ? filteredAttendances
       : attendances;
@@ -298,59 +298,14 @@ const AttendanceList = () => {
       return;
     }
 
-    const headers = [
-      "Employee Name",
-      "Employee Code",
-      "Department",
-      "Date",
-      "Check In",
-      "Check Out",
-      "Working Hours",
-      "Status",
-    ];
-
-    const toRow = (record: AttendanceRecord) => {
-      const empName = getEmpName(record);
-      const empCode = getEmpCode(record);
-      const deptName =
-        typeof record.department === "object" ? record.department?.name : "-";
-      const date = record.date
-        ? format(new Date(record.date), "dd MMM yyyy")
-        : "-";
-      const checkIn = record.checkIn
-        ? format(new Date(record.checkIn), "hh:mm a")
-        : "-";
-      const checkOut = record.checkOut
-        ? format(new Date(record.checkOut), "hh:mm a")
-        : "-";
-      const hours =
-        (record.totalHours !== undefined
-          ? record.totalHours
-          : record.workingHours) || 0;
-      const status = record.status;
-      return [
-        empName,
-        empCode,
-        deptName,
-        date,
-        checkIn,
-        checkOut,
-        hours.toFixed(2),
-        status,
-      ]
-        .map((field) => `"${field}"`)
-        .join(",");
-    };
-
-    let csvRows: string[];
-
-    if (employeeSearch.trim()) {
-      // Individual employee export — just map rows directly
-      csvRows = sourceRecords.map(toRow);
-    } else {
-      // Bulk export — group by employee so all rows of one person appear together
+    // Prepare rows
+    const buildRows = (records: AttendanceRecord[]) => {
+      if (employeeSearch.trim()) {
+        return records;
+      }
+      // Group by employee, sorted
       const grouped = new Map<string, AttendanceRecord[]>();
-      sourceRecords.forEach((record) => {
+      records.forEach((record) => {
         const key =
           typeof record.employee === "object" && record.employee
             ? record.employee._id || record.employee.employeeId || "unknown"
@@ -358,21 +313,111 @@ const AttendanceList = () => {
         if (!grouped.has(key)) grouped.set(key, []);
         grouped.get(key)!.push(record);
       });
-      csvRows = [];
-      grouped.forEach((records) => {
-        records.forEach((record) => csvRows.push(toRow(record)));
-      });
-    }
+      const flat: AttendanceRecord[] = [];
+      grouped.forEach((recs) => recs.forEach((r) => flat.push(r)));
+      return flat;
+    };
+
+    const rows = buildRows(sourceRecords);
+
+    // Build HTML table (Excel opens .xls HTML tables natively)
+    const esc = (v: string | number) =>
+      String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const headers = [
+      "Emp Code", "Employee Name", "Department", "Date",
+      "Check In", "Check Out",
+      "Break Sessions", "Total Break (min)", "Allowed Break (min)", "Extra Break (min)",
+      "Working Hours", "Status", "Late (min)", "Notes",
+    ];
+
+    const toRowData = (r: AttendanceRecord) => {
+      const empName = getEmpName(r);
+      const empCode = getEmpCode(r);
+      const dept = typeof r.department === "object" ? r.department?.name ?? "-" : "-";
+      const date = r.date ? format(new Date(r.date), "dd MMM yyyy") : "-";
+      const checkIn = r.checkIn ? format(new Date(r.checkIn), "hh:mm a") : "-";
+      const checkOut = r.checkOut ? format(new Date(r.checkOut), "hh:mm a") : "-";
+
+      // Break data
+      const breaksArr = (r as any).breaks || [];
+      const breakSessions = breaksArr.length;
+      const totalBreakUsed = (r as any).totalBreakUsed ?? 0;
+      const allowedBreak = (r as any).shiftBreakAllowance ?? (r as any).breakDuration ?? 0;
+      const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
+
+      const workingHours = r.totalHours !== undefined ? r.totalHours : (r as any).workingHours ?? 0;
+      const status = r.status;
+      const lateMin = (r as any).lateMinutes ?? 0;
+      const notes = (r as any).notes ?? "";
+      const hasExtra = extraBreak > 0;
+
+      return { empCode, empName, dept, date, checkIn, checkOut, breakSessions, totalBreakUsed, allowedBreak, extraBreak, workingHours, status, lateMin, notes, hasExtra };
+    };
+
+    const headerBg = "#1e293b";
+    const headerFg = "#ffffff";
+    const extraBg = "#fef2f2";
+    const extraFg = "#b91c1c";
+    const normalBg = "#ffffff";
+    const altBg = "#f8fafc";
+
+    let tableHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>
+    <x:ExcelWorksheet><x:Name>Attendance</x:Name>
+    <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+    </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+  <style>
+    td, th { font-family: Calibri, Arial, sans-serif; font-size: 11pt; padding: 6px 10px; border: 1px solid #cbd5e1; }
+    th { background-color: ${headerBg}; color: ${headerFg}; font-weight: bold; }
+    .extra { background-color: ${extraBg}; color: ${extraFg}; font-weight: bold; }
+    .alt { background-color: ${altBg}; }
+  </style>
+</head>
+<body>
+<table>
+  <thead><tr>`;
+
+    headers.forEach((h) => {
+      tableHtml += `<th>${esc(h)}</th>`;
+    });
+    tableHtml += `</tr></thead><tbody>`;
+
+    rows.forEach((r, i) => {
+      const d = toRowData(r);
+      const rowClass = d.hasExtra ? "extra" : i % 2 === 1 ? "alt" : "";
+      tableHtml += `<tr class="${rowClass}">
+        <td>${esc(d.empCode)}</td>
+        <td>${esc(d.empName)}</td>
+        <td>${esc(d.dept)}</td>
+        <td>${esc(d.date)}</td>
+        <td>${esc(d.checkIn)}</td>
+        <td>${esc(d.checkOut)}</td>
+        <td style="text-align:center">${esc(d.breakSessions)}</td>
+        <td style="text-align:center">${esc(d.totalBreakUsed)}</td>
+        <td style="text-align:center">${esc(d.allowedBreak)}</td>
+        <td style="text-align:center;${d.hasExtra ? "color:#b91c1c;font-weight:bold;" : ""}">${esc(d.extraBreak > 0 ? `+${d.extraBreak}` : "0")}</td>
+        <td style="text-align:center">${esc(d.workingHours !== undefined && d.workingHours !== null ? Number(d.workingHours).toFixed(2) + " hrs" : "-")}</td>
+        <td>${esc(d.status)}</td>
+        <td style="text-align:center">${esc(d.lateMin)}</td>
+        <td>${esc(d.notes)}</td>
+      </tr>`;
+    });
+
+    tableHtml += `</tbody></table></body></html>`;
 
     const firstRecord = filteredAttendances[0];
     const fileName = employeeSearch.trim()
-      ? `attendance_${(firstRecord ? getEmpName(firstRecord) : "employee").replace(/ /g, "_")}_${filters.startDate}_to_${filters.endDate}.csv`
-      : `attendance_report_${filters.startDate}_to_${filters.endDate}.csv`;
+      ? `attendance_${(firstRecord ? getEmpName(firstRecord) : "employee").replace(/ /g, "_")}_${filters.startDate}_to_${filters.endDate}.xls`
+      : `attendance_report_${filters.startDate}_to_${filters.endDate}.xls`;
 
-    const csvData = [headers.join(","), ...csvRows].join("\n");
-    const blob = new Blob([csvData], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([tableHtml], { type: "application/vnd.ms-excel;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement("a");
     link.href = url;
     link.setAttribute("download", fileName);
@@ -380,8 +425,10 @@ const AttendanceList = () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success("Report downloaded successfully");
+    toast.success("Excel report downloaded successfully!");
   };
+
+
 
   const columns = [
     {
@@ -590,9 +637,9 @@ const AttendanceList = () => {
             <Button
               variant="outline"
               leftIcon={<Download className="w-4 h-4" />}
-              onClick={exportToCSV}
+              onClick={exportToExcel}
             >
-              Export
+              Export Excel
             </Button>
           </div>
         )}

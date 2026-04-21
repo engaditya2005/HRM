@@ -144,6 +144,61 @@ export class AttendanceController {
     });
   });
 
+  static breakIn = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+
+    const employee = await Employee.findOne({ user: loggedInUser._id });
+    if (!employee) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee profile not found!");
+    }
+
+    const result = await AttendanceService.breakIn(employee._id);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Break started",
+      data: result,
+    });
+  });
+
+  static breakOut = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+
+    const employee = await Employee.findOne({ user: loggedInUser._id });
+    if (!employee) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee profile not found!");
+    }
+
+    const result = await AttendanceService.breakOut(employee._id);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: result.message,
+      data: result,
+    });
+  });
+
+  static autoMarkMCO = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+
+    const employee = await Employee.findOne({ user: loggedInUser._id });
+    if (!employee) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee profile not found!");
+    }
+
+    const result = await AttendanceService.autoMarkMCO(employee._id);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: result ? "Attendance marked as MCO" : "No MCO condition met",
+      data: result,
+    });
+  });
+
+
   static getTodayAttendance = catchAsync(async (req, res) => {
     const loggedInUser = res.locals.user;
 
