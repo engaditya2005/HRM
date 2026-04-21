@@ -7,8 +7,12 @@ import AuthProvider from "../components/providers/AuthProvider";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
+      //   refetchOnWindowFocus: false,
+      // retry: 1,
+      refetchOnWindowFocus: true,   // ✅ auto-refetch when tab gets focus
+      refetchOnReconnect: true,     // ✅ auto-refetch when internet reconnects
+      retry: 2,
+      staleTime: 30 * 1000,         // data fresh for 30s, then refetch on focus
     },
   },
 });
