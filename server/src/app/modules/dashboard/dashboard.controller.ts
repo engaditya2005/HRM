@@ -59,11 +59,12 @@ export class DashboardController {
         .limit(5)
         .lean(),
       User.find({ role: "ADMIN", isDeleted: false, adminRole: null, company: { $in: activeCompanyIds } })
-        .select("name email company isActive createdAt")
+        .select("name email role company isActive createdAt")
         .populate("company", "name code")
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
+
       User.find({ 
         role: "JUNIOR_ADMIN", 
         isDeleted: false,
