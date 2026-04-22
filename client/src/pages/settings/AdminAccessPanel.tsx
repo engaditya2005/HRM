@@ -56,6 +56,8 @@ const accountSchema = z.object({
 type RoleForm = z.infer<typeof roleSchema>;
 type AccountForm = z.infer<typeof accountSchema>;
 
+type DeptItem = { _id: string; name: string };
+
 type AdminRoleItem = {
   _id: string;
   name: string;
@@ -112,6 +114,11 @@ const AdminAccessPanel = () => {
   const [deletingAccount, setDeletingAccount] = useState<AdminAccountItem | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
+  // Department access state
+  const [departments, setDepartments] = useState<DeptItem[]>([]);
+  const [allDeptAccess, setAllDeptAccess] = useState(true);
+  const [selectedDepts, setSelectedDepts] = useState<string[]>([]);
+
   const roleDefaultValues: RoleForm = {
     name: "",
     description: "",
@@ -147,13 +154,20 @@ const AdminAccessPanel = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [rolesRes, accountsRes] = await Promise.all([
+      const [rolesRes, accountsRes, deptsRes] = await Promise.all([
         api.get(API_ROUTES.ADMIN_ACCESS.ROLES),
         api.get(API_ROUTES.ADMIN_ACCESS.ACCOUNTS),
+        api.get("/departments/dropdown"),
       ]);
 
       setRoles(normalizeList<AdminRoleItem>(rolesRes.data?.data));
       setAccounts(normalizeList<AdminAccountItem>(accountsRes.data?.data));
+
+      // /departments/dropdown returns a plain array directly
+      const deptData = deptsRes.data?.data;
+      if (Array.isArray(deptData)) {
+        setDepartments(deptData);
+      }
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, "Failed to load admin access data"));
       setRoles([]);
@@ -207,6 +221,8 @@ const AdminAccessPanel = () => {
       const payload = {
         ...data,
         company: typeof user?.company === "object" ? user.company?._id : user?.company,
+        allDepartmentsAccess: allDeptAccess,
+        accessibleDepartments: allDeptAccess ? [] : selectedDepts,
       };
 
       if (editingAccount) {
@@ -244,6 +260,17 @@ const AdminAccessPanel = () => {
       password: "",
       adminRole: account.adminRole?._id || "",
     });
+    // Restore department access
+    const accUser = account as any;
+    const hasAllAccess = accUser.allDepartmentsAccess !== false;
+    setAllDeptAccess(hasAllAccess);
+    setSelectedDepts(
+      Array.isArray(accUser.accessibleDepartments)
+        ? accUser.accessibleDepartments.map((d: any) =>
+            typeof d === "string" ? d : d?._id || d?.toString()
+          )
+        : []
+    );
     setShowAccountModal(true);
   };
 
@@ -527,6 +554,8 @@ const AdminAccessPanel = () => {
           setShowAccountModal(false);
           setEditingAccount(null);
           accountForm.reset(accountDefaultValues);
+          setAllDeptAccess(true);
+          setSelectedDepts([]);
         }}
         title={editingAccount ? "Edit Admin Account" : "Add Admin Account"}
         size="lg"
@@ -553,6 +582,63 @@ const AdminAccessPanel = () => {
             options={roles.map((role) => ({ value: role._id, label: role.name }))}
             {...accountForm.register("adminRole")}
           />
+
+          {/* Department Access */}
+          {departments.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Department Access</p>
+              {/* All Departments Toggle */}
+              <label className="flex items-center gap-3 cursor-pointer">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={allDeptAccess}
+                  onClick={() => {
+                    setAllDeptAccess((prev) => !prev);
+                    setSelectedDepts([]);
+                  }}
+                  className={`relative w-11 h-6 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                    allDeptAccess ? "bg-teal-500" : "bg-slate-300 dark:bg-slate-600"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-300 ${
+                      allDeptAccess ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  All Departments
+                </span>
+              </label>
+
+              {/* Specific Department Selection */}
+              {!allDeptAccess && (
+                <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1 pt-1">
+                  {departments.map((dept) => (
+                    <label key={dept._id} className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedDepts.includes(dept._id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedDepts((prev) => [...prev, dept._id]);
+                          } else {
+                            setSelectedDepts((prev) => prev.filter((id) => id !== dept._id));
+                          }
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-teal-500 focus:ring-teal-500"
+                      />
+                      <span className="text-slate-700 dark:text-slate-300">{dept.name}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              {!allDeptAccess && selectedDepts.length === 0 && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">⚠ Please select at least one department</p>
+              )}
+            </div>
+          )}
 
           {selectedRole && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 p-4">

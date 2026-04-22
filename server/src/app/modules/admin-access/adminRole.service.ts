@@ -30,6 +30,8 @@ interface IAccountPayload {
   password?: string;
   adminRole: string;
   isActive?: boolean;
+  allDepartmentsAccess?: boolean;
+  accessibleDepartments?: string[];
 }
 
 const ADMIN_ACCOUNT_ROLES = new Set(["ADMIN", "JUNIOR_ADMIN", "HR", "MANAGER"]);
@@ -256,6 +258,11 @@ export class AdminRoleService {
       ...(accountScope.branch ? { branch: accountScope.branch } : {}),
       permissions: adminRole.permissions,
       adminRole: adminRole._id,
+      allDepartmentsAccess: payload.allDepartmentsAccess ?? true,
+      accessibleDepartments:
+        payload.allDepartmentsAccess === false && Array.isArray(payload.accessibleDepartments)
+          ? payload.accessibleDepartments.map((id) => new Types.ObjectId(id))
+          : [],
     });
 
     return User.findById(user._id as Types.ObjectId)
@@ -291,6 +298,16 @@ export class AdminRoleService {
       user.password = payload.password;
     }
     if (typeof payload.isActive === "boolean") user.isActive = payload.isActive;
+
+    // Department access update
+    if (typeof payload.allDepartmentsAccess === "boolean") {
+      user.allDepartmentsAccess = payload.allDepartmentsAccess;
+      if (!payload.allDepartmentsAccess && Array.isArray(payload.accessibleDepartments)) {
+        user.accessibleDepartments = payload.accessibleDepartments.map((id) => new Types.ObjectId(id)) as any;
+      } else {
+        user.accessibleDepartments = [] as any;
+      }
+    }
 
     if (payload.adminRole) {
       const adminRole = await AdminRole.findOne({

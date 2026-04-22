@@ -27,7 +27,7 @@ export class DashboardController {
       Tenant.countDocuments({ isDeleted: false }),
       Tenant.countDocuments({ isDeleted: false, isActive: true }),
       Branch.countDocuments({ isDeleted: false, company: { $in: activeCompanyIds } }),
-      User.countDocuments({ role: "ADMIN", isDeleted: false, company: { $in: activeCompanyIds } }),
+      User.countDocuments({ role: "ADMIN", isDeleted: false, adminRole: null, company: { $in: activeCompanyIds } }),
     ]);
 
     // For better accuracy, we should check if branch is not deleted for branch-related stats
@@ -58,7 +58,7 @@ export class DashboardController {
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      User.find({ role: "ADMIN", isDeleted: false, company: { $in: activeCompanyIds } })
+      User.find({ role: "ADMIN", isDeleted: false, adminRole: null, company: { $in: activeCompanyIds } })
         .select("name email company isActive createdAt")
         .populate("company", "name code")
         .sort({ createdAt: -1 })

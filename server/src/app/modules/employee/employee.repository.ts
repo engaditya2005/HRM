@@ -28,9 +28,24 @@ export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
     } else if (ctx.role === USER_ROLES.ADMIN) {
       query.branch = null;
     }
-    if (filters.department) {
+
+    // Department access restriction: if admin has limited department access, apply it
+    if (!ctx.allDepartmentsAccess && ctx.accessibleDepartments && ctx.accessibleDepartments.length > 0) {
+      // If a specific department filter is also passed, intersect it
+      if (filters.department) {
+        const requestedDept = new Types.ObjectId(filters.department);
+        const hasAccess = ctx.accessibleDepartments.some(
+          (d) => d.toString() === requestedDept.toString()
+        );
+        // If requested department is not in accessible list, return empty
+        query.department = hasAccess ? requestedDept : { $in: [] } as any;
+      } else {
+        query.department = { $in: ctx.accessibleDepartments as Types.ObjectId[] };
+      }
+    } else if (filters.department) {
       query.department = new Types.ObjectId(filters.department);
     }
+
     if (filters.designation) {
       query.designation = new Types.ObjectId(filters.designation);
     }
@@ -52,6 +67,7 @@ export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
       ["branch", "department", "designation"]
     );
   }
+
 
   async findLatestEmployeeId(ctx: ITenantContext): Promise<string | null> {
     // Search ALL employees of this company INCLUDING deleted ones

@@ -121,6 +121,9 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
         const userCompanyId = getCompanyId(user.company);
         const userBranchId = getBranchId(user.branch);
 
+        // Exclude admin-access panel accounts (they have adminRole set)
+        if (user.adminRole) return false;
+
         if (userCompanyId !== companyId) return false;
         if (branchId) return userBranchId === branchId;
         return !userBranchId && user.role === ROLES.ADMIN;

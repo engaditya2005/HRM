@@ -48,6 +48,8 @@ const accountBaseSchema = z.object({
 const createAccountSchema = z.object({
   body: accountBaseSchema.extend({
     password: z.string().min(6).max(100),
+    allDepartmentsAccess: z.boolean().optional(),
+    accessibleDepartments: z.array(z.string()).optional(),
   }),
 });
 
@@ -58,8 +60,17 @@ const updateAccountSchema = z.object({
     }),
   }),
   body: accountBaseSchema.partial().extend({
-    password: z.string().min(6).max(100).optional(),
+    // empty string means "keep current password", non-empty must be ≥ 6 chars
+    password: z
+      .string()
+      .optional()
+      .refine((val) => !val || val.length >= 6, {
+        message: "Password must be at least 6 characters",
+      }),
     isActive: z.boolean().optional(),
+    allDepartmentsAccess: z.boolean().optional(),
+    accessibleDepartments: z.array(z.string()).optional(),
+    company: z.string().optional().nullable(),
   }),
 });
 
