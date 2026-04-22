@@ -719,10 +719,12 @@ const EmployeeSelfDashboard = () => {
                         variant="danger"
                         onClick={handleCheckOut}
                         isLoading={isCheckOutLoading}
-                        disabled={!!activeBreak}
+                        disabled={!!activeBreak || isBreakButtonDisabled}
                         leftIcon={<LogOut className="w-4 h-4" />}
                       >
-                        Check Out
+                        {isBreakButtonDisabled
+                          ? `Check Out (${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s)`
+                          : "Check Out"}
                       </Button>
 
                       {/* Break In button — disabled if on break OR within 5-min cooldown */}
