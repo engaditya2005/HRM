@@ -298,10 +298,7 @@ function App() {
               <Route
                 path="admin-access"
                 element={
-                  <RoleRoute
-                    permissions={["ROLE_MANAGE"]}
-                    roles={[ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}
-                  >
+                  <RoleRoute permissions={["ROLE_MANAGE"]} roles={[ROLES.ADMIN]}>
                     <AdminAccessPage />
                   </RoleRoute>
                 }
