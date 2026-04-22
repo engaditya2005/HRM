@@ -15,7 +15,7 @@ export function createAdminRoleRoutes(cache: CacheService): Router {
 
   router.use(authenticate);
   router.use(tenantContextMiddleware);
-  router.use(authorizeRoles(USER_ROLES.SUPER_ADMIN, USER_ROLES.ADMIN));
+  router.use(authorizeRoles(USER_ROLES.SUPER_ADMIN, USER_ROLES.ADMIN, USER_ROLES.BRANCH_ADMIN, USER_ROLES.HR, USER_ROLES.MANAGER, USER_ROLES.JUNIOR_ADMIN));
 
   router.get(
     "/roles",
