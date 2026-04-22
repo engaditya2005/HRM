@@ -35,13 +35,13 @@ export class DashboardController {
     const activeBranchIds = activeBranches.map(b => b._id);
 
     const [realTotalBranchAdmins, realTotalEmployees] = await Promise.all([
-      User.countDocuments({ 
-        role: "JUNIOR_ADMIN", 
+      User.countDocuments({
+        role: "JUNIOR_ADMIN",
         isDeleted: false,
         company: { $in: activeCompanyIds },
         branch: { $in: activeBranchIds }
       }),
-      Employee.countDocuments({ 
+      Employee.countDocuments({
         isDeleted: false,
         company: { $in: activeCompanyIds },
         $or: [
@@ -64,8 +64,8 @@ export class DashboardController {
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      User.find({ 
-        role: "JUNIOR_ADMIN", 
+      User.find({
+        role: "JUNIOR_ADMIN",
         isDeleted: false,
         company: { $in: activeCompanyIds },
         branch: { $in: activeBranchIds }
@@ -117,6 +117,21 @@ export class DashboardController {
     const currentMonth = today.getMonth() + 1;
     const currentYear = today.getFullYear();
 
+    // Department filtering logic
+    const scopeFilter: any = {};
+    if (loggedInUser.role !== "SUPER_ADMIN" && loggedInUser.allDepartmentsAccess === false) {
+      scopeFilter.department = { $in: loggedInUser.accessibleDepartments || [] };
+    }
+
+    // Branch filtering logic for ADMIN role
+    if (loggedInUser.role === "ADMIN" || loggedInUser.role === "JUNIOR_ADMIN") {
+      if (loggedInUser.branch) {
+        scopeFilter.branch = loggedInUser.branch;
+      } else {
+        scopeFilter.branch = null;
+      }
+    }
+
     const [
       totalBranches,
       todayPresent,
@@ -128,26 +143,26 @@ export class DashboardController {
       Branch.countDocuments({ company: companyId, isDeleted: false }),
       Attendance.countDocuments({
         company: companyId,
-        branch: null,
         date: today,
         status: { $in: ["Present", "Late"] },
+        ...scopeFilter
       }),
       Attendance.countDocuments({
         company: companyId,
-        branch: null,
         date: today,
         status: "Absent",
+        ...scopeFilter
       }),
       Attendance.countDocuments({
         company: companyId,
-        branch: null,
         date: today,
         status: "On-Leave",
+        ...scopeFilter
       }),
       Leave.countDocuments({
         company: companyId,
-        branch: null,
         status: "Pending",
+        ...scopeFilter
       }),
       Payroll.aggregate([
         {
@@ -172,26 +187,26 @@ export class DashboardController {
     const activeBranchIds = activeBranches.map(b => b._id);
 
     const [realTotalBranchAdmins, realTotalEmployees, realActiveEmployees, realTotalDepartments] = await Promise.all([
-      User.countDocuments({ 
-        company: companyId, 
-        role: "JUNIOR_ADMIN", 
+      User.countDocuments({
+        company: companyId,
+        role: "JUNIOR_ADMIN",
         isDeleted: false,
         branch: { $in: activeBranchIds }
       }),
-      Employee.countDocuments({ 
-        company: companyId, 
+      Employee.countDocuments({
+        company: companyId,
         isDeleted: false,
-        branch: null,
+        ...scopeFilter
       }),
-      Employee.countDocuments({ 
-        company: companyId, 
+      Employee.countDocuments({
+        company: companyId,
         isDeleted: false,
         isActive: true,
         employmentStatus: "Active",
-        branch: null,
+        ...scopeFilter
       }),
-      Department.countDocuments({ 
-        company: companyId, 
+      Department.countDocuments({
+        company: companyId,
         isDeleted: false,
         $or: [
           { branch: { $exists: false } },
@@ -205,7 +220,7 @@ export class DashboardController {
       Employee.find({
         company: companyId,
         isDeleted: false,
-        branch: null,
+        ...scopeFilter
       })
         .select("employeeId firstName lastName email joiningDate department")
         .populate("department", "name")
@@ -215,16 +230,16 @@ export class DashboardController {
       Leave.find({
         company: companyId,
         status: "Pending",
-        branch: null,
+        ...scopeFilter
       })
         .select("leaveType startDate endDate totalDays reason")
         .populate("employee", "firstName lastName employeeId")
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      User.find({ 
-        company: companyId, 
-        role: "JUNIOR_ADMIN", 
+      User.find({
+        company: companyId,
+        role: "JUNIOR_ADMIN",
         isDeleted: false,
         branch: { $in: activeBranchIds }
       })
