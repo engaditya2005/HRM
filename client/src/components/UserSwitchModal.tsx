@@ -3,6 +3,7 @@ import { Building2, ChevronDown, GitBranch, Users } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { getRefId, type Branch, type Company, type User } from '../types';
 import { useApiClient } from '../hooks/useApiClient';
+import { useUserSwitch } from '../hooks/useUserSwitch';
 import toast from 'react-hot-toast';
 import { Button, Modal, Badge } from './ui';
 import { API_ROUTES } from '../constants/routes';
@@ -18,20 +19,19 @@ type ApiListPayload<T, K extends string> =
   | ({ data?: T[] } & Partial<Record<K, T[]>>)
   | undefined
   | null;
-type CompanyRefLite = string | { _id: string; name?: string; phone?: string } | undefined;
 type BranchRefLite = string | { _id: string; name?: string } | undefined;
 
 const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
   const api = useApiClient();
-  const { user: currentUser, switchToUser, isSwitched, originalUser } = useAuthStore();
+  const { user: currentUser } = useAuthStore();
+  const { switchTo, isSwitched, originalUser, canSwitchAccounts, isSwitching } =
+    useUserSwitch();
   const [users, setUsers] = useState<User[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [expandedCompanies, setExpandedCompanies] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
-  const [switching, setSwitching] = useState(false);
   const [switchingTargetId, setSwitchingTargetId] = useState('');
-  const canSwitchAccounts = currentUser?.role === ROLES.SUPER_ADMIN || currentUser?.role === ROLES.ADMIN;
 
   const toArray = <T, K extends string>(payload: ApiListPayload<T, K>, key: K): T[] => {
     if (!payload) return [];
@@ -41,9 +41,8 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     return [];
   };
 
-  const getCompanyId = (value: CompanyRefLite): string | undefined => getRefId(value);
-  const getCompanyName = (value: CompanyRefLite): string | undefined =>
-    typeof value === 'object' ? value.name : undefined;
+  const getCompanyId = (value: Branch['company'] | User['company']): string | undefined =>
+    getRefId(value);
   const getBranchId = (value: BranchRefLite): string | undefined => getRefId(value);
 
   const fetchSwitchingData = useCallback(async () => {
@@ -59,24 +58,9 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
 
       const userRows = toArray(usersRes.data?.data, 'users') as User[];
       const branchRows = (toArray(branchesRes.data?.data, 'branches') as Branch[]).filter((b) => b.isActive);
-      const currentCompanyId = getCompanyId(currentUser.company);
-
-      let companyRows: Company[] = [];
-      if (currentUser.role === ROLES.SUPER_ADMIN) {
-        companyRows = (toArray(companiesRes?.data?.data, 'tenants') as Company[]).filter((c) => c.isActive);
-      } else if (currentCompanyId) {
-        const branchCompany = branchRows.find((branch) => getCompanyId(branch.company) === currentCompanyId)?.company;
-        const fallbackName = getCompanyName(branchCompany) || getCompanyName(currentUser.company) || 'My Company';
-        companyRows = [
-          {
-            _id: currentCompanyId,
-            name: fallbackName,
-            code: 'COMP',
-            isActive: true,
-            createdAt: new Date(0).toISOString(),
-          },
-        ];
-      }
+      const companyRows = (toArray(companiesRes?.data?.data, 'tenants') as Company[]).filter(
+        (c) => c.isActive,
+      );
 
       setUsers(userRows);
       setCompanies(companyRows);
@@ -101,16 +85,15 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
   }, [isOpen, canSwitchAccounts, fetchSwitchingData]);
 
   const handleSwitch = async (targetUserId: string, targetName: string) => {
-    setSwitching(true);
     setSwitchingTargetId(targetUserId);
     try {
-      await switchToUser(targetUserId);
+      const switched = await switchTo(targetUserId);
+      if (!switched) return;
       toast.success(`Switched to ${targetName}`);
       onClose();
     } catch {
       toast.error('Failed to switch user');
     } finally {
-      setSwitching(false);
       setSwitchingTargetId('');
     }
   };
@@ -119,10 +102,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     user._id !== currentUser?._id &&
     user.isActive &&
     user.role !== ROLES.SUPER_ADMIN &&
-    (
-      currentUser?.role === ROLES.SUPER_ADMIN ||
-      getCompanyId(user.company) === getCompanyId(currentUser?.company)
-    )
+    getCompanyId(user.company) !== undefined
   );
 
   const rolePriority: Record<User['role'], number> = {
@@ -267,8 +247,8 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
                             companyUser &&
                             handleSwitch(companyUser._id, `${company.name} company account`)
                           }
-                          disabled={!companyUser || switching}
-                          isLoading={switching && switchingTargetId === companyUser?._id}
+                          disabled={!companyUser || isSwitching}
+                          isLoading={isSwitching && switchingTargetId === companyUser?._id}
                           leftIcon={<Users className="w-4 h-4" />}
                         >
                           Switch
@@ -313,8 +293,8 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
                                         `${branch.name} branch account`
                                       )
                                     }
-                                    disabled={!branchUser || switching}
-                                    isLoading={switching && switchingTargetId === branchUser?._id}
+                                    disabled={!branchUser || isSwitching}
+                                    isLoading={isSwitching && switchingTargetId === branchUser?._id}
                                   >
                                     Switch
                                   </Button>
@@ -350,7 +330,7 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
           <Button
             variant="ghost"
             onClick={onClose}
-            disabled={switching}
+            disabled={isSwitching}
           >
             Close
           </Button>

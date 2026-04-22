@@ -63,4 +63,11 @@ export const tokenStorage = {
     removeStorageValue(ORIGINAL_ACCESS_TOKEN_KEY);
     removeStorageValue(ORIGINAL_REFRESH_TOKEN_KEY);
   },
+
+  hasOriginalTokens(): boolean {
+    return Boolean(
+      readStorageValue(ORIGINAL_ACCESS_TOKEN_KEY) ||
+        readStorageValue(ORIGINAL_REFRESH_TOKEN_KEY),
+    );
+  },
 };

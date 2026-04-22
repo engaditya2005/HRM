@@ -40,7 +40,10 @@ export const normalizeAuthUser = (input: unknown): AuthUser | null => {
   const normalizedRole = normalizeRole(candidate.role);
   const hasCustomAdminRole =
     !!candidate.adminRole && typeof candidate.adminRole === "object";
-  const effectiveRole = hasCustomAdminRole ? ROLES.ADMIN : normalizedRole;
+  const effectiveRole =
+    hasCustomAdminRole && normalizedRole !== ROLES.SUPER_ADMIN
+      ? ROLES.ADMIN
+      : normalizedRole;
 
   if (!normalizedId || !candidate.name || !candidate.email || !effectiveRole) {
     return null;

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { APP_ROUTES } from '../../constants/routes';
 import { ROLES } from '../../constants/roles';
 import UserSwitchModal from '../UserSwitchModal';
+import { useUserSwitch } from '../../hooks/useUserSwitch';
 import { SidebarTrigger } from '../ui/sidebar';
 import { Separator } from '../ui/separator';
 import { Avatar, AvatarFallback } from '../ui/avatar';
@@ -21,13 +22,16 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 
 const AppHeader = () => {
-  const { user, logout, isSwitched, originalUser, switchBack, hasPermission } = useAuthStore();
+  const { logout, hasPermission } = useAuthStore();
+  const {
+    user,
+    isSwitched,
+    originalUser,
+    canSwitchAccounts,
+    switchToOriginal,
+  } = useUserSwitch();
   const navigate = useNavigate();
   const [showSwitchModal, setShowSwitchModal] = useState(false);
-  const isCustomAdminRole = !!user?.adminRole;
-  const canSwitchAccounts =
-    user?.role === ROLES.SUPER_ADMIN ||
-    (user?.role === ROLES.ADMIN && !isCustomAdminRole);
   const roleLabel =
     user?.roleLabel ||
     (user?.role === ROLES.JUNIOR_ADMIN ? 'BRANCH ADMIN' : user?.role?.replace(/_/g, ' '));
@@ -51,8 +55,19 @@ const AppHeader = () => {
     navigate(APP_ROUTES.LOGIN);
   };
 
+  const handleSwitchBack = async () => {
+    try {
+      const switched = await switchToOriginal();
+      if (!switched) return;
+      navigate('/');
+      toast.success('Switched back to your account');
+    } catch {
+      toast.error('Failed to switch back');
+    }
+  };
+
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-30 px-4">
+    <header className="supports-backdrop-filter:bg-background/60 sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 px-4 backdrop-blur">
       {/* Left */}
       <div className="flex items-center gap-2 flex-1">
         <SidebarTrigger className="-ml-1" />
@@ -80,11 +95,7 @@ const AppHeader = () => {
           <div className="flex items-center gap-2 px-2.5 py-1 bg-amber-500/10 border border-amber-500/20 rounded-md">
             <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
             <button
-              onClick={() => {
-                switchBack();
-                navigate('/');
-                toast.success('Switched back to your account');
-              }}
+              onClick={handleSwitchBack}
               className="text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors"
             >
               Switch Back to {originalUser?.name}
@@ -110,7 +121,7 @@ const AppHeader = () => {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full h-9 w-9 p-0 hover:scale-105 transition-transform">
               <Avatar className="h-9 w-9 rounded-full">
-                <AvatarFallback className="rounded-full bg-gradient-to-br from-teal-400 via-emerald-500 to-green-500 text-white font-bold text-sm">
+                <AvatarFallback className="rounded-full bg-linear-to-br from-teal-400 via-emerald-500 to-green-500 text-white font-bold text-sm">
                   {user?.name.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
@@ -127,7 +138,7 @@ const AppHeader = () => {
                 )}
                 <div className="flex items-center gap-2">
                   <Avatar className="h-10 w-10 rounded-lg">
-                    <AvatarFallback className="rounded-lg bg-gradient-to-br from-teal-400 via-emerald-500 to-green-500 text-white font-bold">
+                    <AvatarFallback className="rounded-lg bg-linear-to-br from-teal-400 via-emerald-500 to-green-500 text-white font-bold">
                       {user?.name.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -151,11 +162,7 @@ const AppHeader = () => {
             )}
             {isSwitched && (
               <DropdownMenuItem
-                onClick={() => {
-                  switchBack();
-                  navigate('/');
-                  toast.success('Switched back to your account');
-                }}
+                onClick={handleSwitchBack}
                 className="text-amber-500"
               >
                 <ArrowLeft className="w-4 h-4" />

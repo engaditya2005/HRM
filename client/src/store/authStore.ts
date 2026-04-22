@@ -12,6 +12,7 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       isAuthenticated: false,
       isLoading: false,
+      isSwitching: false,
       isInitializing: true,
       originalUser: null,
       isSwitched: false,
@@ -66,6 +67,7 @@ export const useAuthStore = create<AuthState>()(
           originalUser: null,
           isSwitched: false,
           isLoading: false,
+          isSwitching: false,
           isInitializing: false,
         });
       },
@@ -166,12 +168,12 @@ export const useAuthStore = create<AuthState>()(
       },
 
       switchToUser: async (userId: string) => {
-        const { user } = get();
-        if (!user || (user.role !== ROLES.SUPER_ADMIN && user.role !== ROLES.ADMIN)) {
-          throw new Error("Only super admin or company admin can switch accounts");
+        const { user, isSwitched, originalUser } = get();
+        if (!user || user.role !== ROLES.SUPER_ADMIN) {
+          throw new Error("Only super admin can switch accounts");
         }
 
-        set({ isLoading: true });
+        set({ isLoading: true, isSwitching: true, isInitializing: true });
         try {
           const payload = await authApi.switchUser(userId);
           const switchedUser = normalizeAuthUser(payload.user);
@@ -180,7 +182,9 @@ export const useAuthStore = create<AuthState>()(
             throw new Error("Selected account not found");
           }
 
-          tokenStorage.saveOriginalTokensForSwitch();
+          if (!isSwitched && !tokenStorage.hasOriginalTokens()) {
+            tokenStorage.saveOriginalTokensForSwitch();
+          }
           tokenStorage.setTokens(tokens);
 
           const meData = await authApi.me().catch(() => null);
@@ -188,23 +192,25 @@ export const useAuthStore = create<AuthState>()(
             normalizeAuthUser(meData?.user ?? meData) ?? switchedUser;
 
           set({
-            originalUser: user,
+            originalUser: originalUser ?? user,
             user: activeUser,
             isSwitched: true,
             isAuthenticated: true,
             isLoading: false,
+            isSwitching: false,
+            isInitializing: false,
           });
         } catch (error) {
-          set({ isLoading: false });
+          set({ isLoading: false, isSwitching: false, isInitializing: false });
           throw error;
         }
       },
 
       switchBack: async () => {
-        const { isSwitched, isLoading } = get();
-        if (!isSwitched || isLoading) return;
+        const { isSwitched, isLoading, isSwitching } = get();
+        if (!isSwitched || isLoading || isSwitching) return;
 
-        set({ isLoading: true });
+        set({ isLoading: true, isSwitching: true, isInitializing: true });
         try {
           const originalUser = get().originalUser;
           const originalTokens = tokenStorage.restoreOriginalTokensAfterSwitch();
@@ -228,9 +234,11 @@ export const useAuthStore = create<AuthState>()(
             isSwitched: false,
             isAuthenticated: true,
             isLoading: false,
+            isSwitching: false,
+            isInitializing: false,
           });
         } catch (error) {
-          set({ isLoading: false });
+          set({ isLoading: false, isSwitching: false, isInitializing: false });
           throw error;
         }
       },

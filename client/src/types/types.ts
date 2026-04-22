@@ -27,6 +27,7 @@ export interface AuthState {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isSwitching: boolean;
   isInitializing: boolean;
   originalUser: AuthUser | null;
   isSwitched: boolean;

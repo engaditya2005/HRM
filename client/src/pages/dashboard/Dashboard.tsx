@@ -114,7 +114,7 @@ const normalizeRole = (role?: string | null) => {
 
 const Dashboard = () => {
   const api = useApiClient();
-  const { user, hasPermission } = useAuthStore();
+  const { user, hasPermission, isInitializing, isSwitching } = useAuthStore();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const userRole = normalizeRole(user?.role);
@@ -136,53 +136,54 @@ const Dashboard = () => {
   const canShowAdminBranchAdmins =
     !hasCustomAdminRole || hasPermission("USER_MANAGE");
 
-  const endpointCandidates = useMemo(() => {
+  const endpoint = useMemo(() => {
+    if (!userRole) return null;
+
     switch (userRole) {
       case "SUPER_ADMIN":
-        return ["/dashboard/super-admin"];
+        return "/dashboard/super-admin";
       case "ADMIN":
-        return ["/dashboard/admin"];
+        return "/dashboard/admin";
       case "JUNIOR_ADMIN":
       case "BRANCH_ADMIN":
-        return ["/dashboard/branch-admin"];
+        return "/dashboard/branch-admin";
       case "HR":
       case "MANAGER":
-        return ["/dashboard/hr", "/dashboard/branch-admin", "/dashboard/admin"];
+        return "/dashboard/hr";
       case "EMPLOYEE":
-        return ["/dashboard/employee"];
+        return "/dashboard/employee";
       default:
-        return [
-          "/dashboard/admin",
-          "/dashboard/branch-admin",
-          "/dashboard/hr",
-          "/dashboard/employee",
-          "/dashboard/super-admin",
-        ];
+        return null;
     }
   }, [userRole]);
 
   useEffect(() => {
+    if (isInitializing || isSwitching) {
+      return;
+    }
+
+    if (!endpoint) {
+      Promise.resolve().then(() => {
+        setData(null);
+        setLoading(false);
+      });
+      return;
+    }
+
     const fetchDashboard = async () => {
       setData(null);
       setLoading(true);
-      let resolvedData: DashboardPayload | null = null;
-
-      for (const endpoint of endpointCandidates) {
-        try {
-          const response = await api.get(endpoint);
-          resolvedData = response.data?.data ?? null;
-          if (resolvedData) break;
-        } catch {
-          // Try next candidate endpoint
-        }
+      try {
+        const response = await api.get(endpoint);
+        setData(response.data?.data ?? null);
+      } catch {
+        setData(null);
       }
-
-      setData(resolvedData);
       setLoading(false);
     };
 
     fetchDashboard();
-  }, [endpointCandidates]);
+  }, [api, endpoint, isInitializing, isSwitching]);
 
   const stats = useMemo(() => data?.stats || {}, [data]);
 
