@@ -96,8 +96,21 @@ const getCompanyImageUrl = (admin: DashboardAdminUser): string | undefined => {
   );
 };
 
-const normalizeRole = (role?: string | null) =>
-  (role || "").toUpperCase().replace(/[\s-]+/g, "_");
+const normalizeRole = (role?: string | null) => {
+  const normalized = (role || "").toUpperCase().replace(/[\s-]+/g, "_");
+
+  const roleAliases: Record<string, string> = {
+    SUPERADMIN: "SUPER_ADMIN",
+    SUPER_ADMIN: "SUPER_ADMIN",
+    COMPANY_ADMIN: "ADMIN",
+    BRANCHADMIN: "BRANCH_ADMIN",
+    BRANCH_ADMIN: "BRANCH_ADMIN",
+    JUNIORADMIN: "JUNIOR_ADMIN",
+    JUNIOR_ADMIN: "JUNIOR_ADMIN",
+  };
+
+  return roleAliases[normalized] ?? normalized;
+};
 
 const Dashboard = () => {
   const api = useApiClient();
