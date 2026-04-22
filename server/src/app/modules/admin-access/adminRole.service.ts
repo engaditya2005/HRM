@@ -62,30 +62,50 @@ function buildAdminAccountScope(companyId: CompanyRef, ctx?: ITenantContext) {
 
 export class AdminRoleService {
   static async listRoles(companyId: CompanyRef, ctx?: ITenantContext) {
-    const scope = buildAdminRoleScope(companyId, ctx);
+    const resolvedCompanyId = ctx?.tenantId ?? companyId;
+    const resolvedBranchId =
+      ctx?.role && ctx.role !== USER_ROLES.SUPER_ADMIN ? ctx.branchId : null;
 
-    const roles = await AdminRole.find({
-      ...scope,
-      isDeleted: false,
-    })
+    const companyObjectId = new Types.ObjectId(resolvedCompanyId.toString());
+
+    // Build a precise filter so branch-level roles don't leak into company-level and vice versa
+    let roleFilter: Record<string, unknown>;
+    if (resolvedBranchId) {
+      // Branch Admin: only show roles scoped to THIS branch
+      roleFilter = {
+        company: companyObjectId,
+        branch: new Types.ObjectId(resolvedBranchId.toString()),
+        isDeleted: false,
+      };
+    } else {
+      // Company Admin / Super Admin: only show roles with NO branch (company-level)
+      roleFilter = {
+        company: companyObjectId,
+        $or: [{ branch: { $exists: false } }, { branch: null }],
+        isDeleted: false,
+      };
+    }
+
+    const roles = await AdminRole.find(roleFilter)
       .sort({ createdAt: -1 })
       .lean<IAdminRoleDocument[]>()
       .exec();
 
+    // Count assigned users with same precise filter
+    const userMatchFilter: Record<string, unknown> = {
+      company: companyObjectId,
+      isDeleted: false,
+      adminRole: { $ne: null },
+    };
+    if (resolvedBranchId) {
+      userMatchFilter.branch = new Types.ObjectId(resolvedBranchId.toString());
+    } else {
+      userMatchFilter.$or = [{ branch: { $exists: false } }, { branch: null }];
+    }
+
     const counts = await User.aggregate([
-      {
-        $match: {
-          ...scope,
-          isDeleted: false,
-          adminRole: { $ne: null },
-        },
-      },
-      {
-        $group: {
-          _id: "$adminRole",
-          total: { $sum: 1 },
-        },
-      },
+      { $match: userMatchFilter },
+      { $group: { _id: "$adminRole", total: { $sum: 1 } } },
     ]);
 
     const countMap = new Map<string, number>();
@@ -100,6 +120,7 @@ export class AdminRoleService {
       assignedAccounts: countMap.get(role._id.toString()) || 0,
     }));
   }
+
 
   static async createRole(payload: IRolePayload, companyId: CompanyRef, ctx?: ITenantContext) {
     const scope = buildAdminRoleScope(companyId, ctx);
