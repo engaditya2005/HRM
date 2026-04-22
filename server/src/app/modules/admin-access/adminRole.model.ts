@@ -22,6 +22,11 @@ const adminRoleSchema = new Schema<IAdminRoleDocument, IAdminRoleModel>(
       ref: "Tenant",
       default: null,
     },
+    branch: {
+      type: Schema.Types.ObjectId,
+      ref: "Branch",
+      default: null,
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -48,7 +53,7 @@ const adminRoleSchema = new Schema<IAdminRoleDocument, IAdminRoleModel>(
 );
 
 adminRoleSchema.index(
-  { company: 1, name: 1 },
+  { company: 1, branch: 1, name: 1 },
   { unique: true, partialFilterExpression: { isDeleted: false } }
 );
 

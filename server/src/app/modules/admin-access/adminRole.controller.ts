@@ -31,7 +31,10 @@ export function createAdminRoleController(cache: CacheService) {
         throw new AppError(httpStatus.BAD_REQUEST, "Company is required", "Company is required");
       }
 
-      const data = await AdminRoleService.listRoles(companyId as string);
+      const data = await AdminRoleService.listRoles(
+        companyId as string,
+        req.tenantContext
+      );
       return ApiResponse.ok(res, data, "Admin roles fetched successfully");
     }),
 
@@ -42,7 +45,11 @@ export function createAdminRoleController(cache: CacheService) {
         throw new AppError(httpStatus.BAD_REQUEST, "Company is required", "Company is required");
       }
 
-      const role = await AdminRoleService.createRole(req.body, companyId as string);
+      const role = await AdminRoleService.createRole(
+        req.body,
+        companyId as string,
+        req.tenantContext
+      );
       await invalidateTenantCache(companyId);
       return ApiResponse.created(res, role, "Admin role created successfully");
     }),
@@ -57,7 +64,8 @@ export function createAdminRoleController(cache: CacheService) {
       const role = await AdminRoleService.updateRole(
         resolveParamId(req.params.id),
         req.body,
-        companyId as string
+        companyId as string,
+        req.tenantContext
       );
       await invalidateTenantCache(companyId);
       return ApiResponse.ok(res, role, "Admin role updated successfully");
@@ -72,7 +80,8 @@ export function createAdminRoleController(cache: CacheService) {
 
       const role = await AdminRoleService.deactivateRole(
         resolveParamId(req.params.id),
-        companyId as string
+        companyId as string,
+        req.tenantContext
       );
       await invalidateTenantCache(companyId);
       return ApiResponse.ok(res, role, "Admin role updated successfully");
@@ -85,7 +94,10 @@ export function createAdminRoleController(cache: CacheService) {
         throw new AppError(httpStatus.BAD_REQUEST, "Company is required", "Company is required");
       }
 
-      const accounts = await AdminRoleService.listAccounts(companyId as string);
+      const accounts = await AdminRoleService.listAccounts(
+        companyId as string,
+        req.tenantContext
+      );
       return ApiResponse.ok(res, accounts, "Admin accounts fetched successfully");
     }),
 
@@ -99,7 +111,8 @@ export function createAdminRoleController(cache: CacheService) {
       const account = await AdminRoleService.createAccount(
         req.body,
         companyId as string,
-        req.user!._id
+        req.user!._id,
+        req.tenantContext
       );
       await invalidateTenantCache(companyId);
       return ApiResponse.created(res, account, "Admin account created successfully");
@@ -115,7 +128,8 @@ export function createAdminRoleController(cache: CacheService) {
       const account = await AdminRoleService.updateAccount(
         resolveParamId(req.params.id),
         req.body,
-        companyId as string
+        companyId as string,
+        req.tenantContext
       );
       await invalidateTenantCache(companyId);
       return ApiResponse.ok(res, account, "Admin account updated successfully");
@@ -131,7 +145,8 @@ export function createAdminRoleController(cache: CacheService) {
       const account = await AdminRoleService.deleteAccount(
         resolveParamId(req.params.id),
         req.user!._id,
-        companyId as string
+        companyId as string,
+        req.tenantContext
       );
       await invalidateTenantCache(companyId);
       return ApiResponse.ok(res, account, "Admin account deleted successfully");

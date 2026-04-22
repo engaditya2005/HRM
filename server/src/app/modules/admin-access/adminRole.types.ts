@@ -6,6 +6,7 @@ export interface IAdminRoleDocument extends Document {
   description?: string;
   permissions: string[];
   company?: Types.ObjectId | null;
+  branch?: Types.ObjectId | null;
   isActive: boolean;
   isDeleted: boolean;
   createdAt: Date;

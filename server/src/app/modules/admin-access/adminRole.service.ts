@@ -5,6 +5,8 @@ import { IUserDocument } from "../user/user.types";
 import AdminRole from "./adminRole.model";
 import { IAdminRoleDocument } from "./adminRole.types";
 import AppError from "../../errors/AppError";
+import { ITenantContext } from "shared/interfaces/tenant-context.interface";
+import { USER_ROLES } from "shared/constants/roles.constant";
 
 type CompanyRef = string | Types.ObjectId;
 
@@ -32,10 +34,38 @@ interface IAccountPayload {
 
 const ADMIN_ACCOUNT_ROLES = new Set(["ADMIN", "JUNIOR_ADMIN", "HR", "MANAGER"]);
 
+function buildAdminRoleScope(companyId: CompanyRef, ctx?: ITenantContext) {
+  const resolvedCompanyId = ctx?.tenantId ?? companyId;
+  const resolvedBranchId =
+    ctx?.role && ctx.role !== USER_ROLES.SUPER_ADMIN ? ctx.branchId : null;
+
+  return {
+    company: new Types.ObjectId(resolvedCompanyId.toString()),
+    branch: resolvedBranchId ? new Types.ObjectId(resolvedBranchId.toString()) : null,
+  };
+}
+
+function buildAdminAccountScope(companyId: CompanyRef, ctx?: ITenantContext) {
+  const resolvedCompanyId = ctx?.tenantId ?? companyId;
+
+  if (ctx?.role === USER_ROLES.SUPER_ADMIN || !ctx) {
+    return {
+      company: new Types.ObjectId(resolvedCompanyId.toString()),
+    };
+  }
+
+  return {
+    company: new Types.ObjectId(resolvedCompanyId.toString()),
+    branch: ctx.branchId ? new Types.ObjectId(ctx.branchId.toString()) : null,
+  };
+}
+
 export class AdminRoleService {
-  static async listRoles(companyId: CompanyRef) {
+  static async listRoles(companyId: CompanyRef, ctx?: ITenantContext) {
+    const scope = buildAdminRoleScope(companyId, ctx);
+
     const roles = await AdminRole.find({
-      company: new Types.ObjectId(companyId.toString()),
+      ...scope,
       isDeleted: false,
     })
       .sort({ createdAt: -1 })
@@ -45,7 +75,7 @@ export class AdminRoleService {
     const counts = await User.aggregate([
       {
         $match: {
-          company: new Types.ObjectId(companyId.toString()),
+          ...scope,
           isDeleted: false,
           adminRole: { $ne: null },
         },
@@ -71,12 +101,14 @@ export class AdminRoleService {
     }));
   }
 
-  static async createRole(payload: IRolePayload, companyId: CompanyRef) {
+  static async createRole(payload: IRolePayload, companyId: CompanyRef, ctx?: ITenantContext) {
+    const scope = buildAdminRoleScope(companyId, ctx);
+
     const role = await AdminRole.create({
       name: payload.name.trim(),
       description: payload.description?.trim() || "",
       permissions: [...new Set(payload.permissions.filter(Boolean))],
-      company: new Types.ObjectId(companyId.toString()),
+      ...scope,
     });
 
     return role.toJSON();
@@ -85,11 +117,14 @@ export class AdminRoleService {
   static async updateRole(
     roleId: string,
     payload: Partial<IRolePayload> & { isActive?: boolean },
-    companyId: CompanyRef
+    companyId: CompanyRef,
+    ctx?: ITenantContext
   ) {
+    const scope = buildAdminRoleScope(companyId, ctx);
+
     const role = await AdminRole.findOne({
       _id: new Types.ObjectId(roleId),
-      company: new Types.ObjectId(companyId.toString()),
+      ...scope,
       isDeleted: false,
     }).exec();
 
@@ -122,11 +157,13 @@ export class AdminRoleService {
     return role.toJSON();
   }
 
-  static async deactivateRole(roleId: string, companyId: CompanyRef) {
+  static async deactivateRole(roleId: string, companyId: CompanyRef, ctx?: ITenantContext) {
+    const scope = buildAdminRoleScope(companyId, ctx);
+
     const role = await AdminRole.findOneAndUpdate(
       {
         _id: new Types.ObjectId(roleId),
-        company: new Types.ObjectId(companyId.toString()),
+        ...scope,
         isDeleted: false,
       },
       {
@@ -144,9 +181,11 @@ export class AdminRoleService {
     return role.toJSON();
   }
 
-  static async listAccounts(companyId: CompanyRef) {
+  static async listAccounts(companyId: CompanyRef, ctx?: ITenantContext) {
+    const scope = buildAdminAccountScope(companyId, ctx);
+
     return User.find({
-      company: new Types.ObjectId(companyId.toString()),
+      ...scope,
       role: { $in: [...ADMIN_ACCOUNT_ROLES] },
       adminRole: { $ne: null },
       isDeleted: false,
@@ -158,10 +197,16 @@ export class AdminRoleService {
       .exec();
   }
 
-  static async createAccount(payload: IAccountPayload, companyId: CompanyRef, createdBy: Types.ObjectId) {
+  static async createAccount(
+    payload: IAccountPayload,
+    companyId: CompanyRef,
+    createdBy: Types.ObjectId,
+    ctx?: ITenantContext
+  ) {
+    const accountScope = buildAdminAccountScope(companyId, ctx);
     const adminRole = await AdminRole.findOne({
       _id: new Types.ObjectId(payload.adminRole),
-      company: new Types.ObjectId(companyId.toString()),
+      ...buildAdminRoleScope(companyId, ctx),
       isDeleted: false,
       isActive: true,
     }).lean<IAdminRoleDocument>();
@@ -187,11 +232,12 @@ export class AdminRoleService {
       password: payload.password,
       role: "ADMIN",
       company: new Types.ObjectId(companyId.toString()),
+      ...(accountScope.branch ? { branch: accountScope.branch } : {}),
       permissions: adminRole.permissions,
       adminRole: adminRole._id,
     });
 
-    return User.findById(user._id)
+    return User.findById(user._id as Types.ObjectId)
       .select("-password")
       .populate("adminRole", "name permissions isActive")
       .lean()
@@ -201,11 +247,14 @@ export class AdminRoleService {
   static async updateAccount(
     userId: string,
     payload: Partial<IAccountPayload> & { isActive?: boolean },
-    companyId: CompanyRef
+    companyId: CompanyRef,
+    ctx?: ITenantContext
   ) {
+    const scope = buildAdminAccountScope(companyId, ctx);
+
     const user = await User.findOne({
       _id: new Types.ObjectId(userId),
-      company: new Types.ObjectId(companyId.toString()),
+      ...scope,
       isDeleted: false,
       role: { $in: [...ADMIN_ACCOUNT_ROLES] },
     }).exec();
@@ -225,7 +274,7 @@ export class AdminRoleService {
     if (payload.adminRole) {
       const adminRole = await AdminRole.findOne({
         _id: new Types.ObjectId(payload.adminRole),
-        company: new Types.ObjectId(companyId.toString()),
+        ...buildAdminRoleScope(companyId, ctx),
         isDeleted: false,
         isActive: true,
       }).lean<IAdminRoleDocument>();
@@ -240,17 +289,24 @@ export class AdminRoleService {
 
     await user.save();
 
-    return User.findById(user._id)
+    return User.findById(user._id as Types.ObjectId)
       .select("-password")
       .populate("adminRole", "name permissions isActive")
       .lean()
       .exec();
   }
 
-  static async deleteAccount(userId: string, deletedBy: Types.ObjectId, companyId: CompanyRef) {
+  static async deleteAccount(
+    userId: string,
+    deletedBy: Types.ObjectId,
+    companyId: CompanyRef,
+    ctx?: ITenantContext
+  ) {
+    const scope = buildAdminAccountScope(companyId, ctx);
+
     const user = await User.findOne({
       _id: new Types.ObjectId(userId),
-      company: new Types.ObjectId(companyId.toString()),
+      ...scope,
       isDeleted: false,
       role: { $in: [...ADMIN_ACCOUNT_ROLES] },
     }).exec();
