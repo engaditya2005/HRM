@@ -83,7 +83,7 @@ function validateEnv(): EnvConfig {
   const result = envSchema.safeParse(process.env);
 
   if (!result.success) {
-    console.error("❌  Environment validation failed:");
+    console.error("Environment validation failed:");
     console.error(
       result.error.issues
         .map((i) => `   • ${i.path.join(".")}: ${i.message}`)

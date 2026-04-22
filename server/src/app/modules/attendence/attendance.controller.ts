@@ -41,7 +41,7 @@ export class AttendanceController {
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
-      employee.company.toString() !== loggedInUser.company?.toString()
+      employee.company?.toString() !== loggedInUser.company?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
@@ -80,7 +80,7 @@ export class AttendanceController {
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
-      employee.company.toString() !== loggedInUser.company?.toString()
+      employee.company?.toString() !== loggedInUser.company?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
@@ -371,7 +371,7 @@ export class AttendanceController {
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
-      employee.company.toString() !== loggedInUser.company?.toString()
+      employee.company?.toString() !== loggedInUser.company?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
@@ -410,7 +410,7 @@ export class AttendanceController {
 
     if (
       loggedInUser.role !== "SUPER_ADMIN" &&
-      employee.company.toString() !== loggedInUser.company?.toString()
+      employee.company?.toString() !== loggedInUser.company?.toString()
     ) {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
     }
