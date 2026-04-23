@@ -559,9 +559,19 @@ const EmployeeList = () => {
               ? staffEditingUser.employee._id
               : staffEditingUser.employee;
           if (employeeId) {
+            const nameParts = staffForm.name.trim().split(/\s+/);
+            const firstName = nameParts[0];
+            const rawLastName = nameParts.slice(1).join(" ");
+            const existingEmp = typeof staffEditingUser?.employee === "object" ? (staffEditingUser?.employee as any) : null;
+            const lastName = rawLastName.length >= 2 ? rawLastName : (existingEmp?.lastName || "NA");
+
             await patchEmployeeMutation.mutateAsync({
               employeeId,
               body: {
+                firstName,
+                lastName,
+                email: staffForm.email,
+                phone: staffForm.phone || undefined,
                 department: staffForm.department || undefined,
                 designation: staffForm.designation || undefined,
                 joiningDate: staffForm.joiningDate || undefined,
@@ -579,6 +589,7 @@ const EmployeeList = () => {
       setShowCreateStaffModal(false);
       setStaffEditingUser(null);
       resetStaffForm();
+      void employeesQuery.refetch();
     } catch {
       toast.error(
         isEditing ? "Failed to update staff" : "Failed to create staff",

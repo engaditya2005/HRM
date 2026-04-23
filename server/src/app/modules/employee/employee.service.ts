@@ -190,6 +190,7 @@ export class EmployeeService {
     const flatFields = [
       "firstName",
       "lastName",
+      "email",
       "phone",
       "gender",
       "employmentType",
