@@ -415,9 +415,17 @@ const EmployeeList = () => {
   };
 
   const fetchUserForEmployee = async (employee: Employee) => {
-    const userRecord = await findUserByEmployeeEmailMutation.mutateAsync(
+    // Try by email first
+    let userRecord = await findUserByEmployeeEmailMutation.mutateAsync(
       employee.email,
     );
+
+    // Fallback: If email got out of sync, try finding the user by firstName
+    if (!userRecord) {
+      userRecord = await findUserByEmployeeEmailMutation.mutateAsync(
+        employee.firstName,
+      );
+    }
 
     if (!userRecord) {
       throw new Error("Could not find user for this employee");
