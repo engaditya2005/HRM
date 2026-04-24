@@ -31,8 +31,8 @@ type AttendanceRecord = Attendance & {
   department?: EntityRef<Department>;
   breaks?: Array<{
     _id?: string;
-    startTime?: string;
-    endTime?: string;
+    breakIn?: string;
+    breakOut?: string;
     duration?: number;
   }>;
   totalBreakUsed?: number;
@@ -40,6 +40,10 @@ type AttendanceRecord = Attendance & {
   breakDuration?: number;
   lateMinutes?: number;
   notes?: string;
+  punches?: Array<{
+    punchType: "IN" | "OUT";
+    time: string;
+  }>;
 };
 
 const AttendanceList = () => {
@@ -343,8 +347,12 @@ const AttendanceList = () => {
       "Employee Name",
       "Department",
       "Date",
-      "Check In",
-      "Check Out",
+      "In 1",
+      "Out 1",
+      "In 2",
+      "Out 2",
+      "In 3",
+      "Out 3",
       "Break Sessions",
       "Total Break (min)",
       "Allowed Break (min)",
@@ -355,16 +363,49 @@ const AttendanceList = () => {
       "Notes",
     ];
 
+    const getInAndOutPairs = (r: AttendanceRecord) => {
+      const pairs: Array<{ in: string; out: string }> = [];
+      if (r.punches && r.punches.length > 0) {
+        let currentIn: string | null = null;
+        for (const p of r.punches) {
+          if (p.punchType === "IN") {
+            currentIn = p.time;
+          } else if (p.punchType === "OUT" && currentIn) {
+            pairs.push({ in: currentIn || "", out: p.time || "" });
+            currentIn = null;
+          }
+        }
+        if (currentIn) pairs.push({ in: currentIn, out: "" });
+      } else if (r.checkIn) {
+        const breaks = r.breaks || [];
+        let currentIn: string | null = r.checkIn;
+        for (const b of breaks) {
+          if (b.breakIn) {
+            pairs.push({ in: currentIn || "", out: b.breakIn || "" });
+            currentIn = b.breakOut || null;
+          }
+        }
+        if (currentIn) {
+          pairs.push({ in: currentIn, out: r.checkOut || "" });
+        }
+      }
+      return pairs;
+    };
+
     const toRowData = (r: AttendanceRecord) => {
       const empName = getEmpName(r);
       const empCode = getEmpCode(r);
       const dept =
         typeof r.department === "object" ? (r.department?.name ?? "-") : "-";
       const date = r.date ? format(new Date(r.date), "dd MMM yyyy") : "-";
-      const checkIn = r.checkIn ? format(new Date(r.checkIn), "hh:mm a") : "-";
-      const checkOut = r.checkOut
-        ? format(new Date(r.checkOut), "hh:mm a")
-        : "-";
+
+      const pairs = getInAndOutPairs(r);
+      const in1 = pairs[0]?.in ? format(new Date(pairs[0].in), "hh:mm a") : "-";
+      const out1 = pairs[0]?.out ? format(new Date(pairs[0].out), "hh:mm a") : "-";
+      const in2 = pairs[1]?.in ? format(new Date(pairs[1].in), "hh:mm a") : "-";
+      const out2 = pairs[1]?.out ? format(new Date(pairs[1].out), "hh:mm a") : "-";
+      const in3 = pairs[2]?.in ? format(new Date(pairs[2].in), "hh:mm a") : "-";
+      const out3 = pairs[2]?.out ? format(new Date(pairs[2].out), "hh:mm a") : "-";
 
       // Break data
       const breaksArr = r.breaks ?? [];
@@ -385,8 +426,7 @@ const AttendanceList = () => {
         empName,
         dept,
         date,
-        checkIn,
-        checkOut,
+        in1, out1, in2, out2, in3, out3,
         breakSessions,
         totalBreakUsed,
         allowedBreak,
@@ -439,8 +479,12 @@ const AttendanceList = () => {
         <td>${esc(d.empName)}</td>
         <td>${esc(d.dept)}</td>
         <td>${esc(d.date)}</td>
-        <td>${esc(d.checkIn)}</td>
-        <td>${esc(d.checkOut)}</td>
+        <td>${esc(d.in1)}</td>
+        <td>${esc(d.out1)}</td>
+        <td>${esc(d.in2)}</td>
+        <td>${esc(d.out2)}</td>
+        <td>${esc(d.in3)}</td>
+        <td>${esc(d.out3)}</td>
         <td style="text-align:center">${esc(d.breakSessions)}</td>
         <td style="text-align:center">${esc(d.totalBreakUsed)}</td>
         <td style="text-align:center">${esc(d.allowedBreak)}</td>
@@ -855,9 +899,7 @@ const AttendanceList = () => {
             <div>
               <p className="text-2xl font-bold text-orange-600">
                 {
-                  attendances.filter(
-                    (a: Attendance) => a.checkIn && !a.checkOut,
-                  ).length
+                  attendances.filter((a: Attendance) => a.status === "MCO").length
                 }
               </p>
               <p
@@ -964,16 +1006,7 @@ const AttendanceList = () => {
                               : "-"}
                           </td>
                           <td className="py-2.5 px-3">
-                            {record.checkIn && !record.checkOut ? (
-                              <span
-                                title="Missed Checkout"
-                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300 cursor-help"
-                              >
-                                MCO
-                              </span>
-                            ) : (
-                              getStatusBadge(record.status)
-                            )}
+                            {getStatusBadge(record.status)}
                           </td>
                         </tr>
                       );

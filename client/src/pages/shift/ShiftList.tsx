@@ -725,7 +725,7 @@ const ShiftList = () => {
                         <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-slate-100 dark:border-slate-800 animate-fadeIn">
                             <div className="flex items-center justify-between mb-2">
                                 <p className="text-sm font-bold text-slate-700 dark:text-slate-300">Shift Slots</p>
-                                {slots.length < 4 && (
+                                {slots.length < 3 && (
                                     <Button
                                         type="button"
                                         variant="ghost"
@@ -783,7 +783,9 @@ const ShiftList = () => {
 
                     <div className="grid grid-cols-2 gap-4">
                         <Input label="Grace Period (minutes)" type="number" error={errors.gracePeriodMinutes?.message} {...register('gracePeriodMinutes', { valueAsNumber: true })} />
-                        <Input label="Break Duration (minutes)" type="number" error={errors.breakDurationMinutes?.message} {...register('breakDurationMinutes', { valueAsNumber: true })} />
+                        {selectedTab === 'Regular' && (
+                            <Input label="Break Duration (minutes)" type="number" error={errors.breakDurationMinutes?.message} {...register('breakDurationMinutes', { valueAsNumber: true })} />
+                        )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
