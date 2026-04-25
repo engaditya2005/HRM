@@ -587,7 +587,9 @@ const ShiftList = () => {
             render: (s: Shift) => (
                 <div className="flex items-center gap-2">
                     <Coffee className="w-4 h-4 text-slate-400" />
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{s.breakDurationMinutes} min</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                        {s.type === 'Break' ? '-' : `${s.breakDurationMinutes} min`}
+                    </span>
                 </div>
             ),
         },

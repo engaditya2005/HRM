@@ -408,10 +408,29 @@ const AttendanceList = () => {
       const out3 = pairs[2]?.out ? format(new Date(pairs[2].out), "hh:mm a") : "-";
 
       // Break data
-      const breaksArr = r.breaks ?? [];
-      const breakSessions = breaksArr.length;
-      const totalBreakUsed = r.totalBreakUsed ?? 0;
-      const allowedBreak = r.shiftBreakAllowance ?? r.breakDuration ?? 0;
+      let breakSessions = 0;
+      let totalBreakUsed = 0;
+      let allowedBreak = 0;
+
+      const isBreakShift = r.punches && r.punches.length > 0;
+      if (isBreakShift) {
+        const pairs = getInAndOutPairs(r);
+        for (let i = 0; i < pairs.length - 1; i++) {
+          const currentOut = pairs[i].out;
+          const nextIn = pairs[i + 1].in;
+          if (currentOut && nextIn) {
+            breakSessions++;
+          }
+        }
+        totalBreakUsed = r.breakDuration ?? 0;
+        allowedBreak = r.shiftBreakAllowance ?? 0;
+      } else {
+        const breaksArr = r.breaks ?? [];
+        breakSessions = breaksArr.length;
+        totalBreakUsed = r.totalBreakUsed ?? 0;
+        allowedBreak = r.shiftBreakAllowance ?? r.breakDuration ?? 0;
+      }
+      
       const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
 
       const workingHours =

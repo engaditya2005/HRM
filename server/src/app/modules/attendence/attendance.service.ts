@@ -305,24 +305,50 @@ export class AttendanceService {
        const [sh, sm] = shift.startTime.split(":").map(Number);
        const [eh, em] = shift.endTime.split(":").map(Number);
        const shiftBreak = shift.breakDurationMinutes || 0;
-       standardHours = ((eh * 60 + em) - (sh * 60 + sm) - shiftBreak) / 60;
+       let totalMins = (eh * 60 + em) - (sh * 60 + sm);
+       if (totalMins < 0) totalMins += 24 * 60; // Handle night shifts
+       standardHours = Math.max(0, totalMins - shiftBreak) / 60;
+       if (standardHours === 0 && totalMins > 0) standardHours = totalMins / 60; // Fallback if break >= shift duration
     }
 
     const overtimeHours = totalHours > standardHours ? totalHours - standardHours : 0;
     let status = attendance.status;
     if (isFinalCheckout) {
-       if (totalHours < 4) status = "Half-Day";
-       if (totalHours === 0) status = "Absent";
+       if (isBreakShift) {
+          if (totalHours === 0) {
+             status = "Absent";
+          } else if (status === "Half-Day") {
+             status = "Present";
+          }
+       } else {
+          if (totalHours < (standardHours / 2)) status = "Half-Day";
+          if (totalHours === 0) status = "Absent";
+       }
+    }
+
+    let allowedBreakMinutes = shift?.breakDurationMinutes || 0;
+    if (isBreakShift && shift?.slots && shift.slots.length > 1) {
+       allowedBreakMinutes = 0;
+       for (let i = 0; i < shift.slots.length - 1; i++) {
+           const currentSlot = shift.slots[i];
+           const nextSlot = shift.slots[i + 1];
+           if (currentSlot.endTime && nextSlot.startTime) {
+               const [eh, em] = currentSlot.endTime.split(":").map(Number);
+               const [sh, sm] = nextSlot.startTime.split(":").map(Number);
+               let diff = (sh * 60 + sm) - (eh * 60 + em);
+               if (diff < 0) diff += 24 * 60;
+               allowedBreakMinutes += diff;
+           }
+       }
     }
 
     const updateData: any = {
       punches: allPunches,
       totalHours,
       breakDuration,
+      shiftBreakAllowance: allowedBreakMinutes,
       overtimeHours,
       status,
-      checkOutLocation: payload.checkOutLocation,
-      checkOutMethod: payload.checkOutMethod || "Web",
     };
 
     if (isFinalCheckout) {
