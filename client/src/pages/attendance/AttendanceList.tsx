@@ -363,11 +363,21 @@ const AttendanceList = () => {
       "Notes",
     ];
 
+    // A record is a Break Shift only if it has OUT punches AND no breaks[] entries.
+    // Normal shift records always have at least 1 punch (the initial check-in),
+    // so we cannot use punches.length > 0 alone as the discriminator.
+    const isBreakShiftRecord = (r: AttendanceRecord): boolean => {
+      const hasOutPunch = (r.punches || []).some((p) => p.punchType === "OUT");
+      const hasBreaksArray = (r.breaks || []).length > 0;
+      return hasOutPunch && !hasBreaksArray;
+    };
+
     const getInAndOutPairs = (r: AttendanceRecord) => {
       const pairs: Array<{ in: string; out: string }> = [];
-      if (r.punches && r.punches.length > 0) {
+      if (isBreakShiftRecord(r)) {
+        // Break Shift: use punches (IN/OUT/IN/OUT...)
         let currentIn: string | null = null;
-        for (const p of r.punches) {
+        for (const p of r.punches!) {
           if (p.punchType === "IN") {
             currentIn = p.time;
           } else if (p.punchType === "OUT" && currentIn) {
@@ -377,6 +387,7 @@ const AttendanceList = () => {
         }
         if (currentIn) pairs.push({ in: currentIn, out: "" });
       } else if (r.checkIn) {
+        // Normal Shift: use checkIn/checkOut + breaks[]
         const breaks = r.breaks || [];
         let currentIn: string | null = r.checkIn;
         for (const b of breaks) {
@@ -412,12 +423,12 @@ const AttendanceList = () => {
       let totalBreakUsed = 0;
       let allowedBreak = 0;
 
-      const isBreakShift = r.punches && r.punches.length > 0;
-      if (isBreakShift) {
-        const pairs = getInAndOutPairs(r);
-        for (let i = 0; i < pairs.length - 1; i++) {
-          const currentOut = pairs[i].out;
-          const nextIn = pairs[i + 1].in;
+      if (isBreakShiftRecord(r)) {
+        // Break Shift: gaps between consecutive OUT→IN punches are breaks
+        const bsPairs = getInAndOutPairs(r);
+        for (let i = 0; i < bsPairs.length - 1; i++) {
+          const currentOut = bsPairs[i].out;
+          const nextIn = bsPairs[i + 1].in;
           if (currentOut && nextIn) {
             breakSessions++;
           }
@@ -425,8 +436,10 @@ const AttendanceList = () => {
         totalBreakUsed = r.breakDuration ?? 0;
         allowedBreak = r.shiftBreakAllowance ?? 0;
       } else {
+        // Normal Shift: use the breaks[] array
         const breaksArr = r.breaks ?? [];
-        breakSessions = breaksArr.length;
+        // Count only completed breaks (breakOut exists)
+        breakSessions = breaksArr.filter((b) => b.breakIn).length;
         totalBreakUsed = r.totalBreakUsed ?? 0;
         allowedBreak = r.shiftBreakAllowance ?? r.breakDuration ?? 0;
       }
