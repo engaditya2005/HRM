@@ -97,6 +97,9 @@ api.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         tokenStorage.clearTokens();
+        
+        // Ensure user is redirected to login page if refresh fails
+        window.location.href = '/login';
 
         return Promise.reject(refreshError);
       } finally {
