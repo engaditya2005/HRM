@@ -499,6 +499,13 @@ export interface LeaveType {
   applicableBranches: EntityRef<Branch>[];
   isAllBranches: boolean;
   status: 'Active' | 'Inactive';
+  monthlyAccrual: number;
+  monthlyCap: number | null;
+  sandwichRule: boolean;
+  allowNegativeBalance: boolean;
+  carryForward: boolean;
+  maxCarryForward: number | null;
+  isPaid: boolean;
   createdAt: string;
 }
 
@@ -533,6 +540,9 @@ export interface Leave {
   approvalComment?: string;
   isHalfDay?: boolean;
   halfDayType?: 'First-Half' | 'Second-Half';
+  isLWP?: boolean;
+  lwpDays?: number;
+  adminOverride?: boolean;
   createdAt: string;
 }
 

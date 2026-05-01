@@ -240,10 +240,15 @@ const LeaveList = () => {
             {format(new Date(leave.startDate), 'dd MMM')} -{' '}
             {format(new Date(leave.endDate), 'dd MMM yyyy')}
           </p>
-          <p className="text-xs text-slate-500 font-medium">
-            {leave.totalDays} day{leave.totalDays > 1 ? 's' : ''}
-            {leave.isHalfDay && ' (Half Day)'}
-          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <p className="text-xs text-slate-500 font-medium">
+              {leave.totalDays} day{leave.totalDays > 1 ? 's' : ''}
+              {leave.isHalfDay && ' (Half Day)'}
+            </p>
+            {leave.isLWP && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-danger/10 text-danger uppercase">LWP</span>
+            )}
+          </div>
         </div>
       ),
     },
@@ -297,10 +302,24 @@ const LeaveList = () => {
     (col) => col.key !== 'employee' && col.key !== 'actions'
   );
 
-  const leaveTypeOptions = leaveTypes.map((lt) => ({
-    value: lt._id,
-    label: `${lt.name} (${lt.code})`,
-  }));
+  const leaveTypeOptions = hasRole('EMPLOYEE')
+    ? [
+        { value: 'LWP', label: 'LWP' },
+        ...leaveBalance.map((bal) => {
+          const ltId = typeof bal.leaveType === 'object' ? (bal.leaveType as any)._id : bal.leaveType;
+          return {
+            value: ltId,
+            label: `${getBalanceLeaveTypeName(bal)} (Balance: ${bal.remainingLeaves}/${bal.totalLeaves})`,
+          };
+        }),
+      ]
+    : [
+        { value: 'LWP', label: 'LWP' },
+        ...leaveTypes.map((lt) => ({
+          value: lt._id,
+          label: `${lt.name} (${lt.code})`,
+        })),
+      ];
 
   return (
     <div className="space-y-6">

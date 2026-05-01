@@ -21,7 +21,7 @@ router.post(
   validateRequest(
     z.object({
       body: z.object({
-        leaveType: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+        leaveType: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val) || val === "LWP", {
           message: "Invalid leave type ID",
         }),
         startDate: z.string(),
@@ -63,6 +63,41 @@ router.patch(
 /* ============================= */
 /*     ADMIN ROUTES              */
 /* ============================= */
+
+// Get employee's leave balance
+router.get(
+  "/balance/employee/:employeeId",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        employeeId: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid employee ID",
+        }),
+      }),
+    })
+  ),
+  LeaveController.getEmployeeLeaveBalance
+);
+
+// Update leave balance
+router.patch(
+  "/balance/:id",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        id: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid balance ID",
+        }),
+      }),
+      body: z.object({
+        totalLeaves: z.number().min(0),
+      }),
+    })
+  ),
+  LeaveController.updateLeaveBalance
+);
 
 // Get all leaves
 router.get(

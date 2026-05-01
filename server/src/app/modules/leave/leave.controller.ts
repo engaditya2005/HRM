@@ -143,6 +143,48 @@ export class LeaveController {
   });
 
   /* =============================
+          GET EMPLOYEE LEAVE BALANCE (ADMIN)
+     ============================= */
+  static getEmployeeLeaveBalance = catchAsync(async (req, res) => {
+    const { employeeId } = req.params;
+    const { year } = req.query;
+
+    const balance = await LeaveService.getLeaveBalance(
+      employeeId as any,
+      year ? Number(year) : undefined
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Employee leave balance fetched successfully",
+      data: balance,
+    });
+  });
+
+  /* =============================
+          UPDATE LEAVE BALANCE (ADMIN)
+     ============================= */
+  static updateLeaveBalance = catchAsync(async (req, res) => {
+    const { id } = req.params;
+    const { totalLeaves } = req.body;
+    const loggedInUser = res.locals.user;
+
+    const balance = await LeaveService.updateLeaveBalance(
+      id as any,
+      totalLeaves,
+      loggedInUser._id
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Leave balance updated successfully",
+      data: balance,
+    });
+  });
+
+  /* =============================
           GET LEAVE BY ID
      ============================= */
   static getLeaveById = catchAsync(async (req, res) => {

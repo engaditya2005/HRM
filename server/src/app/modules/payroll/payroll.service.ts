@@ -1,6 +1,7 @@
 import Payroll, { IPayroll } from "./payroll.model";
 import Employee from "../employee/employee.model";
 import Attendance from "../attendence/attendance.model";
+import Leave from "../leave/leave.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
@@ -76,6 +77,25 @@ export class PayrollService {
       }
     });
 
+    // Fetch LWP leaves in this month
+    const lwpLeaves = await Leave.find({
+      employee: employeeId,
+      status: "Approved",
+      isLWP: true,
+    }).lean();
+
+    let extraLwpDays = 0;
+    lwpLeaves.forEach((leave) => {
+      const leaveStart = new Date(leave.startDate);
+      // Simplify: if the leave starts in this month, add its LWP days
+      if (leaveStart.getFullYear() === year && leaveStart.getMonth() + 1 === month) {
+        extraLwpDays += leave.lwpDays || 0;
+      }
+    });
+
+    paidLeaves = Math.max(0, paidLeaves - extraLwpDays);
+    const totalUnpaidDays = lop + extraLwpDays;
+
     const totalWorkingDays = payPeriodEnd.getDate();
 
     // Calculate salary components
@@ -103,7 +123,7 @@ export class PayrollService {
 
     // Calculate per day salary and apply LOP
     const perDaySalary = grossEarnings / totalWorkingDays;
-    const lopDeduction = Math.round(perDaySalary * lop);
+    const lopDeduction = Math.round(perDaySalary * totalUnpaidDays);
 
     const netSalary = grossEarnings - totalDeductions - lopDeduction;
 
@@ -137,7 +157,7 @@ export class PayrollService {
       netSalary,
       totalWorkingDays,
       daysWorked,
-      lop,
+      lop: totalUnpaidDays,
       paidLeaves,
       holidays,
       generatedBy,

@@ -110,7 +110,6 @@ const AdminAccessPanel = () => {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [editingRole, setEditingRole] = useState<AdminRoleItem | null>(null);
   const [editingAccount, setEditingAccount] = useState<AdminAccountItem | null>(null);
-  const [deletingRole, setDeletingRole] = useState<AdminRoleItem | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<AdminAccountItem | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -274,12 +273,10 @@ const AdminAccessPanel = () => {
     setShowAccountModal(true);
   };
 
-  const confirmDeleteRole = async () => {
-    if (!deletingRole) return;
+  const confirmDeleteRole = async (role: AdminRoleItem) => {
     try {
-      await api.delete(API_ROUTES.ADMIN_ACCESS.ROLE_BY_ID(deletingRole._id));
-      toast.success("Admin role deactivated");
-      setDeletingRole(null);
+      await api.delete(API_ROUTES.ADMIN_ACCESS.ROLE_BY_ID(role._id));
+      toast.success("Admin role deleted");
       loadData();
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, "Role delete failed"));
@@ -442,7 +439,7 @@ const AdminAccessPanel = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeletingRole(role)}
+                        onClick={() => confirmDeleteRole(role)}
                         className="p-2 rounded-lg hover:bg-red-50 text-red-500"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -676,22 +673,7 @@ const AdminAccessPanel = () => {
         </form>
       </Modal>
 
-      <Modal
-        isOpen={!!deletingRole}
-        onClose={() => setDeletingRole(null)}
-        title="Deactivate Role"
-        size="sm"
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            Deactivating "{deletingRole?.name}" will hide it from the create account dropdown.
-          </p>
-          <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => setDeletingRole(null)}>Cancel</Button>
-            <Button variant="danger" onClick={confirmDeleteRole}>Deactivate</Button>
-          </div>
-        </div>
-      </Modal>
+
 
       <Modal
         isOpen={!!deletingAccount}

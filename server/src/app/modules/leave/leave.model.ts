@@ -9,8 +9,8 @@ export interface ILeave extends Document {
   company: mongoose.Types.ObjectId;
   branch?: mongoose.Types.ObjectId;
 
-  // Reference to dynamic LeaveType created by admin
-  leaveType: mongoose.Types.ObjectId;
+  // Reference to dynamic LeaveType created by admin (Optional for hardcoded LWP)
+  leaveType?: mongoose.Types.ObjectId;
   leaveTypeName?: string; // denormalized for display
 
   startDate: Date;
@@ -21,6 +21,11 @@ export interface ILeave extends Document {
 
   reason: string;
   attachments?: string[];
+
+  // Payroll / Policy tracking
+  isLWP: boolean;
+  lwpDays: number;
+  adminOverride: boolean;
 
   // Approval
   status: "Pending" | "Approved" | "Rejected" | "Cancelled";
@@ -62,7 +67,7 @@ const leaveSchema = new Schema<ILeave>(
     leaveType: {
       type: Schema.Types.ObjectId,
       ref: "LeaveType",
-      required: [true, "Leave type is required"],
+      required: false,
     },
     leaveTypeName: {
       type: String,
@@ -98,6 +103,19 @@ const leaveSchema = new Schema<ILeave>(
       maxlength: 1000,
     },
     attachments: [String],
+
+    isLWP: {
+      type: Boolean,
+      default: false,
+    },
+    lwpDays: {
+      type: Number,
+      default: 0,
+    },
+    adminOverride: {
+      type: Boolean,
+      default: false,
+    },
 
     // Approval
     status: {

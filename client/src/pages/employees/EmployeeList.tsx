@@ -8,6 +8,7 @@ import {
   EyeOff,
   Download,
   UserPlus,
+  Calendar,
 } from "lucide-react";
 import {
   Button,
@@ -23,6 +24,7 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "../../store/authStore";
 import { format } from "date-fns";
 import { useEmployeeApi } from "../../hooks/employee/useEmployeeApi";
+import { LeaveBalanceModal } from "./LeaveBalanceModal";
 
 const EMPLOYMENT_TYPES = [
   "full-time",
@@ -79,6 +81,10 @@ const EmployeeList = () => {
     status: "",
     employmentType: "",
   });
+  const [leaveBalanceModal, setLeaveBalanceModal] = useState<{
+    open: boolean;
+    employee: Employee | null;
+  }>({ open: false, employee: null });
   const [showCreateStaffModal, setShowCreateStaffModal] = useState(false);
   const [staffEditingUser, setStaffEditingUser] = useState<User | null>(null);
   const [staffViewUser, setStaffViewUser] = useState<User | null>(null);
@@ -728,7 +734,19 @@ const EmployeeList = () => {
               <Edit className="w-4 h-4" />
             </button>
           )}
-          {hasRole("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN") && (
+          {canManageStaff && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setLeaveBalanceModal({ open: true, employee });
+              }}
+              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-amber-500 transition-colors"
+              title="Manage Leaves"
+            >
+              <Calendar className="w-4 h-4" />
+            </button>
+          )}
+          {hasPermission("EMPLOYEE_DELETE") && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -1447,6 +1465,13 @@ const EmployeeList = () => {
           </div>
         </div>
       </Modal>
+
+      <LeaveBalanceModal
+        isOpen={leaveBalanceModal.open}
+        onClose={() => setLeaveBalanceModal({ open: false, employee: null })}
+        employeeId={leaveBalanceModal.employee?._id || null}
+        employeeName={leaveBalanceModal.employee ? `${leaveBalanceModal.employee.firstName} ${leaveBalanceModal.employee.lastName}` : ''}
+      />
     </div>
   );
 };

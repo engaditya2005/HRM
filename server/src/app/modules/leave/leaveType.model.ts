@@ -15,6 +15,15 @@ export interface ILeaveType extends Document {
   status: "Active" | "Inactive";
   createdBy: mongoose.Types.ObjectId;
   isDeleted: boolean;
+
+  // Advanced Policy Fields
+  monthlyAccrual: number;                // e.g. 1.25 per month
+  monthlyCap: number | null;             // e.g. max 2 leaves per month
+  sandwichRule: boolean;                 // true = weekends between leaves are counted
+  allowNegativeBalance: boolean;         // true = can apply even if balance is 0
+  carryForward: boolean;                 // true = unused leaves carry over
+  maxCarryForward: number | null;        // limit on carried over leaves
+  isPaid: boolean;                       // true = Paid Leave, false = LWP (Leave Without Pay)
 }
 
 /* ============================= */
@@ -74,6 +83,35 @@ const leaveTypeSchema = new Schema<ILeaveType>(
     isDeleted: {
       type: Boolean,
       default: false,
+    },
+    // Advanced Policy Fields
+    monthlyAccrual: {
+      type: Number,
+      default: 0,
+    },
+    monthlyCap: {
+      type: Number,
+      default: null,
+    },
+    sandwichRule: {
+      type: Boolean,
+      default: false,
+    },
+    allowNegativeBalance: {
+      type: Boolean,
+      default: false,
+    },
+    carryForward: {
+      type: Boolean,
+      default: false,
+    },
+    maxCarryForward: {
+      type: Number,
+      default: null,
+    },
+    isPaid: {
+      type: Boolean,
+      default: true,
     },
   },
   {

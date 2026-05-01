@@ -26,6 +26,13 @@ const leaveTypeSchema = z.object({
   description: z.string().optional(),
   isAllBranches: z.boolean(),
   status: z.enum(['Active', 'Inactive']),
+  monthlyAccrual: z.number().min(0, 'Must be 0 or more'),
+  monthlyCap: z.number().nullable().optional(),
+  sandwichRule: z.boolean(),
+  allowNegativeBalance: z.boolean(),
+  carryForward: z.boolean(),
+  maxCarryForward: z.number().nullable().optional(),
+  isPaid: z.boolean(),
 });
 
 type LeaveTypeForm = z.infer<typeof leaveTypeSchema>;
@@ -51,7 +58,15 @@ const LeaveTypeList = () => {
     setValue,
   } = useForm<LeaveTypeForm>({
     resolver: zodResolver(leaveTypeSchema),
-    defaultValues: { isAllBranches: true, status: 'Active' },
+    defaultValues: { 
+      isAllBranches: true, 
+      status: 'Active',
+      isPaid: true,
+      monthlyAccrual: 0,
+      sandwichRule: false,
+      allowNegativeBalance: false,
+      carryForward: false
+    },
   });
 
   const fetchLeaveTypes = useCallback(async () => {
@@ -73,7 +88,21 @@ const LeaveTypeList = () => {
 
   const openCreate = () => {
     setEditingType(null);
-    reset({ isAllBranches: true, status: 'Active', name: '', code: '', totalLeaves: 0, description: '' });
+    reset({ 
+      isAllBranches: true, 
+      status: 'Active', 
+      name: '', 
+      code: '', 
+      totalLeaves: 0, 
+      description: '',
+      monthlyAccrual: 0,
+      monthlyCap: null as any,
+      sandwichRule: false,
+      allowNegativeBalance: false,
+      carryForward: false,
+      maxCarryForward: null as any,
+      isPaid: true
+    });
     setModalOpen(true);
   };
 
@@ -86,6 +115,13 @@ const LeaveTypeList = () => {
       description: lt.description || '',
       isAllBranches: lt.isAllBranches,
       status: lt.status,
+      monthlyAccrual: lt.monthlyAccrual || 0,
+      monthlyCap: lt.monthlyCap || (null as any),
+      sandwichRule: lt.sandwichRule || false,
+      allowNegativeBalance: lt.allowNegativeBalance || false,
+      carryForward: lt.carryForward || false,
+      maxCarryForward: lt.maxCarryForward || (null as any),
+      isPaid: lt.isPaid ?? true,
     });
     setModalOpen(true);
   };
@@ -371,6 +407,88 @@ const LeaveTypeList = () => {
             error={errors.status?.message}
             {...register('status')}
           />
+
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+            <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-4">Policy Configuration</h4>
+            
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <Input
+                label="Monthly Accrual Rate"
+                type="number"
+                step="0.01"
+                placeholder="e.g. 1.25"
+                error={errors.monthlyAccrual?.message}
+                {...register('monthlyAccrual', { valueAsNumber: true })}
+              />
+              <Input
+                label="Monthly Cap (Optional)"
+                type="number"
+                placeholder="Max per month"
+                error={errors.monthlyCap?.message}
+                {...register('monthlyCap', { setValueAs: (v) => v === '' || v === undefined ? null : Number(v) })}
+              />
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="isPaid"
+                  className="w-4 h-4 rounded border-slate-300 text-primary"
+                  {...register('isPaid')}
+                />
+                <label htmlFor="isPaid" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Is Paid Leave (If unchecked, implies Leave Without Pay)
+                </label>
+              </div>
+              
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="sandwichRule"
+                  className="w-4 h-4 rounded border-slate-300 text-primary"
+                  {...register('sandwichRule')}
+                />
+                <label htmlFor="sandwichRule" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Apply Sandwich Rule (Count weekends/holidays between leaves)
+                </label>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="allowNegativeBalance"
+                  className="w-4 h-4 rounded border-slate-300 text-primary"
+                  {...register('allowNegativeBalance')}
+                />
+                <label htmlFor="allowNegativeBalance" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Allow Negative Balance
+                </label>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="carryForward"
+                  className="w-4 h-4 rounded border-slate-300 text-primary"
+                  {...register('carryForward')}
+                />
+                <label htmlFor="carryForward" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Enable Carry Forward
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-4">
+               <Input
+                label="Max Carry Forward Limit (Optional)"
+                type="number"
+                placeholder="e.g. 5"
+                error={errors.maxCarryForward?.message}
+                {...register('maxCarryForward', { setValueAs: (v) => v === '' || v === undefined ? null : Number(v) })}
+              />
+            </div>
+          </div>
 
           <div className="flex items-center gap-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
             <input

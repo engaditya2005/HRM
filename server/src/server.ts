@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import app from "./app";
 import { startAttendanceCron } from "./app/jobs/attendance.cron";
+import { startLeaveCron } from "./app/modules/leave/leave.cron";
 import { runMigrations } from "./core/database/migration.runner";
 
 dotenv.config();
@@ -17,6 +18,7 @@ async function main() {
 
     // Start Cron Jobs
     startAttendanceCron();
+    startLeaveCron();
 
     // Start Express server
     const PORT = process.env.PORT || 5000;

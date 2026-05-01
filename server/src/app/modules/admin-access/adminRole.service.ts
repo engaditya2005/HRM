@@ -191,6 +191,7 @@ export class AdminRoleService {
       },
       {
         $set: {
+          isDeleted: true,
           isActive: false,
         },
       },

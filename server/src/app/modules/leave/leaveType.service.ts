@@ -173,6 +173,13 @@ export class LeaveTypeService {
       {
         ...payload,
         ...(payload.code ? { code: payload.code.toUpperCase() } : {}),
+        monthlyAccrual: payload.monthlyAccrual,
+        monthlyCap: payload.monthlyCap,
+        sandwichRule: payload.sandwichRule,
+        allowNegativeBalance: payload.allowNegativeBalance,
+        carryForward: payload.carryForward,
+        maxCarryForward: payload.maxCarryForward,
+        isPaid: payload.isPaid,
       },
       { new: true, runValidators: true }
     ).lean();
