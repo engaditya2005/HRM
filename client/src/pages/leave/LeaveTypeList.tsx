@@ -383,7 +383,16 @@ const LeaveTypeList = () => {
             min={1}
             placeholder="e.g. 12"
             error={errors.totalLeaves?.message}
-            {...register('totalLeaves', { valueAsNumber: true })}
+            {...register('totalLeaves', { 
+              valueAsNumber: true,
+              onChange: (e) => {
+                const val = Number(e.target.value);
+                if (!isNaN(val) && val > 0) {
+                  const accrual = Number((val / 12).toFixed(2));
+                  setValue('monthlyAccrual', accrual, { shouldValidate: true, shouldDirty: true });
+                }
+              }
+            })}
           />
 
           <div>
