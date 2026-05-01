@@ -390,6 +390,9 @@ const LeaveTypeList = () => {
                 if (!isNaN(val) && val > 0) {
                   const accrual = Number((val / 12).toFixed(2));
                   setValue('monthlyAccrual', accrual, { shouldValidate: true, shouldDirty: true });
+                  
+                  // Also set Monthly Cap to the same value automatically (editable)
+                  setValue('monthlyCap', Math.ceil(val / 12), { shouldValidate: true, shouldDirty: true });
                 }
               }
             })}
