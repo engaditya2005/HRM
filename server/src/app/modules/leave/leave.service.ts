@@ -272,7 +272,7 @@ export class LeaveService {
     approvedBy: Types.ObjectId,
     approvalComment?: string
   ) {
-    const leave = await Leave.findById(_id);
+    const leave = await Leave.findById(_id).populate("leaveType", "code");
 
     if (!leave) {
       throw new AppError(
@@ -325,6 +325,9 @@ export class LeaveService {
     const startDate = new Date(leave.startDate);
     const endDate = new Date(leave.endDate);
 
+    const leaveCode = leave.leaveType ? (leave.leaveType as any).code : leave.leaveTypeName;
+    const attendanceNote = leave.isHalfDay ? `H-${leaveCode}` : leaveCode;
+
     for (
       let date = new Date(startDate);
       date <= endDate;
@@ -341,6 +344,7 @@ export class LeaveService {
           branch: leave.branch,
           date: dateOnly,
           status: "On-Leave",
+          notes: attendanceNote,
           createdBy: approvedBy,
         },
         { upsert: true, new: true }

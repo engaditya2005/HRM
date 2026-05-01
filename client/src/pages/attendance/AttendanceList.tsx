@@ -287,7 +287,7 @@ const AttendanceList = () => {
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, notes?: string) => {
     const variants: Record<
       string,
       "success" | "danger" | "warning" | "info" | "primary"
@@ -299,8 +299,15 @@ const AttendanceList = () => {
       "On-Leave": "info",
       Holiday: "primary",
       "Week-Off": "primary",
+      MCO: "primary",
     };
-    return <Badge variant={variants[status] || "default"}>{status}</Badge>;
+    
+    let displayStatus = status;
+    if (status === "On-Leave" && notes) {
+      displayStatus = notes; // E.g., 'CL' or 'H-CL'
+    }
+    
+    return <Badge variant={variants[status] || "default"}>{displayStatus}</Badge>;
   };
 
   const exportToExcel = () => {
@@ -662,7 +669,7 @@ const AttendanceList = () => {
         if (
           !hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR", "ADMIN", "SUPER_ADMIN")
         ) {
-          return getStatusBadge(attendance.status);
+          return getStatusBadge(attendance.status, attendance.notes);
         }
         const isUpdating = updatingStatusId === attendance._id;
         const handleStatusChange = async (newStatus: string) => {
@@ -728,7 +735,7 @@ const AttendanceList = () => {
             <option value="Absent">Absent</option>
             <option value="Half-Day">Half-Day</option>
             <option value="Late">Late</option>
-            <option value="On-Leave">On-Leave</option>
+            <option value="On-Leave">{attendance.status === "On-Leave" && attendance.notes ? attendance.notes : "On-Leave"}</option>
             <option value="MCO">MCO</option>
           </select>
         );
