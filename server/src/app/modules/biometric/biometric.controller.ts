@@ -29,11 +29,25 @@ export class BiometricController {
     res.set("Content-Type", "text/plain");
 
     // Format current server time as required by eSSL protocol
+    // const now = new Date();
+    // const pad = (n: number) => String(n).padStart(2, "0");
+    // const timeStr = [
+    //   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    //   `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+    // ].join(" ");
+
     const now = new Date();
+
+    // convert server time → IST
+    const istOffset = 5.5 * 60; // minutes
+    const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+    const istTime = new Date(utc + istOffset * 60000);
+
     const pad = (n: number) => String(n).padStart(2, "0");
+
     const timeStr = [
-      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+      `${istTime.getFullYear()}-${pad(istTime.getMonth() + 1)}-${pad(istTime.getDate())}`,
+      `${pad(istTime.getHours())}:${pad(istTime.getMinutes())}:${pad(istTime.getSeconds())}`,
     ].join(" ");
 
     // eSSL ADMS protocol response format
@@ -114,9 +128,9 @@ export class BiometricController {
           continue;
         }
 
-        const enrollNo     = parts[0].trim();
-        const dateTimeStr  = parts[1].trim(); // "2026-05-02 09:15:30"
-        const state        = parseInt(parts[2].trim(), 10); // 0 = IN, 1 = OUT
+        const enrollNo = parts[0].trim();
+        const dateTimeStr = parts[1].trim(); // "2026-05-02 09:15:30"
+        const state = parseInt(parts[2].trim(), 10); // 0 = IN, 1 = OUT
         const verifyMethod = parseInt(parts[3].trim(), 10); // 1 = Fingerprint
 
         // Validate enrollNo
@@ -200,12 +214,12 @@ export class BiometricController {
 
       const filter: any = {};
       if (deviceSN) filter.deviceSN = deviceSN;
-      if (enrollNo)  filter.enrollNo = enrollNo;
+      if (enrollNo) filter.enrollNo = enrollNo;
       if (processed !== undefined) {
         filter.processed = processed === "true";
       }
 
-      const pageNum  = Math.max(1, parseInt(page as string, 10));
+      const pageNum = Math.max(1, parseInt(page as string, 10));
       const limitNum = Math.min(200, parseInt(limit as string, 10));
 
       const [logs, total] = await Promise.all([
@@ -383,7 +397,7 @@ export class BiometricController {
       const { company, branch, isActive } = req.query;
       const filter: any = {};
       if (company) filter.company = company;
-      if (branch)  filter.branch  = branch;
+      if (branch) filter.branch = branch;
       if (isActive !== undefined) filter.isActive = isActive === "true";
 
       const devices = await BiometricDevice.find(filter)
