@@ -126,7 +126,9 @@ export class BiometricController {
         }
 
         // Parse datetime — replace space with T for ISO format
-        const punchTime = new Date(dateTimeStr.replace(" ", "T"));
+        // 🛑 IMPORTANT: Append +05:30 so Node.js explicitly treats this as Indian Standard Time
+        // Without this, many servers parse "YYYY-MM-DDTHH:mm:ss" as UTC, causing a +5:30 offset in the frontend.
+        const punchTime = new Date(dateTimeStr.replace(" ", "T") + "+05:30");
         if (isNaN(punchTime.getTime())) {
           console.warn(`[eSSL] ⚠️  Invalid datetime "${dateTimeStr}" in line: "${line}"`);
           results.push({ line, skipped: true, reason: "invalid_datetime" });
