@@ -636,31 +636,44 @@ const AttendanceList = () => {
     {
       key: "location",
       header: "Location",
-      render: (attendance: Attendance) => (
-        <div className="flex flex-col gap-1 text-[10px] sm:text-xs">
-          {attendance.checkInLocation && (
-            <div className="flex items-center gap-1 text-green-600 font-medium">
-              <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">
-                In: {attendance.checkInLocation.latitude.toFixed(4)},{" "}
-                {attendance.checkInLocation.longitude.toFixed(4)}
-              </span>
-            </div>
-          )}
-          {attendance.checkOutLocation && (
-            <div className="flex items-center gap-1 text-rose-600 font-medium">
-              <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">
-                Out: {attendance.checkOutLocation.latitude.toFixed(4)},{" "}
-                {attendance.checkOutLocation.longitude.toFixed(4)}
-              </span>
-            </div>
-          )}
-          {!attendance.checkInLocation && !attendance.checkOutLocation && (
-            <span className="text-slate-400">-</span>
-          )}
-        </div>
-      ),
+      render: (attendance: Attendance) => {
+        const inMethod = (attendance as any).checkInMethod;
+        const outMethod = (attendance as any).checkOutMethod;
+        
+        return (
+          <div className="flex flex-col gap-1 text-[10px] sm:text-xs">
+            {attendance.checkInLocation || inMethod === 'Biometric' ? (
+              <div className="flex items-center gap-1 text-green-600 font-medium">
+                <MapPin className="w-3 h-3 shrink-0" />
+                <span className="truncate">
+                  In: {inMethod === 'Biometric' 
+                    ? 'Biometric Device' 
+                    : attendance.checkInLocation 
+                      ? `${attendance.checkInLocation.latitude.toFixed(4)}, ${attendance.checkInLocation.longitude.toFixed(4)}`
+                      : 'Unknown'
+                  }
+                </span>
+              </div>
+            ) : null}
+            {attendance.checkOutLocation || outMethod === 'Biometric' ? (
+              <div className="flex items-center gap-1 text-rose-600 font-medium">
+                <MapPin className="w-3 h-3 shrink-0" />
+                <span className="truncate">
+                  Out: {outMethod === 'Biometric' 
+                    ? 'Biometric Device' 
+                    : attendance.checkOutLocation 
+                      ? `${attendance.checkOutLocation.latitude.toFixed(4)}, ${attendance.checkOutLocation.longitude.toFixed(4)}`
+                      : 'Unknown'
+                  }
+                </span>
+              </div>
+            ) : null}
+            {!attendance.checkInLocation && !attendance.checkOutLocation && inMethod !== 'Biometric' && outMethod !== 'Biometric' && (
+              <span className="text-slate-400">-</span>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "status",
