@@ -208,12 +208,30 @@ export async function processBiometricPunch(
   try {
     let result: any;
 
-    if (punchState === 0) {
+    let actualPunchState = punchState;
+    
+    // ✅ Handle eSSL 255 (Auto mode)
+    if (punchState === 255) {
+      if (!attendance || !attendance.checkIn) {
+        actualPunchState = 0; // IN
+      } else {
+        const lastPunch = attendance.punches?.[attendance.punches.length - 1];
+        actualPunchState =
+          !lastPunch || lastPunch.punchType === "OUT" ? 0 : 1;
+      }
+    }
+    
+    // ✅ Safety fallback (kabhi bhi unknown na jaye)
+    if (![0, 1].includes(actualPunchState)) {
+      actualPunchState = 0;
+    }
+
+    if (actualPunchState === 0) {
       result = await handleBiometricCheckIn(
         employee, shift, isBreakShift, attendance,
         punchTime, today, deviceSN, deviceLocation
       );
-    } else if (punchState === 1) {
+    } else if (actualPunchState === 1) {
       result = await handleBiometricCheckOut(
         employee, shift, isBreakShift, attendance,
         punchTime, deviceSN, deviceLocation
