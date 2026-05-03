@@ -6,6 +6,7 @@ import { createAppRoutes } from "./app/routes";
 import AppError from "./app/errors/AppError";
 import { AppError as CoreAppError } from "./core/errors/app.error";
 import { requestLoggerMiddleware } from "./core/middleware/request-logger.middleware";
+import biometricRoutes from "./app/modules/biometric/biometric.routes";
 
 const app = express();
 
@@ -42,8 +43,14 @@ app.use(cookieParser());
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+// Also parse plain text (eSSL machine sends text/plain)
+app.use(express.text({ type: "text/plain", limit: "10mb" }));
 
 app.use(requestLoggerMiddleware);
+
+// ── eSSL Biometric machine push endpoint (NO auth required) ──
+// Machine URL: http://YOUR_SERVER/iclock/cdata
+app.use("/iclock", biometricRoutes);
 
 app.get("/", (_req: Request, res: Response) => {
   res.json({

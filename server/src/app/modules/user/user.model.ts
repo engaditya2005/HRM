@@ -23,7 +23,8 @@ const userSchema = new Schema<IUserDocument, IUserModel>(
     password: {
       type: String,
       required: true,
-      minlength: 6,
+      // minlength: 6,
+      minlength: [8, "Password must be at least 8 characters"],
       select: false,
     },
     phone: {

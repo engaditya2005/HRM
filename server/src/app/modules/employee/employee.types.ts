@@ -18,6 +18,8 @@ export interface IEmployeeDocument extends Document {
   reportingManager?: Types.ObjectId;
   shift?: Types.ObjectId;
   workShift?: Types.ObjectId | string | Record<string, any> | null;
+  biometricId?: string | null;        // eSSL machine enroll number
+  biometricDeviceSN?: string | null;  // eSSL machine serial number
   geofenceEnabled: boolean;
   joiningDate: Date;
   dateOfJoining: Date;    

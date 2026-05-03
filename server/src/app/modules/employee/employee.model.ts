@@ -97,6 +97,19 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       type: Schema.Types.Mixed,
       default: null,
     },
+    // Biometric machine enroll number (assigned in eSSL machine)
+    biometricId: {
+      type: String,
+      trim: true,
+      sparse: true,
+      default: null,
+    },
+    // eSSL Machine serial number this employee is enrolled on
+    biometricDeviceSN: {
+      type: String,
+      trim: true,
+      default: null,
+    },
     reportingManager: {
       type: Schema.Types.ObjectId,
       ref: "Employee",
