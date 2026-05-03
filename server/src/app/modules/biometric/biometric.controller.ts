@@ -48,7 +48,7 @@ export class BiometricController {
         `TransTimes=00:00;14:05`,
         `TransInterval=1`,
         `TransFlag=TransData AttLog OpLog`,
-        `TimeZone=8`,
+        `TimeZone=5.5`,
         `Realtime=1`,
         `Encrypt=None`,
         `ServerVer=2.4.1 2015-04-14`,
