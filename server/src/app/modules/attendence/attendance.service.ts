@@ -119,6 +119,36 @@ export class AttendanceService {
       if (typeof loc?.latitude !== 'number' || typeof loc?.longitude !== 'number') {
         throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Location access is required to check in. Please enable GPS and try again.");
       }
+
+      /* ── Early Check-In Validation ── */
+      if (!existingAttendance && shift) {
+        let firstSlotStart: string | null = null;
+        if (shift.type === "Break" && shift.slots?.length > 0) {
+          firstSlotStart = shift.slots[0].startTime;
+        } else if (shift.startTime) {
+          firstSlotStart = shift.startTime;
+        }
+
+        if (firstSlotStart) {
+          const [h, m] = firstSlotStart.split(":").map(Number);
+          const timeZone = getDefaultTimeZone();
+          const checkInOpenAt = getStartOfDayInTimeZone(new Date(), timeZone);
+          checkInOpenAt.setHours(h, m, 0, 0);
+
+          const earlyMins = Number(shift.earlyCheckInAllowed) || 0;
+          checkInOpenAt.setMinutes(checkInOpenAt.getMinutes() - earlyMins);
+
+          const nowLocal = getNowInTimeZone(timeZone);
+          if (nowLocal < checkInOpenAt) {
+            const diffMins = Math.ceil((checkInOpenAt.getTime() - nowLocal.getTime()) / 60000);
+            throw new AppError(
+              HttpStatusCode.BadRequest,
+              "Request Failed",
+              `Too early to check in! You can check in ${earlyMins > 0 ? earlyMins + ' mins before shift' : 'at shift start time'}. Please wait ${diffMins} more minute(s).`
+            );
+          }
+        }
+      }
     }
 
     // 3. Late Check Calculation (Only on first punch)
@@ -539,6 +569,7 @@ export class AttendanceService {
     if (!attendance.checkIn) return null;
     if (attendance.checkOut) return null;
     if (attendance.status === "MCO") return attendance;
+    if (attendance.manualStatusOverride) return null;
 
     // Get shift
     const employee = await Employee.findById(employeeId).populate('workShift').lean();
@@ -604,24 +635,24 @@ export class AttendanceService {
       }).populate('shift').lean()
     ]);
 
-    // If no roster, we could check employee's default shift (optional, but keep it consistent with check-in logic)
     let shiftInfo: any = roster?.shift;
     if (!shiftInfo) {
       const employee = await Employee.findById(employeeId)
         .select("workShift company")
-        .lean<{ workShift?: unknown; company: Types.ObjectId } | null>();
+        .populate("workShift")
+        .lean<{ workShift?: any; company: Types.ObjectId } | null>();
 
-      if (
-        employee?.workShift &&
-        typeof employee.workShift === "string" &&
-        employee.workShift !== "General"
-      ) {
-        shiftInfo = await Shift.findOne({
-          company: employee.company,
-          name: employee.workShift,
-          isActive: true,
-          isDeleted: false,
-        }).lean();
+      if (employee?.workShift) {
+        if (typeof employee.workShift === "string" && employee.workShift !== "General") {
+          shiftInfo = await Shift.findOne({
+            company: employee.company,
+            name: employee.workShift,
+            isActive: true,
+            isDeleted: false,
+          }).lean();
+        } else if (typeof employee.workShift === "object" && employee.workShift !== null) {
+          shiftInfo = employee.workShift;
+        }
       }
     }
 
@@ -776,10 +807,7 @@ export class AttendanceService {
         regularizedAt: new Date(),
         manualStatusOverride: true,
       };
-      // If status is being set manually and no checkout, set checkout = checkin so MCO won't re-trigger
-      if (payload.status && payload.status !== 'MCO' && existingAttendance.checkIn && !existingAttendance.checkOut && !payload.checkOut) {
-        updateData.checkOut = existingAttendance.checkIn;
-      }
+      // Removed the fake checkOut assignment. MCO job now respects manualStatusOverride.
       const updated = await Attendance.findByIdAndUpdate(
         existingAttendance._id,
         updateData,
