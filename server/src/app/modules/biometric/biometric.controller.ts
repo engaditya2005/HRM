@@ -52,7 +52,7 @@ export class BiometricController {
         `Realtime=1`,
         `Encrypt=None`,
         `ServerVer=2.4.1 2015-04-14`,
-        `DateTime=${timeStr}`,
+        // `DateTime=${timeStr}`,
         ``,
       ].join("\n")
     );
