@@ -29,18 +29,17 @@ export class BiometricController {
     res.set("Content-Type", "text/plain");
 
     // Format current server time as required by eSSL protocol
-    // const now = new Date();
-    // const pad = (n: number) => String(n).padStart(2, "0");
-    // const timeStr = [
-    //   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-    //   `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
-    // ].join(" ");
     const now = new Date();
-    const istTime = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
-
     const pad = (n: number) => String(n).padStart(2, "0");
+    const timeStr = [
+      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+    ].join(" ");
+    console.log("📤 RESPONSE TO DEVICE:\n", [
+      `GET OPTION FROM: ${sn}`,
+      `DateTime=${timeStr}`
+    ].join("\n"));
 
-    const timeStr = `${istTime.getFullYear()}-${pad(istTime.getMonth() + 1)}-${pad(istTime.getDate())} ${pad(istTime.getHours())}:${pad(istTime.getMinutes())}:${pad(istTime.getSeconds())}`;
     // eSSL ADMS protocol response format
     res.send(
       [
