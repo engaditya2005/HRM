@@ -29,16 +29,18 @@ export class BiometricController {
     res.set("Content-Type", "text/plain");
 
     // Format current server time as required by eSSL protocol
+    // const now = new Date();
+    // const pad = (n: number) => String(n).padStart(2, "0");
+    // const timeStr = [
+    //   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    //   `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+    // ].join(" ");
     const now = new Date();
-
     const istTime = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
 
     const pad = (n: number) => String(n).padStart(2, "0");
-    const timeStr = [
-      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
-    ].join(" ");
 
+    const timeStr = `${istTime.getFullYear()}-${pad(istTime.getMonth() + 1)}-${pad(istTime.getDate())} ${pad(istTime.getHours())}:${pad(istTime.getMinutes())}:${pad(istTime.getSeconds())}`;
     // eSSL ADMS protocol response format
     res.send(
       [
@@ -51,9 +53,7 @@ export class BiometricController {
         `TransTimes=00:00;14:05`,
         `TransInterval=1`,
         `TransFlag=TransData AttLog OpLog`,
-        // `TimeZone=5.5`,
-        `TimeZone=0`,      // 🔥 important
-        `SyncTime=0`,
+        `TimeZone=5.5`,
         `Realtime=1`,
         `Encrypt=None`,
         `ServerVer=2.4.1 2015-04-14`,
