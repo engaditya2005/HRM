@@ -30,6 +30,9 @@ export class BiometricController {
 
     // Format current server time as required by eSSL protocol
     const now = new Date();
+
+    const istTime = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
+
     const pad = (n: number) => String(n).padStart(2, "0");
     const timeStr = [
       `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
