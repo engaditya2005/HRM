@@ -29,13 +29,16 @@ router.get("/cdata", BiometricController.handshake);
 // Step 2: Machine sends punch data (finger scan happens → POST triggered)
 router.post("/cdata", BiometricController.receivePunch);
 // 🔥 ADD THIS (VERY IMPORTANT)
-router.get("/cdata.aspx", BiometricController.handshake);
-router.post("/cdata.aspx", BiometricController.receivePunch);
+
 // Step 3: Machine polls for commands (some firmware versions)
 router.get("/getrequest", BiometricController.getRequest);
 
 // Step 4: Machine sends command acknowledgments
 router.post("/devicecmd", BiometricController.deviceCmd);
+router.get("/cdata.aspx", BiometricController.handshake);
+router.post("/cdata.aspx", BiometricController.receivePunch);
+router.get("/getrequest.aspx", BiometricController.getRequest);
+router.post("/devicecmd.aspx", BiometricController.deviceCmd);
 
 // ── Admin / Debugging Routes ─────────────────────────────────────────────────
 
