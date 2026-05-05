@@ -23,6 +23,10 @@ export class BiometricController {
   static handshake = async (req: Request, res: Response): Promise<void> => {
     const sn = (req.query.SN as string) || "UNKNOWN";
     const table = (req.query.table as string) || "";
+    console.log("🔥 HANDSHAKE HIT");
+    console.log("📡 URL:", req.originalUrl);
+    console.log("📦 QUERY:", req.query);
+    console.log("🌍 IP:", req.ip);
 
     console.log(`[eSSL] 🤝 Handshake from device SN: ${sn}, table: ${table}`);
 
