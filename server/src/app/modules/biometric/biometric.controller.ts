@@ -24,6 +24,12 @@ export class BiometricController {
    *     and to sync its clock.
    * ───────────────────────────────────────────────────────── */
   static handshake = async (req: Request, res: Response): Promise<void> => {
+    const guard = BiometricController.validateMachineRequest(req);
+    if (!guard.ok) {
+      res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
+      return;
+    }
+
     const sn = (req.query.SN as string) || "UNKNOWN";
     const table = (req.query.table as string) || "";
     console.log("🔥 HANDSHAKE HIT");
@@ -82,6 +88,12 @@ export class BiometricController {
    *  VerifyMethod: 1 = Fingerprint, 3 = Card, 15 = Face
    * ───────────────────────────────────────────────────────── */
   static receivePunch = async (req: Request, res: Response): Promise<void> => {
+    const guard = BiometricController.validateMachineRequest(req);
+    if (!guard.ok) {
+      res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
+      return;
+    }
+
     const sn = (req.query.SN as string) || "UNKNOWN";
     const table = (req.query.table as string) || "";
 
@@ -136,10 +148,7 @@ export class BiometricController {
           continue;
         }
 
-        // Parse datetime — replace space with T for ISO format
-        // 🛑 IMPORTANT: Append +05:30 so Node.js explicitly treats this as Indian Standard Time
-        // Without this, many servers parse "YYYY-MM-DDTHH:mm:ss" as UTC, causing a +5:30 offset in the frontend.
-        const punchTime = new Date(dateTimeStr.replace(" ", "T") + "+05:30");
+        const punchTime = BiometricController.parseDeviceDateTime(dateTimeStr);
         if (isNaN(punchTime.getTime())) {
           console.warn(`[eSSL] ⚠️  Invalid datetime "${dateTimeStr}" in line: "${line}"`);
           results.push({ line, skipped: true, reason: "invalid_datetime" });
@@ -181,6 +190,12 @@ export class BiometricController {
    *     Some eSSL firmware versions poll this for commands
    * ───────────────────────────────────────────────────────── */
   static getRequest = async (req: Request, res: Response): Promise<void> => {
+    const guard = BiometricController.validateMachineRequest(req);
+    if (!guard.ok) {
+      res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
+      return;
+    }
+
     const sn = (req.query.SN as string) || "UNKNOWN";
     res.set("Content-Type", "text/plain");
 
@@ -204,6 +219,12 @@ export class BiometricController {
    *     Machine sends command acknowledgment here
    * ───────────────────────────────────────────────────────── */
   static deviceCmd = async (req: Request, res: Response): Promise<void> => {
+    const guard = BiometricController.validateMachineRequest(req);
+    if (!guard.ok) {
+      res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
+      return;
+    }
+
     const sn = (req.query.SN as string) || "UNKNOWN";
     const rawBody: string =
       typeof req.body === "string" ? req.body : req.body?.toString?.() || "";
@@ -655,6 +676,86 @@ export class BiometricController {
       res.status(500).json({ success: false, message: err.message });
     }
   };
+
+  private static parseDeviceDateTime(dateTimeStr: string): Date {
+    const timezoneOffsetMinutes = BiometricController.getDeviceTimezoneOffsetMinutes();
+    const match = dateTimeStr
+      .trim()
+      .match(
+        /^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?$/
+      );
+    if (!match) {
+      return new Date(Number.NaN);
+    }
+
+    const [
+      ,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      second = "0",
+    ] = match;
+    const utcMillis =
+      Date.UTC(
+        Number(year),
+        Number(month) - 1,
+        Number(day),
+        Number(hour),
+        Number(minute),
+        Number(second)
+      ) -
+      timezoneOffsetMinutes * 60 * 1000;
+
+    return new Date(utcMillis);
+  }
+
+  private static getDeviceTimezoneOffsetMinutes(): number {
+    const raw = process.env.BIOMETRIC_TIMEZONE_OFFSET_MINUTES;
+    const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
+    return Number.isNaN(parsed) ? 330 : parsed;
+  }
+
+  private static normalizeIp(ip: string): string {
+    return ip.replace(/^::ffff:/i, "").trim();
+  }
+
+  private static resolveSourceIp(req: Request): string {
+    const forwarded = req.headers["x-forwarded-for"];
+    if (typeof forwarded === "string" && forwarded.length > 0) {
+      return BiometricController.normalizeIp(forwarded.split(",")[0]);
+    }
+    return BiometricController.normalizeIp(req.ip || "");
+  }
+
+  private static validateMachineRequest(req: Request): { ok: boolean; reason?: string } {
+    const allowedIpRaw = (process.env.BIOMETRIC_ALLOWED_IPS || "").trim();
+    if (allowedIpRaw) {
+      const allowedIps = allowedIpRaw
+        .split(",")
+        .map((item) => BiometricController.normalizeIp(item))
+        .filter(Boolean);
+      const sourceIp = BiometricController.resolveSourceIp(req);
+      if (!allowedIps.includes(sourceIp)) {
+        return { ok: false, reason: "ip_not_allowed" };
+      }
+    }
+
+    const sharedSecret = process.env.BIOMETRIC_DEVICE_SECRET;
+    if (sharedSecret && sharedSecret.trim().length > 0) {
+      const providedSecret =
+        (typeof req.query.secret === "string" ? req.query.secret : undefined) ||
+        (typeof req.headers["x-biometric-secret"] === "string"
+          ? req.headers["x-biometric-secret"]
+          : undefined);
+      if (!providedSecret || providedSecret !== sharedSecret) {
+        return { ok: false, reason: "invalid_secret" };
+      }
+    }
+
+    return { ok: true };
+  }
 
   private static resolveScopedContext(req: Request): {
     companyId?: string;

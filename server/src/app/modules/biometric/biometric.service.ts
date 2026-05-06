@@ -7,6 +7,28 @@ import Roster from "../roster/roster.model";
 import Branch from "../branch/branch.model";
 import Tenant from "../tenant/tenant.model";
 
+const getDeviceTimezoneOffsetMinutes = (): number => {
+  const raw = process.env.BIOMETRIC_TIMEZONE_OFFSET_MINUTES;
+  const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
+  return Number.isNaN(parsed) ? 330 : parsed;
+};
+
+const getDayStartForOffset = (input: Date, offsetMinutes: number): Date => {
+  const shifted = new Date(input.getTime() + offsetMinutes * 60 * 1000);
+  shifted.setUTCHours(0, 0, 0, 0);
+  return new Date(shifted.getTime() - offsetMinutes * 60 * 1000);
+};
+
+const getDateTimeForOffset = (
+  dayStartForOffset: Date,
+  hour: number,
+  minute: number
+): Date => {
+  return new Date(
+    dayStartForOffset.getTime() + (hour * 60 + minute) * 60 * 1000
+  );
+};
+
 /**
  * eSSL Machine Punch States:
  *  0 = Check-In
@@ -155,8 +177,8 @@ export async function processBiometricPunch(
   }
 
   // ── 4. Get today's date (normalized to midnight) ──────────────────────────
-  const today = new Date(punchTime);
-  today.setHours(0, 0, 0, 0);
+  const timezoneOffsetMinutes = getDeviceTimezoneOffsetMinutes();
+  const today = getDayStartForOffset(punchTime, timezoneOffsetMinutes);
 
   // ── 5. Get employee's shift ───────────────────────────────────────────────
   const rosterForToday = await Roster.findOne({
@@ -254,6 +276,14 @@ export async function processBiometricPunch(
         employee, shift, isBreakShift, attendance,
         punchTime, deviceSN, deviceLocation
       );
+      if (!result) {
+        await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
+          processingStatus: "BLOCKED",
+          blockReason: "checkout_without_checkin",
+          processingError: `OUT punch received without matching check-in for employee "${employee.employeeId}"`,
+        });
+        return { skipped: true, reason: "checkout_without_checkin", enrollNo };
+      }
     } else {
       await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
         processingStatus: "FAILED",
@@ -318,8 +348,11 @@ async function handleBiometricCheckIn(
   if (!attendance && shift?.startTime) {
     const [h, m] = shift.startTime.split(":").map(Number);
     const gracePeriod = shift.gracePeriodMinutes || 0;
-    const shiftStart = new Date(today);
-    shiftStart.setHours(h, m + gracePeriod, 0, 0);
+    const shiftStart = getDateTimeForOffset(
+      today,
+      h,
+      m + gracePeriod
+    );
     isLate = punchTime > shiftStart;
     lateMinutes = isLate
       ? Math.floor((punchTime.getTime() - shiftStart.getTime()) / 60000)
@@ -453,11 +486,10 @@ async function handleBiometricCheckOut(
     }
 
     if (shift?.endTime) {
-      const dayStart = new Date(punchTime);
-      dayStart.setHours(0, 0, 0, 0);
+      const timezoneOffsetMinutes = getDeviceTimezoneOffsetMinutes();
+      const dayStart = getDayStartForOffset(punchTime, timezoneOffsetMinutes);
       const [eh, em] = shift.endTime.split(":").map(Number);
-      const shiftEnd = new Date(dayStart);
-      shiftEnd.setHours(eh, em, 0, 0);
+      const shiftEnd = getDateTimeForOffset(dayStart, eh, em);
       if (punchTime < shiftEnd) {
         updateData.isEarlyLeave = true;
         updateData.earlyLeaveMinutes = Math.floor(

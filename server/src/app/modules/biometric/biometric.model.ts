@@ -44,7 +44,10 @@ const biometricPunchLogSchema = new Schema<IBiometricPunchLog>(
   { timestamps: true }
 );
 
-biometricPunchLogSchema.index({ deviceSN: 1, enrollNo: 1, punchTime: 1 }, { unique: true });
+biometricPunchLogSchema.index(
+  { deviceSN: 1, enrollNo: 1, punchTime: 1, punchState: 1 },
+  { unique: true }
+);
 biometricPunchLogSchema.index({ company: 1, processingStatus: 1, enrollNo: 1, punchTime: -1 });
 
 const BiometricPunchLog = mongoose.model<IBiometricPunchLog>(
