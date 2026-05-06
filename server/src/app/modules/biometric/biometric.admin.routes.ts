@@ -80,6 +80,7 @@ export function createBiometricAdminRoutes(): Router {
   );
 
   // Secured mirrors of device management/debug routes
+  router.get("/inbound-events", BiometricController.getInboundEvents);
   router.get("/punch-logs", BiometricController.getPunchLogs);
   router.get("/unlinked-punches", BiometricController.getUnlinkedPunches);
   router.post("/reprocess", BiometricController.reprocessFailedPunches);

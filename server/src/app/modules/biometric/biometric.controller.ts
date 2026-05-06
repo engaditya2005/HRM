@@ -6,6 +6,7 @@ import Employee from "../employee/employee.model";
 import { USER_ROLES } from "../../../shared/constants/roles.constant";
 import { Types } from "mongoose";
 import { BiometricCommandService } from "./biometric.command.service";
+import BiometricInboundEvent from "./biometric.inbound-event.model";
 
 /**
  * ============================================================
@@ -24,14 +25,21 @@ export class BiometricController {
    *     and to sync its clock.
    * ───────────────────────────────────────────────────────── */
   static handshake = async (req: Request, res: Response): Promise<void> => {
+    const sn = (req.query.SN as string) || "UNKNOWN";
+    const table = (req.query.table as string) || "";
     const guard = BiometricController.validateMachineRequest(req);
     if (!guard.ok) {
+      await BiometricController.logInboundEvent({
+        req,
+        eventType: "HANDSHAKE",
+        deviceSN: sn,
+        table,
+        status: "FORBIDDEN",
+        note: guard.reason || "forbidden",
+      });
       res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
       return;
     }
-
-    const sn = (req.query.SN as string) || "UNKNOWN";
-    const table = (req.query.table as string) || "";
     console.log("🔥 HANDSHAKE HIT");
     console.log("📡 URL:", req.originalUrl);
     console.log("📦 QUERY:", req.query);
@@ -52,6 +60,15 @@ export class BiometricController {
       `GET OPTION FROM: ${sn}`,
       `DateTime=${timeStr}`
     ].join("\n"));
+
+    await BiometricController.logInboundEvent({
+      req,
+      eventType: "HANDSHAKE",
+      deviceSN: sn,
+      table,
+      status: "OK",
+      note: "handshake accepted",
+    });
 
     // eSSL ADMS protocol response format
     res.send(
@@ -88,27 +105,46 @@ export class BiometricController {
    *  VerifyMethod: 1 = Fingerprint, 3 = Card, 15 = Face
    * ───────────────────────────────────────────────────────── */
   static receivePunch = async (req: Request, res: Response): Promise<void> => {
+    const sn = (req.query.SN as string) || "UNKNOWN";
+    const table = (req.query.table as string) || "";
+    const deviceTimezoneOffsetMinutes =
+      BiometricController.resolveTimezoneOffsetMinutesFromRequest(req);
+    const rawBody: string =
+      typeof req.body === "string" ? req.body : req.body?.toString?.() || "";
+
     const guard = BiometricController.validateMachineRequest(req);
     if (!guard.ok) {
+      await BiometricController.logInboundEvent({
+        req,
+        eventType: "PUNCH",
+        deviceSN: sn,
+        table,
+        status: "FORBIDDEN",
+        rawBody,
+        note: guard.reason || "forbidden",
+      });
       res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
       return;
     }
-
-    const sn = (req.query.SN as string) || "UNKNOWN";
-    const table = (req.query.table as string) || "";
 
     res.set("Content-Type", "text/plain");
 
     // Only process attendance log data
     if (table !== "ATTLOG") {
       console.log(`[eSSL] ℹ️  Non-ATTLOG table received from ${sn}: "${table}"`);
+      await BiometricController.logInboundEvent({
+        req,
+        eventType: "PUNCH",
+        deviceSN: sn,
+        table,
+        status: "OK",
+        rawBody,
+        parsedLinesCount: 0,
+        note: "non_attlog_payload",
+      });
       res.send("OK");
       return;
     }
-
-    // raw body is plain text (express.text middleware parses it)
-    const rawBody: string =
-      typeof req.body === "string" ? req.body : req.body?.toString?.() || "";
 
     if (!rawBody.trim()) {
       console.warn(`[eSSL] ⚠️  Empty body from device ${sn}`);
@@ -148,7 +184,10 @@ export class BiometricController {
           continue;
         }
 
-        const punchTime = BiometricController.parseDeviceDateTime(dateTimeStr);
+        const punchTime = BiometricController.parseDeviceDateTime(
+          dateTimeStr,
+          deviceTimezoneOffsetMinutes
+        );
         if (isNaN(punchTime.getTime())) {
           console.warn(`[eSSL] ⚠️  Invalid datetime "${dateTimeStr}" in line: "${line}"`);
           results.push({ line, skipped: true, reason: "invalid_datetime" });
@@ -181,6 +220,17 @@ export class BiometricController {
       `${results.filter((r) => r.error).length} errors — from ${sn}`
     );
 
+    await BiometricController.logInboundEvent({
+      req,
+      eventType: "PUNCH",
+      deviceSN: sn,
+      table,
+      status: "OK",
+      rawBody,
+      parsedLinesCount: lines.length,
+      note: `success=${results.filter((r) => r.success).length},skipped=${results.filter((r) => r.skipped).length},errors=${results.filter((r) => r.error).length}`,
+    });
+
     // eSSL machine MUST receive "OK" otherwise it will retry
     res.send("OK");
   };
@@ -190,13 +240,21 @@ export class BiometricController {
    *     Some eSSL firmware versions poll this for commands
    * ───────────────────────────────────────────────────────── */
   static getRequest = async (req: Request, res: Response): Promise<void> => {
+    const sn = (req.query.SN as string) || "UNKNOWN";
     const guard = BiometricController.validateMachineRequest(req);
     if (!guard.ok) {
+      await BiometricController.logInboundEvent({
+        req,
+        eventType: "GET_REQUEST",
+        deviceSN: sn,
+        table: (req.query.table as string) || "",
+        status: "FORBIDDEN",
+        note: guard.reason || "forbidden",
+      });
       res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
       return;
     }
 
-    const sn = (req.query.SN as string) || "UNKNOWN";
     res.set("Content-Type", "text/plain");
 
     // Keep command dispatch disabled by default.
@@ -207,9 +265,27 @@ export class BiometricController {
 
     const command = await BiometricCommandService.getNextQueuedCommand(sn);
     if (!command) {
+      await BiometricController.logInboundEvent({
+        req,
+        eventType: "GET_REQUEST",
+        deviceSN: sn,
+        table: (req.query.table as string) || "",
+        status: "OK",
+        note: "no_pending_command",
+      });
       res.send("OK");
       return;
     }
+
+    await BiometricController.logInboundEvent({
+      req,
+      eventType: "GET_REQUEST",
+      deviceSN: sn,
+      table: (req.query.table as string) || "",
+      status: "OK",
+      rawBody: command.commandText,
+      note: "command_dispatched",
+    });
 
     res.send(command.commandText);
   };
@@ -219,18 +295,36 @@ export class BiometricController {
    *     Machine sends command acknowledgment here
    * ───────────────────────────────────────────────────────── */
   static deviceCmd = async (req: Request, res: Response): Promise<void> => {
+    const sn = (req.query.SN as string) || "UNKNOWN";
+    const rawBody: string =
+      typeof req.body === "string" ? req.body : req.body?.toString?.() || "";
     const guard = BiometricController.validateMachineRequest(req);
     if (!guard.ok) {
+      await BiometricController.logInboundEvent({
+        req,
+        eventType: "DEVICE_CMD",
+        deviceSN: sn,
+        table: (req.query.table as string) || "",
+        status: "FORBIDDEN",
+        rawBody,
+        note: guard.reason || "forbidden",
+      });
       res.status(403).set("Content-Type", "text/plain").send("FORBIDDEN");
       return;
     }
 
-    const sn = (req.query.SN as string) || "UNKNOWN";
-    const rawBody: string =
-      typeof req.body === "string" ? req.body : req.body?.toString?.() || "";
     if (process.env.BIOMETRIC_COMMANDS_ENABLED === "true") {
       await BiometricCommandService.acknowledgeLatestSent(sn, rawBody);
     }
+    await BiometricController.logInboundEvent({
+      req,
+      eventType: "DEVICE_CMD",
+      deviceSN: sn,
+      table: (req.query.table as string) || "",
+      status: "OK",
+      rawBody,
+      note: "device_ack_received",
+    });
     res.set("Content-Type", "text/plain");
     res.send("OK");
   };
@@ -240,6 +334,49 @@ export class BiometricController {
    *     Admin: View all raw punch logs (for debugging)
    *     Query params: deviceSN, enrollNo, processed, page, limit
    * ───────────────────────────────────────────────────────── */
+  static getInboundEvents = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const {
+        deviceSN,
+        eventType,
+        table,
+        status,
+        page = "1",
+        limit = "50",
+      } = req.query;
+
+      const filter: any = {};
+      if (deviceSN) filter.deviceSN = String(deviceSN).toUpperCase();
+      if (eventType) filter.eventType = eventType;
+      if (table) filter.table = table;
+      if (status) filter.status = status;
+
+      const pageNum = Math.max(1, parseInt(page as string, 10));
+      const limitNum = Math.min(200, parseInt(limit as string, 10));
+
+      const [events, total] = await Promise.all([
+        BiometricInboundEvent.find(filter)
+          .sort({ createdAt: -1 })
+          .limit(limitNum)
+          .skip((pageNum - 1) * limitNum)
+          .lean(),
+        BiometricInboundEvent.countDocuments(filter),
+      ]);
+
+      res.json({
+        success: true,
+        data: {
+          events,
+          total,
+          page: pageNum,
+          totalPages: Math.ceil(total / limitNum),
+        },
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  };
+
   static getPunchLogs = async (req: Request, res: Response): Promise<void> => {
     try {
       const {
@@ -677,8 +814,37 @@ export class BiometricController {
     }
   };
 
-  private static parseDeviceDateTime(dateTimeStr: string): Date {
-    const timezoneOffsetMinutes = BiometricController.getDeviceTimezoneOffsetMinutes();
+  private static async logInboundEvent(payload: {
+    req: Request;
+    eventType: "HANDSHAKE" | "PUNCH" | "GET_REQUEST" | "DEVICE_CMD";
+    deviceSN: string;
+    table?: string | null;
+    status: "OK" | "FORBIDDEN" | "ERROR";
+    rawBody?: string;
+    parsedLinesCount?: number;
+    note?: string;
+  }): Promise<void> {
+    try {
+      await BiometricInboundEvent.create({
+        eventType: payload.eventType,
+        deviceSN: (payload.deviceSN || "UNKNOWN").toUpperCase(),
+        table: payload.table || null,
+        sourceIp: BiometricController.resolveSourceIp(payload.req),
+        query: payload.req.query || {},
+        rawBody: payload.rawBody || null,
+        parsedLinesCount: payload.parsedLinesCount || 0,
+        status: payload.status,
+        note: payload.note || null,
+      });
+    } catch (err: any) {
+      console.error("[Biometric] Failed to persist inbound event log:", err?.message || err);
+    }
+  }
+
+  private static parseDeviceDateTime(
+    dateTimeStr: string,
+    timezoneOffsetMinutes: number
+  ): Date {
     const match = dateTimeStr
       .trim()
       .match(
@@ -715,6 +881,52 @@ export class BiometricController {
     const raw = process.env.BIOMETRIC_TIMEZONE_OFFSET_MINUTES;
     const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
     return Number.isNaN(parsed) ? 330 : parsed;
+  }
+
+  private static resolveTimezoneOffsetMinutesFromRequest(req: Request): number {
+    const q = req.query as Record<string, unknown>;
+    const timezoneCandidates = [
+      q.TimeZone,
+      q.timezone,
+      q.tz,
+      q.time_zone,
+    ];
+
+    for (const candidate of timezoneCandidates) {
+      if (typeof candidate !== "string" || !candidate.trim()) continue;
+      const resolved = BiometricController.parseTimezoneOffset(candidate);
+      if (resolved !== null) return resolved;
+    }
+
+    return BiometricController.getDeviceTimezoneOffsetMinutes();
+  }
+
+  private static parseTimezoneOffset(rawValue: string): number | null {
+    const value = rawValue.trim();
+
+    // Formats like +05:30 / -04:00
+    const hhmmMatch = value.match(/^([+-])(\d{1,2}):(\d{2})$/);
+    if (hhmmMatch) {
+      const sign = hhmmMatch[1] === "-" ? -1 : 1;
+      const hours = Number(hhmmMatch[2]);
+      const minutes = Number(hhmmMatch[3]);
+      return sign * (hours * 60 + minutes);
+    }
+
+    const numeric = Number(value);
+    if (Number.isNaN(numeric)) return null;
+
+    // Decimal hour format from some devices, e.g. 5.5
+    if (Math.abs(numeric) <= 14) {
+      return Math.round(numeric * 60);
+    }
+
+    // Already in minutes
+    if (Math.abs(numeric) <= 14 * 60) {
+      return Math.trunc(numeric);
+    }
+
+    return null;
   }
 
   private static normalizeIp(ip: string): string {

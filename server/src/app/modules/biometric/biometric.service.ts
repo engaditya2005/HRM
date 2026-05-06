@@ -135,6 +135,7 @@ export async function processBiometricPunch(
   }
 
   // Try biometricId first, then fall back to employeeId
+  let matchedByEmployeeIdFallback = false;
   let employee = await Employee.findOne({
     ...baseFilter,
     biometricId: enrollNo,
@@ -146,6 +147,7 @@ export async function processBiometricPunch(
       ...baseFilter,
       employeeId: { $regex: new RegExp(`^${enrollNo}$`, "i") },
     }).lean();
+    matchedByEmployeeIdFallback = Boolean(employee);
   }
 
   if (!employee) {
@@ -162,18 +164,71 @@ export async function processBiometricPunch(
     console.warn(`[Biometric] ❌ ${errMsg}`);
     return { skipped: true, reason: "employee_not_found", enrollNo };
   }
+  const employeeRecord: any = employee;
 
-  const enrollmentStatus = employee.biometricEnrollmentStatus || "NOT_ENROLLED";
-  if (enrollmentStatus !== "ENROLLED") {
-    await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
-      processingStatus: "BLOCKED",
-      blockReason: "employee_not_enrolled",
-      processingError: `Employee "${employee.employeeId}" is not enrolled for biometric attendance`,
-    });
-    console.warn(
-      `[Biometric] ❌ Employee ${employee.employeeId} blocked; enrollment status=${enrollmentStatus}`
+  const normalizedEnrollNo = String(enrollNo).trim();
+  const enrollmentStatus = employeeRecord.biometricEnrollmentStatus || "NOT_ENROLLED";
+  const currentBiometricId = String(employeeRecord.biometricId || "").trim();
+  const currentDeviceSN = String(employeeRecord.biometricDeviceSN || "").trim().toUpperCase();
+  const normalizedDeviceSN = String(deviceSN).trim().toUpperCase();
+
+  const shouldAutoEnroll =
+    enrollmentStatus !== "ENROLLED" ||
+    !currentBiometricId ||
+    currentBiometricId !== normalizedEnrollNo ||
+    !currentDeviceSN ||
+    currentDeviceSN !== normalizedDeviceSN ||
+    matchedByEmployeeIdFallback;
+
+  if (shouldAutoEnroll) {
+    // Ensure biometricId is not already owned by another active employee in same tenant/branch scope.
+    const biometricIdOwner = await Employee.findOne({
+      ...baseFilter,
+      _id: { $ne: employeeRecord._id },
+      biometricId: normalizedEnrollNo,
+    })
+      .select("_id employeeId")
+      .lean();
+
+    if (biometricIdOwner) {
+      const errMsg =
+        `Biometric ID "${normalizedEnrollNo}" is already mapped to employee "${biometricIdOwner.employeeId}"`;
+      await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
+        processingStatus: "BLOCKED",
+        blockReason: "biometric_id_conflict",
+        processingError: errMsg,
+      });
+      console.warn(`[Biometric] ❌ ${errMsg}`);
+      return { skipped: true, reason: "biometric_id_conflict", enrollNo };
+    }
+
+    await Employee.updateOne(
+      { _id: employeeRecord._id, company: employeeRecord.company, isDeleted: false },
+      {
+        $set: {
+          biometricId: normalizedEnrollNo,
+          biometricDeviceSN: normalizedDeviceSN,
+          biometricEnrollmentStatus: "ENROLLED",
+          biometricEnrolledAt: employeeRecord.biometricEnrolledAt || new Date(),
+          biometricEnrollmentSource: "DEVICE",
+          biometricEnrollmentNotes:
+            employeeRecord.biometricEnrollmentNotes ||
+            "Auto-enrolled from device punch",
+        },
+      }
     );
-    return { skipped: true, reason: "employee_not_enrolled", enrollNo };
+    employeeRecord.biometricId = normalizedEnrollNo;
+    employeeRecord.biometricDeviceSN = normalizedDeviceSN;
+    employeeRecord.biometricEnrollmentStatus = "ENROLLED";
+    employeeRecord.biometricEnrolledAt =
+      employeeRecord.biometricEnrolledAt || new Date();
+    employeeRecord.biometricEnrollmentSource = "DEVICE";
+    employeeRecord.biometricEnrollmentNotes =
+      employeeRecord.biometricEnrollmentNotes || "Auto-enrolled from device punch";
+
+    console.log(
+      `[Biometric] ✅ Auto-enrolled ${employeeRecord.employeeId} from device punch (enrollNo=${normalizedEnrollNo}, device=${normalizedDeviceSN})`
+    );
   }
 
   // ── 4. Get today's date (normalized to midnight) ──────────────────────────
@@ -182,7 +237,7 @@ export async function processBiometricPunch(
 
   // ── 5. Get employee's shift ───────────────────────────────────────────────
   const rosterForToday = await Roster.findOne({
-    employee: employee._id,
+    employee: employeeRecord._id,
     rosterDate: today,
     isDeleted: false,
   }).lean();
@@ -191,11 +246,11 @@ export async function processBiometricPunch(
   if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
     shift = await Shift.findById(rosterForToday.shift).lean();
   }
-  if (!shift && employee.workShift) {
-    if (typeof employee.workShift === "string" && employee.workShift !== "General") {
+  if (!shift && employeeRecord.workShift) {
+    if (typeof employeeRecord.workShift === "string" && employeeRecord.workShift !== "General") {
       shift = await Shift.findOne({
-        company: employee.company,
-        name: employee.workShift,
+        company: employeeRecord.company,
+        name: employeeRecord.workShift,
         isDeleted: false,
       }).lean();
     }
@@ -205,7 +260,7 @@ export async function processBiometricPunch(
 
   // ── 6. Existing attendance for today ─────────────────────────────────────
   const attendance = await Attendance.findOne({
-    employee: employee._id,
+    employee: employeeRecord._id,
     date: today,
   });
 
@@ -268,19 +323,19 @@ export async function processBiometricPunch(
 
     if (actualPunchState === 0) {
       result = await handleBiometricCheckIn(
-        employee, shift, isBreakShift, attendance,
+        employeeRecord, shift, isBreakShift, attendance,
         punchTime, today, deviceSN, deviceLocation
       );
     } else if (actualPunchState === 1) {
       result = await handleBiometricCheckOut(
-        employee, shift, isBreakShift, attendance,
+        employeeRecord, shift, isBreakShift, attendance,
         punchTime, deviceSN, deviceLocation
       );
       if (!result) {
         await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
           processingStatus: "BLOCKED",
           blockReason: "checkout_without_checkin",
-          processingError: `OUT punch received without matching check-in for employee "${employee.employeeId}"`,
+          processingError: `OUT punch received without matching check-in for employee "${employeeRecord.employeeId}"`,
         });
         return { skipped: true, reason: "checkout_without_checkin", enrollNo };
       }
@@ -302,7 +357,7 @@ export async function processBiometricPunch(
       attendanceId: result?._id,
     });
 
-    return { success: true, enrollNo, employee: employee.employeeId, attendance: result };
+    return { success: true, enrollNo, employee: employeeRecord.employeeId, attendance: result };
   } catch (err: any) {
     await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
       processingStatus: "FAILED",
