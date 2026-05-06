@@ -7,6 +7,7 @@ import { USER_ROLES } from "../../../shared/constants/roles.constant";
 import { Types } from "mongoose";
 import { BiometricCommandService } from "./biometric.command.service";
 import BiometricInboundEvent from "./biometric.inbound-event.model";
+import { formatDateTimeInTimeZone } from "../../utils/timezone";
 
 /**
  * ============================================================
@@ -17,6 +18,7 @@ import BiometricInboundEvent from "./biometric.inbound-event.model";
  * ============================================================
  */
 export class BiometricController {
+  private static readonly BIOMETRIC_TIMEZONE = "Asia/Kolkata";
 
   /* ─────────────────────────────────────────────────────────
    *  1. GET /iclock/cdata
@@ -49,13 +51,11 @@ export class BiometricController {
 
     res.set("Content-Type", "text/plain");
 
-    // Format current server time as required by eSSL protocol
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const timeStr = [
-      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
-    ].join(" ");
+    // Always send time to device in IST
+    const timeStr = formatDateTimeInTimeZone(
+      new Date(),
+      BiometricController.BIOMETRIC_TIMEZONE
+    );
     console.log("📤 RESPONSE TO DEVICE:\n", [
       `GET OPTION FROM: ${sn}`,
       `DateTime=${timeStr}`
