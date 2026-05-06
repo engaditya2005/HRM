@@ -1,7 +1,6 @@
 const DEFAULT_TIMEZONE =
   process.env.APP_TIMEZONE ||
-  Intl.DateTimeFormat().resolvedOptions().timeZone ||
-  "UTC";
+  "Asia/Kolkata";
 
 function getZonedDateParts(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -45,4 +44,12 @@ export function getStartOfDayInTimeZone(
 
 export function getDefaultTimeZone() {
   return DEFAULT_TIMEZONE;
+}
+
+export function formatDateTimeInTimeZone(
+  date: Date = new Date(),
+  timeZone = DEFAULT_TIMEZONE
+) {
+  const p = getZonedDateParts(date, timeZone);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
 }

@@ -13,6 +13,11 @@ import {
   getStartOfDayInTimeZone,
 } from "../../utils/timezone";
 
+const STORAGE_TIMEZONE = process.env.APP_TIMEZONE || "Asia/Kolkata";
+const getStorageNow = () => getNowInTimeZone(STORAGE_TIMEZONE);
+const getStorageDayStart = (date: Date = new Date()) =>
+  getStartOfDayInTimeZone(date, STORAGE_TIMEZONE);
+
 function getDistanceMeters(
   lat1: number, lon1: number,
   lat2: number, lon2: number
@@ -33,8 +38,7 @@ export class AttendanceService {
     employeeId: Types.ObjectId,
     createdBy: Types.ObjectId
   ) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getStorageDayStart();
       
     const employee = await Employee.findById(employeeId).populate('workShift').lean();
     if (!employee) {
@@ -152,7 +156,7 @@ export class AttendanceService {
     }
 
     // 3. Late Check Calculation (Only on first punch)
-    const now = new Date();
+    const now = getStorageNow();
     const timeZone = getDefaultTimeZone();
     const nowLocal = getNowInTimeZone(timeZone);
     let isLate = false;
@@ -211,8 +215,7 @@ export class AttendanceService {
     payload: Partial<IAttendance>,
     employeeId: Types.ObjectId
   ) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getStorageDayStart();
 
     const attendance = await Attendance.findOne({
       employee: employeeId,
@@ -287,7 +290,7 @@ export class AttendanceService {
       }
     }
 
-    const now = new Date();
+    const now = getStorageNow();
     const currentPunch = {
       punchType: "OUT" as const,
       time: now,
@@ -408,8 +411,7 @@ export class AttendanceService {
           BREAK IN
      ============================= */
   static async breakIn(employeeId: Types.ObjectId) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getStorageDayStart();
 
     // Must be checked in today
     const attendance = await Attendance.findOne({ employee: employeeId, date: today });
@@ -444,7 +446,7 @@ export class AttendanceService {
       throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You are already on a break! Please break out first.");
     }
 
-    const now = new Date();
+    const now = getStorageNow();
     const updated = await Attendance.findByIdAndUpdate(
       attendance._id,
       {
@@ -468,8 +470,7 @@ export class AttendanceService {
           BREAK OUT
      ============================= */
   static async breakOut(employeeId: Types.ObjectId) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getStorageDayStart();
 
     const attendance = await Attendance.findOne({ employee: employeeId, date: today });
     if (!attendance || !attendance.checkIn) {
@@ -502,7 +503,7 @@ export class AttendanceService {
     }
 
     const allowedBreakMinutes: number = shift?.breakDurationMinutes ?? 60;
-    const now = new Date();
+    const now = getStorageNow();
     const activeBreak = breaks[activeBreakIndex];
     const sessionDuration = Math.round((now.getTime() - new Date(activeBreak.breakIn).getTime()) / 60000);
 
@@ -561,8 +562,7 @@ export class AttendanceService {
           AUTO MARK MCO
      ============================= */
   static async autoMarkMCO(employeeId: Types.ObjectId) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getStorageDayStart();
 
     const attendance = await Attendance.findOne({ employee: employeeId, date: today });
     if (!attendance) return null;
@@ -589,7 +589,7 @@ export class AttendanceService {
 
     // Determine checkout close time based on shift type
     const lateMins = shift.lateCheckOutAllowed || 0;
-    const now = new Date();
+    const now = getStorageNow();
     const checkOutClosesAt = new Date(today);
 
     if (shift.type === 'Break' && Array.isArray(shift.slots) && shift.slots.length > 0) {
@@ -620,8 +620,7 @@ export class AttendanceService {
           GET TODAY'S ATTENDANCE
      ============================= */
   static async getTodayAttendance(employeeId: Types.ObjectId) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getStorageDayStart();
 
     const [attendance, roster] = await Promise.all([
       Attendance.findOne({
@@ -781,8 +780,7 @@ export class AttendanceService {
     payload: Partial<IAttendance>,
     createdBy: Types.ObjectId
   ) {
-    const dateObj = new Date(payload.date as Date);
-    dateObj.setHours(0, 0, 0, 0);
+    const dateObj = getStorageDayStart(new Date(payload.date as Date));
 
     // Fetch employee to save name snapshot
     const empDoc = await Employee.findById(payload.employee).select("firstName lastName employeeId").lean();
@@ -804,7 +802,7 @@ export class AttendanceService {
         date: dateObj,
         isRegularized: true,
         regularizedBy: createdBy,
-        regularizedAt: new Date(),
+        regularizedAt: getStorageNow(),
         manualStatusOverride: true,
       };
       // Removed the fake checkOut assignment. MCO job now respects manualStatusOverride.
@@ -842,7 +840,7 @@ export class AttendanceService {
         ...payload,
         isRegularized: true,
         regularizedBy,
-        regularizedAt: new Date(),
+        regularizedAt: getStorageNow(),
       },
       { new: true }
     );
@@ -865,8 +863,7 @@ export class AttendanceService {
     companyId: Types.ObjectId,
     date?: Date
   ) {
-    const targetDate = date || new Date();
-    targetDate.setHours(0, 0, 0, 0);
+    const targetDate = getStorageDayStart(date || new Date());
 
     const [present, absent, late, onLeave] = await Promise.all([
       Attendance.countDocuments({
