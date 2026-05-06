@@ -5,6 +5,8 @@ export const APP_ROUTES = {
   COMPANIES: '/companies',
   BRANCHES: '/branches',
   USERS: '/users',
+  BIOMETRIC_ENROLLMENT: '/biometric-enrollment',
+  BIOMETRIC_DEVICE_MANAGEMENT: '/biometric-devices',
   SETTINGS: '/settings',
   ADMIN_ACCOUNTS: '/admin-accounts',
   ADMIN_ACCESS: '/admin-access',

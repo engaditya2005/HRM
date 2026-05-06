@@ -21,6 +21,7 @@ import { createDashboardRoutes } from "../modules/dashboard/dashboard.routes";
 import branchAdminRoutes from "../modules/branch-admin/branchAdmin.routes";
 import breakShiftRoutes from "../modules/breakshift/breakShift.routes";
 import { createAdminRoleRoutes } from "../modules/admin-access/adminRole.routes";
+import { createBiometricAdminRoutes } from "../modules/biometric/biometric.admin.routes";
 
 export function createAppRoutes(cache: CacheService): Router {
   const router = Router();
@@ -66,6 +67,7 @@ export function createAppRoutes(cache: CacheService): Router {
   router.use("/branch-admin", branchAdminRoutes);
   router.use("/admin-access", createAdminRoleRoutes(cache));
   router.use("/break-attendance", breakShiftRoutes);
+  router.use("/biometric", createBiometricAdminRoutes());
 
   return router;
 }

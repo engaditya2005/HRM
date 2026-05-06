@@ -1,3 +1,10 @@
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
 const DEFAULT_TIMEZONE =
   process.env.APP_TIMEZONE ||
   "Asia/Kolkata";
@@ -28,18 +35,16 @@ function getZonedDateParts(date: Date, timeZone: string) {
 }
 
 export function getNowInTimeZone(timeZone = DEFAULT_TIMEZONE) {
-  const now = new Date();
-  const p = getZonedDateParts(now, timeZone);
-  // Create a Date that represents the same wall-clock time in the target timezone.
-  return new Date(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}.000`);
+  const value = dayjs().tz(timeZone).format("YYYY-MM-DDTHH:mm:ss.000");
+  return new Date(value);
 }
 
 export function getStartOfDayInTimeZone(
   date: Date = new Date(),
   timeZone = DEFAULT_TIMEZONE
 ) {
-  const p = getZonedDateParts(date, timeZone);
-  return new Date(`${p.year}-${p.month}-${p.day}T00:00:00.000`);
+  const value = dayjs(date).tz(timeZone).startOf("day").format("YYYY-MM-DDTHH:mm:ss.000");
+  return new Date(value);
 }
 
 export function getDefaultTimeZone() {
@@ -50,6 +55,5 @@ export function formatDateTimeInTimeZone(
   date: Date = new Date(),
   timeZone = DEFAULT_TIMEZONE
 ) {
-  const p = getZonedDateParts(date, timeZone);
-  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+  return dayjs(date).tz(timeZone).format("YYYY-MM-DD HH:mm:ss");
 }
