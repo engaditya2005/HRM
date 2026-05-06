@@ -1,6 +1,13 @@
 import { z } from "zod";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid ObjectId");
+const biometricEnrollmentStatusSchema = z.enum([
+  "NOT_ENROLLED",
+  "PENDING",
+  "ENROLLED",
+  "FAILED",
+]);
+const biometricEnrollmentSourceSchema = z.enum(["ADMIN_MAPPING", "DEVICE"]);
 
 const salarySchema = z.object({
   basic: z.number().min(0, "Basic salary must be non-negative"),
@@ -55,6 +62,12 @@ export const createEmployeeSchema = z.object({
   address: addressSchema,
   createUserAccount: z.boolean().default(false),
   userPassword: z.string().min(8).optional(),
+  biometricId: z.string().trim().min(1).max(64).optional(),
+  biometricDeviceSN: z.string().trim().min(1).max(64).optional(),
+  biometricEnrollmentStatus: biometricEnrollmentStatusSchema.optional(),
+  biometricEnrolledAt: z.string().datetime().optional(),
+  biometricEnrollmentSource: biometricEnrollmentSourceSchema.optional(),
+  biometricEnrollmentNotes: z.string().trim().max(500).optional(),
 });
 
 export const updateEmployeeSchema = z.object({
@@ -79,6 +92,12 @@ export const updateEmployeeSchema = z.object({
   bankDetails: bankDetailsSchema,
   address: addressSchema,
   isActive: z.boolean().optional(),
+  biometricId: z.string().trim().min(1).max(64).nullable().optional(),
+  biometricDeviceSN: z.string().trim().min(1).max(64).nullable().optional(),
+  biometricEnrollmentStatus: biometricEnrollmentStatusSchema.optional(),
+  biometricEnrolledAt: z.string().datetime().nullable().optional(),
+  biometricEnrollmentSource: biometricEnrollmentSourceSchema.nullable().optional(),
+  biometricEnrollmentNotes: z.string().trim().max(500).nullable().optional(),
 });
 
 export const listEmployeesQuerySchema = z.object({

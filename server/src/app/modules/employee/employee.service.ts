@@ -69,6 +69,14 @@ export class EmployeeService {
         salary: { ...input.salary, gross },
         bankDetails: input.bankDetails,
         address: input.address,
+        biometricId: input.biometricId?.trim() || null,
+        biometricDeviceSN: input.biometricDeviceSN?.trim() || null,
+        biometricEnrollmentStatus: input.biometricEnrollmentStatus ?? "NOT_ENROLLED",
+        biometricEnrolledAt: input.biometricEnrolledAt
+          ? new Date(input.biometricEnrolledAt)
+          : null,
+        biometricEnrollmentSource: input.biometricEnrollmentSource ?? null,
+        biometricEnrollmentNotes: input.biometricEnrollmentNotes?.trim() || null,
       } as Partial<IEmployeeDocument>;
 
       const employee = await this.employeeRepo.create(ctx, employeeData);
@@ -211,6 +219,27 @@ export class EmployeeService {
       updateData.reportingManager = new Types.ObjectId(input.reportingManager);
     if (input.dateOfBirth)
       updateData.dateOfBirth = new Date(input.dateOfBirth);
+    if (input.biometricId !== undefined) {
+      updateData.biometricId = input.biometricId?.trim() || null;
+    }
+    if (input.biometricDeviceSN !== undefined) {
+      updateData.biometricDeviceSN = input.biometricDeviceSN?.trim() || null;
+    }
+    if (input.biometricEnrollmentStatus !== undefined) {
+      updateData.biometricEnrollmentStatus = input.biometricEnrollmentStatus;
+    }
+    if (input.biometricEnrolledAt !== undefined) {
+      updateData.biometricEnrolledAt = input.biometricEnrolledAt
+        ? new Date(input.biometricEnrolledAt)
+        : null;
+    }
+    if (input.biometricEnrollmentSource !== undefined) {
+      updateData.biometricEnrollmentSource = input.biometricEnrollmentSource;
+    }
+    if (input.biometricEnrollmentNotes !== undefined) {
+      updateData.biometricEnrollmentNotes =
+        input.biometricEnrollmentNotes?.trim() || null;
+    }
 
     if (input.salary) {
       for (const [key, value] of Object.entries(input.salary)) {

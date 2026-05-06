@@ -55,6 +55,8 @@ export async function processBiometricPunch(
         verifyMethod,
         rawLine,
         processed: false,
+        processingStatus: "FAILED",
+        blockReason: "device_not_registered",
         processingError: `Device SN "${deviceSN}" not registered in system`,
       });
     } catch (dupErr: any) {
@@ -82,6 +84,7 @@ export async function processBiometricPunch(
       rawLine,
       company: device.company,
       processed: false,
+      processingStatus: "FAILED",
     });
   } catch (err: any) {
     if (err.code === 11000) {
@@ -130,10 +133,25 @@ export async function processBiometricPunch(
       (device.branch ? ` branch "${device.branch}"` : "");
 
     await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
+      processingStatus: "BLOCKED",
+      blockReason: "employee_not_found",
       processingError: errMsg,
     });
     console.warn(`[Biometric] ❌ ${errMsg}`);
     return { skipped: true, reason: "employee_not_found", enrollNo };
+  }
+
+  const enrollmentStatus = employee.biometricEnrollmentStatus || "NOT_ENROLLED";
+  if (enrollmentStatus !== "ENROLLED") {
+    await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
+      processingStatus: "BLOCKED",
+      blockReason: "employee_not_enrolled",
+      processingError: `Employee "${employee.employeeId}" is not enrolled for biometric attendance`,
+    });
+    console.warn(
+      `[Biometric] ❌ Employee ${employee.employeeId} blocked; enrollment status=${enrollmentStatus}`
+    );
+    return { skipped: true, reason: "employee_not_enrolled", enrollNo };
   }
 
   // ── 4. Get today's date (normalized to midnight) ──────────────────────────
@@ -238,6 +256,8 @@ export async function processBiometricPunch(
       );
     } else {
       await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
+        processingStatus: "FAILED",
+        blockReason: "unknown_punch_state",
         processingError: `Unknown punch state: ${punchState}`,
       });
       return { skipped: true, reason: "unknown_punch_state", punchState };
@@ -246,12 +266,17 @@ export async function processBiometricPunch(
     // ── 8. Mark processed ────────────────────────────────────────────────────
     await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
       processed: true,
+      processingStatus: "PROCESSED",
+      blockReason: null,
+      processingError: null,
       attendanceId: result?._id,
     });
 
     return { success: true, enrollNo, employee: employee.employeeId, attendance: result };
   } catch (err: any) {
     await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
+      processingStatus: "FAILED",
+      blockReason: "processing_error",
       processingError: err.message,
     });
     console.error(`[Biometric] ❌ Processing error for enrollNo=${enrollNo}:`, err.message);

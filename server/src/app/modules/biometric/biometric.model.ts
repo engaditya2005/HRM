@@ -14,6 +14,8 @@ export interface IBiometricPunchLog extends Document {
   verifyMethod: number;       // 1 = Fingerprint, 3 = Card, etc.
   rawLine: string;            // Original raw line from machine
   processed: boolean;         // Whether attendance was recorded
+  processingStatus: "PROCESSED" | "BLOCKED" | "FAILED";
+  blockReason?: string;
   processingError?: string;   // Error if processing failed
   attendanceId?: mongoose.Types.ObjectId; // Link to created attendance record
   company?: mongoose.Types.ObjectId;
@@ -28,6 +30,13 @@ const biometricPunchLogSchema = new Schema<IBiometricPunchLog>(
     verifyMethod: { type: Number, default: 1 },
     rawLine: { type: String },
     processed: { type: Boolean, default: false, index: true },
+    processingStatus: {
+      type: String,
+      enum: ["PROCESSED", "BLOCKED", "FAILED"],
+      default: "FAILED",
+      index: true,
+    },
+    blockReason: { type: String, index: true },
     processingError: { type: String },
     attendanceId: { type: Schema.Types.ObjectId, ref: "Attendance" },
     company: { type: Schema.Types.ObjectId, ref: "Tenant" },
@@ -36,6 +45,7 @@ const biometricPunchLogSchema = new Schema<IBiometricPunchLog>(
 );
 
 biometricPunchLogSchema.index({ deviceSN: 1, enrollNo: 1, punchTime: 1 }, { unique: true });
+biometricPunchLogSchema.index({ company: 1, processingStatus: 1, enrollNo: 1, punchTime: -1 });
 
 const BiometricPunchLog = mongoose.model<IBiometricPunchLog>(
   "BiometricPunchLog",

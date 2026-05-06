@@ -110,6 +110,26 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       trim: true,
       default: null,
     },
+    biometricEnrollmentStatus: {
+      type: String,
+      enum: ["NOT_ENROLLED", "PENDING", "ENROLLED", "FAILED"],
+      default: "NOT_ENROLLED",
+      index: true,
+    },
+    biometricEnrolledAt: {
+      type: Date,
+      default: null,
+    },
+    biometricEnrollmentSource: {
+      type: String,
+      enum: ["ADMIN_MAPPING", "DEVICE"],
+      default: null,
+    },
+    biometricEnrollmentNotes: {
+      type: String,
+      trim: true,
+      default: null,
+    },
     reportingManager: {
       type: Schema.Types.ObjectId,
       ref: "Employee",
@@ -167,6 +187,7 @@ employeeSchema.index({ company: 1, email: 1 }, { unique: true });
 employeeSchema.index({
   company: 1,
   branch: 1,
+  biometricEnrollmentStatus: 1,
   department: 1,
   isActive: 1,
   isDeleted: 1,
