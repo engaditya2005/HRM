@@ -18,6 +18,7 @@ import { Button, Card, Input, Badge, Table, Select } from "../../components/ui";
 import type { Attendance, Department, Employee, EntityRef } from "../../types";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useAuthStore } from "../../store/authStore";
+import { formatIstDate, formatIstTime } from "../../utils/timezone";
 
 type DepartmentItem = {
   _id: string;
@@ -415,15 +416,15 @@ const AttendanceList = () => {
       const empCode = getEmpCode(r);
       const dept =
         typeof r.department === "object" ? (r.department?.name ?? "-") : "-";
-      const date = r.date ? format(new Date(r.date), "dd MMM yyyy") : "-";
+      const date = formatIstDate(r.date);
 
       const pairs = getInAndOutPairs(r);
-      const in1 = pairs[0]?.in ? format(new Date(pairs[0].in), "hh:mm a") : "-";
-      const out1 = pairs[0]?.out ? format(new Date(pairs[0].out), "hh:mm a") : "-";
-      const in2 = pairs[1]?.in ? format(new Date(pairs[1].in), "hh:mm a") : "-";
-      const out2 = pairs[1]?.out ? format(new Date(pairs[1].out), "hh:mm a") : "-";
-      const in3 = pairs[2]?.in ? format(new Date(pairs[2].in), "hh:mm a") : "-";
-      const out3 = pairs[2]?.out ? format(new Date(pairs[2].out), "hh:mm a") : "-";
+      const in1 = formatIstTime(pairs[0]?.in);
+      const out1 = formatIstTime(pairs[0]?.out);
+      const in2 = formatIstTime(pairs[1]?.in);
+      const out2 = formatIstTime(pairs[1]?.out);
+      const in3 = formatIstTime(pairs[2]?.in);
+      const out3 = formatIstTime(pairs[2]?.out);
 
       // Break data
       let breakSessions = 0;
@@ -584,7 +585,7 @@ const AttendanceList = () => {
       header: "Date",
       render: (attendance: Attendance) => (
         <span className="text-slate-700 dark:text-slate-300">
-          {format(new Date(attendance.date), "dd MMM yyyy")}
+          {formatIstDate(attendance.date)}
         </span>
       ),
     },
@@ -595,9 +596,7 @@ const AttendanceList = () => {
         <div className="flex items-center gap-2">
           <LogIn className="w-4 h-4 text-green-500" />
           <span className="text-slate-700 dark:text-slate-300">
-            {attendance.checkIn
-              ? format(new Date(attendance.checkIn), "hh:mm a")
-              : "-"}
+            {formatIstTime(attendance.checkIn)}
           </span>
         </div>
       ),
@@ -609,9 +608,7 @@ const AttendanceList = () => {
         <div className="flex items-center gap-2">
           <LogOut className="w-4 h-4 text-danger" />
           <span className="text-slate-700 dark:text-slate-300">
-            {attendance.checkOut
-              ? format(new Date(attendance.checkOut), "hh:mm a")
-              : "-"}
+            {formatIstTime(attendance.checkOut)}
           </span>
         </div>
       ),
@@ -637,8 +634,8 @@ const AttendanceList = () => {
       key: "location",
       header: "Location",
       render: (attendance: Attendance) => {
-        const inMethod = (attendance as any).checkInMethod;
-        const outMethod = (attendance as any).checkOutMethod;
+        const inMethod = attendance.checkInMethod;
+        const outMethod = attendance.checkOutMethod;
         
         return (
           <div className="flex flex-col gap-1 text-[10px] sm:text-xs">
@@ -809,9 +806,7 @@ const AttendanceList = () => {
                       Check In
                     </p>
                     <p className="text-lg font-bold text-green-500">
-                      {todayAttendance.checkIn
-                        ? format(new Date(todayAttendance.checkIn), "hh:mm a")
-                        : "-"}
+                      {formatIstTime(todayAttendance.checkIn)}
                     </p>
                   </div>
                   <div className="text-center">
@@ -819,9 +814,7 @@ const AttendanceList = () => {
                       Check Out
                     </p>
                     <p className="text-lg font-bold text-danger">
-                      {todayAttendance.checkOut
-                        ? format(new Date(todayAttendance.checkOut), "hh:mm a")
-                        : "-"}
+                      {formatIstTime(todayAttendance.checkOut)}
                     </p>
                   </div>
                   <div className="text-center">
@@ -1036,18 +1029,18 @@ const AttendanceList = () => {
                           className="border-b border-border/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                         >
                           <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">
-                            {format(new Date(record.date), "dd MMM yyyy")}
+                            {formatIstDate(record.date)}
                           </td>
                           <td className="py-2.5 px-3 text-green-600 font-medium">
                             {record.checkIn ? (
-                              format(new Date(record.checkIn), "hh:mm a")
+                              formatIstTime(record.checkIn)
                             ) : (
                               <span className="text-slate-400">-</span>
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-rose-500 font-medium">
                             {record.checkOut ? (
-                              format(new Date(record.checkOut), "hh:mm a")
+                              formatIstTime(record.checkOut)
                             ) : (
                               <span className="text-slate-400">-</span>
                             )}

@@ -3,6 +3,7 @@ import { HardDrive, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import { Badge, Button, Card, Input, Modal, Select, Table } from "../../components/ui";
 import { type BiometricDevice, useBiometricEnrollmentApi } from "../../hooks/biometric/useBiometricEnrollmentApi";
+import { formatIstDateTime } from "../../utils/timezone";
 
 const DeviceManagement = () => {
   const [deviceBranchFilter, setDeviceBranchFilter] = useState("");
@@ -167,7 +168,7 @@ const DeviceManagement = () => {
               key: "lastSeenAt",
               header: "Last Seen",
               render: (row: BiometricDevice) =>
-                row.lastSeenAt ? new Date(row.lastSeenAt).toLocaleString() : "-",
+                formatIstDateTime(row.lastSeenAt),
             },
           ]}
         />

@@ -10,6 +10,7 @@ import {
 } from "../../hooks/biometric/useBiometricEnrollmentApi";
 import { useAuthStore } from "../../store/authStore";
 import { APP_ROUTES } from "../../constants/routes";
+import { formatIstDateTime } from "../../utils/timezone";
 
 const statusOptions = [
   { value: "", label: "All Statuses" },
@@ -360,7 +361,7 @@ const BiometricEnrollment = () => {
               key: "lastBlockedAt",
               header: "Last Blocked At",
               render: (row: BiometricEnrollmentPrompt) =>
-                row.lastBlockedAt ? new Date(row.lastBlockedAt).toLocaleString() : "-",
+                formatIstDateTime(row.lastBlockedAt),
             },
             {
               key: "reasons",
