@@ -1,5 +1,13 @@
 import { Types, Document, Model } from "mongoose";
 
+export type BiometricEnrollmentStatus =
+  | "NOT_ENROLLED"
+  | "PENDING"
+  | "ENROLLED"
+  | "FAILED";
+
+export type BiometricEnrollmentSource = "ADMIN_MAPPING" | "DEVICE";
+
 export interface IEmployeeDocument extends Document {
   _id: Types.ObjectId;
 
@@ -20,6 +28,10 @@ export interface IEmployeeDocument extends Document {
   workShift?: Types.ObjectId | string | Record<string, any> | null;
   biometricId?: string | null;        // eSSL machine enroll number
   biometricDeviceSN?: string | null;  // eSSL machine serial number
+  biometricEnrollmentStatus: BiometricEnrollmentStatus;
+  biometricEnrolledAt?: Date | null;
+  biometricEnrollmentSource?: BiometricEnrollmentSource | null;
+  biometricEnrollmentNotes?: string | null;
   geofenceEnabled: boolean;
   joiningDate: Date;
   dateOfJoining: Date;    
@@ -109,6 +121,12 @@ export interface ICreateEmployeeInput {
   leaveBalance?: Record<string, number>;
   createUserAccount?: boolean;
   userPassword?: string;
+  biometricId?: string;
+  biometricDeviceSN?: string;
+  biometricEnrollmentStatus?: BiometricEnrollmentStatus;
+  biometricEnrolledAt?: string;
+  biometricEnrollmentSource?: BiometricEnrollmentSource;
+  biometricEnrollmentNotes?: string;
 }
 
 export interface IUpdateEmployeeInput {
@@ -133,6 +151,12 @@ export interface IUpdateEmployeeInput {
   address?: Partial<NonNullable<ICreateEmployeeInput["address"]>>;
   leaveBalance?: Record<string, number>;
   isActive?: boolean;
+  biometricId?: string | null;
+  biometricDeviceSN?: string | null;
+  biometricEnrollmentStatus?: BiometricEnrollmentStatus;
+  biometricEnrolledAt?: string | null;
+  biometricEnrollmentSource?: BiometricEnrollmentSource | null;
+  biometricEnrollmentNotes?: string | null;
 }
 
 export interface IEmployeeListFilter {

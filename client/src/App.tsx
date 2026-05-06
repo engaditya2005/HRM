@@ -30,6 +30,8 @@ import UserList from "./pages/users/UserList";
 import AdminAccountList from "./pages/users/AdminAccountList";
 import AdminAccessPage from "./pages/admin-access/AdminAccessPage";
 import Settings from "./pages/settings/Settings";
+import BiometricEnrollment from "./pages/biometric/BiometricEnrollment";
+import DeviceManagement from "./pages/biometric/DeviceManagement";
 import { APP_ROUTES } from "./constants/routes";
 import { ROLES } from "./constants/roles";
 import {
@@ -279,6 +281,41 @@ function App() {
                     ]}
                   >
                     <UserList />
+                  </RoleRoute>
+                }
+              />
+
+              <Route
+                path="biometric-enrollment"
+                element={
+                  <RoleRoute
+                    permissions={["EMPLOYEE_VIEW"]}
+                    roles={[
+                      ROLES.SUPER_ADMIN,
+                      ROLES.ADMIN,
+                      ROLES.BRANCH_ADMIN,
+                      ROLES.JUNIOR_ADMIN,
+                      ROLES.HR,
+                    ]}
+                  >
+                    <BiometricEnrollment />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="biometric-devices"
+                element={
+                  <RoleRoute
+                    permissions={["EMPLOYEE_VIEW"]}
+                    roles={[
+                      ROLES.SUPER_ADMIN,
+                      ROLES.ADMIN,
+                      ROLES.BRANCH_ADMIN,
+                      ROLES.JUNIOR_ADMIN,
+                      ROLES.HR,
+                    ]}
+                  >
+                    <DeviceManagement />
                   </RoleRoute>
                 }
               />
