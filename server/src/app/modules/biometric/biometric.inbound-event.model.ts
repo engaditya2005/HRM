@@ -1,37 +1,48 @@
-import mongoose, { Schema, Document } from "mongoose";
+import mongoose, { Document, Schema } from "mongoose";
 
 export interface IBiometricInboundEvent extends Document {
-  eventType: string;
+  eventType: "HANDSHAKE" | "PUNCH" | "GET_REQUEST" | "DEVICE_CMD";
   deviceSN: string;
   table?: string | null;
-  sourceIp: string;
-  query: any;
+  sourceIp?: string | null;
+  query?: Record<string, unknown>;
   rawBody?: string | null;
-  parsedLinesCount: number;
-  status: string;
+  parsedLinesCount?: number;
+  status: "OK" | "FORBIDDEN" | "ERROR";
   note?: string | null;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
-const BiometricInboundEventSchema = new Schema(
+const biometricInboundEventSchema = new Schema<IBiometricInboundEvent>(
   {
-    eventType: { type: String, required: true },
-    deviceSN: { type: String, required: true },
-    table: { type: String, default: null },
-    sourceIp: { type: String, required: true },
-    query: { type: Schema.Types.Mixed },
+    eventType: {
+      type: String,
+      enum: ["HANDSHAKE", "PUNCH", "GET_REQUEST", "DEVICE_CMD"],
+      required: true,
+      index: true,
+    },
+    deviceSN: { type: String, required: true, index: true },
+    table: { type: String, default: null, index: true },
+    sourceIp: { type: String, default: null },
+    query: { type: Schema.Types.Mixed, default: null },
     rawBody: { type: String, default: null },
     parsedLinesCount: { type: Number, default: 0 },
-    status: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ["OK", "FORBIDDEN", "ERROR"],
+      default: "OK",
+      index: true,
+    },
     note: { type: String, default: null },
   },
   { timestamps: true }
 );
 
+biometricInboundEventSchema.index({ createdAt: -1, deviceSN: 1 });
+biometricInboundEventSchema.index({ eventType: 1, table: 1, createdAt: -1 });
+
 const BiometricInboundEvent = mongoose.model<IBiometricInboundEvent>(
   "BiometricInboundEvent",
-  BiometricInboundEventSchema
+  biometricInboundEventSchema
 );
 
 export default BiometricInboundEvent;

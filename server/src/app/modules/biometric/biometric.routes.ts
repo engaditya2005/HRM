@@ -40,37 +40,4 @@ router.post("/cdata.aspx", BiometricController.receivePunch);
 router.get("/getrequest.aspx", BiometricController.getRequest);
 router.post("/devicecmd.aspx", BiometricController.deviceCmd);
 
-// ── Admin / Debugging Routes ─────────────────────────────────────────────────
-
-// View raw punch logs
-// GET /iclock/punch-logs?deviceSN=SN&enrollNo=1&processed=false&page=1&limit=50
-router.get("/punch-logs", BiometricController.getPunchLogs);
-
-// View enrollNos not linked to any employee
-// GET /iclock/unlinked-punches
-router.get("/unlinked-punches", BiometricController.getUnlinkedPunches);
-
-// Retry failed punches (use after assigning biometricId to employee)
-// POST /iclock/reprocess  { enrollNo: "1" }
-router.post("/reprocess", BiometricController.reprocessFailedPunches);
-
-// ── Device Management Routes (Admin) ─────────────────────────────────────────
-// Note: In production, add verifyToken + authorizeRoles to these routes
-
-// Register a new machine
-// POST /iclock/devices  { serialNumber, deviceName, location, company, branch }
-router.post("/devices", BiometricController.registerDevice);
-
-// List all registered machines
-// GET /iclock/devices?company=xxx&branch=yyy&isActive=true
-router.get("/devices", BiometricController.listDevices);
-
-// Update machine details
-// PATCH /iclock/devices/:id  { deviceName, location, isActive, branch }
-router.patch("/devices/:id", BiometricController.updateDevice);
-
-// Remove a machine
-// DELETE /iclock/devices/:id
-router.delete("/devices/:id", BiometricController.deleteDevice);
-
 export default router;

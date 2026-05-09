@@ -1,7 +1,6 @@
 const DEFAULT_TIMEZONE =
   process.env.APP_TIMEZONE ||
-  Intl.DateTimeFormat().resolvedOptions().timeZone ||
-  "UTC";
+  "Asia/Kolkata";
 
 function getZonedDateParts(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -18,31 +17,43 @@ function getZonedDateParts(date: Date, timeZone: string) {
   const value = (type: string) =>
     parts.find((p) => p.type === type)?.value ?? "00";
 
+  // When hour12 is false, midnight might come as "24", map it to "00"
+  let hour = value("hour");
+  if (hour === "24") hour = "00";
+
   return {
     year: value("year"),
     month: value("month"),
     day: value("day"),
-    hour: value("hour"),
+    hour: hour,
     minute: value("minute"),
     second: value("second"),
   };
 }
 
 export function getNowInTimeZone(timeZone = DEFAULT_TIMEZONE) {
-  const now = new Date();
-  const p = getZonedDateParts(now, timeZone);
-  // Create a Date that represents the same wall-clock time in the target timezone.
-  return new Date(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}.000`);
+  const parts = getZonedDateParts(new Date(), timeZone);
+  const value = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}.000`;
+  return new Date(value);
 }
 
 export function getStartOfDayInTimeZone(
   date: Date = new Date(),
   timeZone = DEFAULT_TIMEZONE
 ) {
-  const p = getZonedDateParts(date, timeZone);
-  return new Date(`${p.year}-${p.month}-${p.day}T00:00:00.000`);
+  const parts = getZonedDateParts(date, timeZone);
+  const value = `${parts.year}-${parts.month}-${parts.day}T00:00:00.000`;
+  return new Date(value);
 }
 
 export function getDefaultTimeZone() {
   return DEFAULT_TIMEZONE;
+}
+
+export function formatDateTimeInTimeZone(
+  date: Date = new Date(),
+  timeZone = DEFAULT_TIMEZONE
+) {
+  const parts = getZonedDateParts(date, timeZone);
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }

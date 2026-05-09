@@ -6,6 +6,10 @@ import { registerAllEventHandlers } from "./events/handlers";
 import { JobScheduler } from "./jobs/job.scheduler";
 import { logger } from "./utils/logger.util";
 
+if (!process.env.TZ) {
+  process.env.TZ = process.env.APP_TIMEZONE || "Asia/Kolkata";
+}
+
 async function bootstrap(): Promise<void> {
   try {
     logger.info(

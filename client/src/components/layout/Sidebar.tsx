@@ -14,6 +14,7 @@ import {
   Clock,
   CalendarDays,
   Tag,
+  Fingerprint,
 } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
 import { APP_ROUTES } from "../../constants/routes";
@@ -96,6 +97,15 @@ const AppSidebar = () => {
               : []),
             ...(hasPermission("ATTENDANCE_VIEW")
               ? [{ icon: UserCheck, label: "Attendance", path: "/attendance" }]
+              : []),
+            ...(hasPermission("EMPLOYEE_VIEW")
+              ? [
+                  {
+                    icon: Fingerprint,
+                    label: "Biometric Enrollment",
+                    path: APP_ROUTES.BIOMETRIC_ENROLLMENT,
+                  },
+                ]
               : []),
             ...(hasPermission("LEAVE_VIEW")
               ? [{ icon: CalendarOff, label: "Leave", path: "/leave" }]

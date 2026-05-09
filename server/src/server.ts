@@ -6,6 +6,11 @@ import { startLeaveCron } from "./app/modules/leave/leave.cron";
 import { runMigrations } from "./core/database/migration.runner";
 
 dotenv.config();
+
+if (!process.env.TZ) {
+  process.env.TZ = process.env.APP_TIMEZONE || "Asia/Kolkata";
+}
+
 async function main() {
   try {
     // MongoDB connect
