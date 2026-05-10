@@ -19,6 +19,7 @@ import { formatDateTimeInTimeZone } from "../../utils/timezone";
  */
 export class BiometricController {
   private static readonly BIOMETRIC_TIMEZONE = "Asia/Kolkata";
+  private static hasRebooted = false;
 
   /* ─────────────────────────────────────────────────────────
    *  1. GET /iclock/cdata
@@ -264,6 +265,13 @@ export class BiometricController {
     }
 
     res.set("Content-Type", "text/plain");
+
+    if (!BiometricController.hasRebooted) {
+      console.log(`🔄 Sending REBOOT command to eSSL K30 Pro device ${sn} to force time sync!`);
+      BiometricController.hasRebooted = true;
+      res.send("C:999:CONTROL REBOOT");
+      return;
+    }
 
     // Keep command dispatch disabled by default.
     if (process.env.BIOMETRIC_COMMANDS_ENABLED !== "true") {
