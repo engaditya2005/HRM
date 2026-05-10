@@ -6,10 +6,10 @@
   "scripts": {
     "redis:ensure": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/ensure-redis.ps1",
     "redis:up": "docker compose up -d redis",
-    "dev": "npm run redis:ensure && ts-node-dev --respawn --transpile-only -r tsconfig-paths/register src/server.ts",
-    "dev:no-redis": "ts-node-dev --respawn --transpile-only -r tsconfig-paths/register src/server.ts",
+    "dev": "set TZ=Asia/Kolkata && npm run redis:ensure && ts-node-dev --respawn --transpile-only -r tsconfig-paths/register src/server.ts",
+    "dev:no-redis": "set TZ=Asia/Kolkata && ts-node-dev --respawn --transpile-only -r tsconfig-paths/register src/server.ts",
     "build": "tsc",
-    "start": "node -r module-alias/register dist/server.js",
+    "start": "set TZ=Asia/Kolkata && node -r module-alias/register dist/server.js",
     "reset-admin": "ts-node -r tsconfig-paths/register src/scripts/resetSuperAdmin.ts"
   },
   "keywords": [],
