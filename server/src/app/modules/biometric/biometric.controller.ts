@@ -27,11 +27,10 @@ export class BiometricController {
    *     and to sync its clock.
    * ───────────────────────────────────────────────────────── */
   static handshake = async (req: Request, res: Response): Promise<void> => {
+    const sn = (req.query.SN as string) || "UNKNOWN";
     console.log("✅ DEVICE CONNECTED:", sn);
     console.log("🌍 DEVICE IP:", req.ip);
     console.log("📡 URL:", req.originalUrl);
-
-    const sn = (req.query.SN as string) || "UNKNOWN";
     const table = (req.query.table as string) || "";
     const guard = BiometricController.validateMachineRequest(req);
     if (!guard.ok) {
