@@ -91,7 +91,7 @@ export class BiometricController {
         `TransTimes=00:00;14:05`,
         `TransInterval=1`,
         `TransFlag=TransData AttLog OpLog`,
-        `TimeZone=+05:30`,
+        // `TimeZone=+05:30`,
         `Realtime=1`,
         `Encrypt=None`,
         `ServerVer=2.4.1 2015-04-14`,
@@ -266,13 +266,6 @@ export class BiometricController {
     }
 
     res.set("Content-Type", "text/plain");
-
-    if (!BiometricController.hasRebooted) {
-      console.log(`🔄 Sending REBOOT command to eSSL K30 Pro device ${sn} to force time sync!`);
-      BiometricController.hasRebooted = true;
-      res.send("C:999:CONTROL REBOOT");
-      return;
-    }
 
     // Keep command dispatch disabled by default.
     if (process.env.BIOMETRIC_COMMANDS_ENABLED !== "true") {
