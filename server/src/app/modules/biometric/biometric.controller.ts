@@ -59,6 +59,10 @@ export class BiometricController {
       new Date(),
       BiometricController.BIOMETRIC_TIMEZONE
     );
+
+    console.log("🤝 HANDSHAKE RECEIVED");
+    console.log("🕒 Sending Time:", timeStr);
+    console.log("📡 URL:", req.originalUrl);
     // console.log("📤 RESPONSE TO DEVICE:\n", [
     //   `GET OPTION FROM: ${sn}`,
     //   `DateTime=${timeStr}`
