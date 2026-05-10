@@ -141,6 +141,7 @@ export class BiometricController {
     // Only process attendance log data
     if (table !== "ATTLOG") {
       console.log(`[eSSL] ℹ️  Non-ATTLOG table received from ${sn}: "${table}"`);
+      console.log(`[eSSL] 🕒 Device info/time from ${table}:\n${rawBody.trim()}`);
       await BiometricController.logInboundEvent({
         req,
         eventType: "PUNCH",
