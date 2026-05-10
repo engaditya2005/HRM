@@ -41,16 +41,22 @@ app.options(/.*/, cors());
 
 app.use(cookieParser());
 
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-// Also parse plain text (eSSL machine sends text/plain)
-app.use(express.text({ type: "text/plain", limit: "10mb" }));
-
 app.use(requestLoggerMiddleware);
 
 // ── eSSL Biometric machine push endpoint (NO auth required) ──
 // Machine URL: http://YOUR_SERVER/iclock/cdata
-app.use("/iclock", biometricRoutes);
+// We use a custom text parser here because devices sometimes omit the Content-Type header
+// or send inaccurate headers. We place it BEFORE global JSON parsers to prevent interference.
+app.use(
+  "/iclock",
+  express.text({ type: () => true, limit: "10mb" }),
+  biometricRoutes
+);
+
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+// Also parse plain text (eSSL machine sends text/plain)
+app.use(express.text({ type: "text/plain", limit: "10mb" }));
 
 app.get("/", (_req: Request, res: Response) => {
   res.json({
