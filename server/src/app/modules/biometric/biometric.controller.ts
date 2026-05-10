@@ -56,10 +56,11 @@ export class BiometricController {
       new Date(),
       BiometricController.BIOMETRIC_TIMEZONE
     );
-    console.log("📤 RESPONSE TO DEVICE:\n", [
-      `GET OPTION FROM: ${sn}`,
-      `DateTime=${timeStr}`
-    ].join("\n"));
+    // console.log("📤 RESPONSE TO DEVICE:\n", [
+    //   `GET OPTION FROM: ${sn}`,
+    //   `DateTime=${timeStr}`
+    // ].join("\n"));
+    console.log(`📤 Handshake response sent to ${sn}`);
 
     await BiometricController.logInboundEvent({
       req,
@@ -82,11 +83,11 @@ export class BiometricController {
         `TransTimes=00:00;14:05`,
         `TransInterval=1`,
         `TransFlag=TransData AttLog OpLog`,
-        `TimeZone=+05:30`,
+        // `TimeZone=+05:30`,
         `Realtime=1`,
         `Encrypt=None`,
         `ServerVer=2.4.1 2015-04-14`,
-        `DateTime=${timeStr}`,
+        // `DateTime=${timeStr}`,
         ``,
       ].join("\n")
     );

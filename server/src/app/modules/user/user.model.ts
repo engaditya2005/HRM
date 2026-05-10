@@ -227,5 +227,5 @@ userSchema.statics.findByTenant = function (
   }).exec();
 };
 
-const User = mongoose.model<IUserDocument, IUserModel>("User", userSchema);
+const User = (mongoose.models.User as IUserModel) || mongoose.model<IUserDocument, IUserModel>("User", userSchema);
 export default User;

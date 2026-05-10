@@ -83,6 +83,26 @@ export class LeaveService {
       leaveTypeId = leaveType._id;
       leaveTypeName = leaveType.name;
 
+      // Probation Check
+      if (leaveType.allowDuringProbation === false && !payload.adminOverride) {
+        const joinDate = employee.joiningDate || employee.dateOfJoining;
+        let probationEnd = employee.probationEndDate;
+        
+        if (!probationEnd && joinDate) {
+          // Default to 3 months from joining if not explicitly set
+          probationEnd = new Date(joinDate);
+          probationEnd.setMonth(probationEnd.getMonth() + 3);
+        }
+
+        if (probationEnd && startDate < probationEnd) {
+          throw new AppError(
+            HttpStatusCode.BadRequest,
+            "Request Failed",
+            `You cannot apply for '${leaveType.name}' during your probation period.`
+          );
+        }
+      }
+
       // Check leave balance from EmployeeLeaveBalance
       const year = startDate.getFullYear();
       const leaveBalance = await EmployeeLeaveBalance.findOneAndUpdate(

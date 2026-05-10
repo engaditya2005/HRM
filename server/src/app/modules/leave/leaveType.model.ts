@@ -24,6 +24,7 @@ export interface ILeaveType extends Document {
   carryForward: boolean;                 // true = unused leaves carry over
   maxCarryForward: number | null;        // limit on carried over leaves
   isPaid: boolean;                       // true = Paid Leave, false = LWP (Leave Without Pay)
+  allowDuringProbation: boolean;         // true = can apply during probation period
 }
 
 /* ============================= */
@@ -112,6 +113,10 @@ const leaveTypeSchema = new Schema<ILeaveType>(
     isPaid: {
       type: Boolean,
       default: true,
+    },
+    allowDuringProbation: {
+      type: Boolean,
+      default: true, // Default to true to not break existing behavior
     },
   },
   {
