@@ -143,9 +143,13 @@ export async function processBiometricPunch(
 
   if (!employee) {
     // Try matching HRM employeeId directly (case-insensitive)
+    // Or try matching employeeId with an alphabetic prefix (e.g., EMP260002 matches 260002)
     employee = await Employee.findOne({
       ...baseFilter,
-      employeeId: { $regex: new RegExp(`^${enrollNo}$`, "i") },
+      $or: [
+        { employeeId: { $regex: new RegExp(`^${enrollNo}$`, "i") } },
+        { employeeId: { $regex: new RegExp(`^[a-zA-Z]+${enrollNo}$`, "i") } }
+      ]
     }).lean();
     matchedByEmployeeIdFallback = Boolean(employee);
   }
