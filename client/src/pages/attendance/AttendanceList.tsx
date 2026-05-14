@@ -92,9 +92,9 @@ const AttendanceList = () => {
         const response = await api.get(`/attendance?${params}`);
         setAttendances(
           response.data.data.attendances ||
-            response.data.data.data ||
-            response.data.data ||
-            [],
+          response.data.data.data ||
+          response.data.data ||
+          [],
         );
       } else {
         const date = new Date(filters.startDate || new Date());
@@ -302,12 +302,12 @@ const AttendanceList = () => {
       "Week-Off": "primary",
       MCO: "primary",
     };
-    
+
     let displayStatus = status;
-    if (status === "On-Leave" && notes) {
+    if (status === "On-Leave" && notes && !notes.toLowerCase().includes("status updated by admin")) {
       displayStatus = notes; // E.g., 'CL' or 'H-CL'
     }
-    
+
     return <Badge variant={variants[status] || "default"}>{displayStatus}</Badge>;
   };
 
@@ -451,7 +451,7 @@ const AttendanceList = () => {
         totalBreakUsed = r.totalBreakUsed ?? 0;
         allowedBreak = r.shiftBreakAllowance ?? r.breakDuration ?? 0;
       }
-      
+
       const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
 
       const workingHours =
@@ -636,16 +636,16 @@ const AttendanceList = () => {
       render: (attendance: Attendance) => {
         const inMethod = attendance.checkInMethod;
         const outMethod = attendance.checkOutMethod;
-        
+
         return (
           <div className="flex flex-col gap-1 text-[10px] sm:text-xs">
             {attendance.checkInLocation || inMethod === 'Biometric' ? (
               <div className="flex items-center gap-1 text-green-600 font-medium">
                 <MapPin className="w-3 h-3 shrink-0" />
                 <span className="truncate">
-                  In: {inMethod === 'Biometric' 
-                    ? 'Biometric Device' 
-                    : attendance.checkInLocation 
+                  In: {inMethod === 'Biometric'
+                    ? 'Biometric Device'
+                    : attendance.checkInLocation
                       ? `${attendance.checkInLocation.latitude.toFixed(4)}, ${attendance.checkInLocation.longitude.toFixed(4)}`
                       : 'Unknown'
                   }
@@ -656,9 +656,9 @@ const AttendanceList = () => {
               <div className="flex items-center gap-1 text-rose-600 font-medium">
                 <MapPin className="w-3 h-3 shrink-0" />
                 <span className="truncate">
-                  Out: {outMethod === 'Biometric' 
-                    ? 'Biometric Device' 
-                    : attendance.checkOutLocation 
+                  Out: {outMethod === 'Biometric'
+                    ? 'Biometric Device'
+                    : attendance.checkOutLocation
                       ? `${attendance.checkOutLocation.latitude.toFixed(4)}, ${attendance.checkOutLocation.longitude.toFixed(4)}`
                       : 'Unknown'
                   }
@@ -690,19 +690,28 @@ const AttendanceList = () => {
               typeof attendance.employee === "object"
                 ? attendance.employee._id
                 : attendance.employee;
-            await api.post("/attendance/mark", {
+            //  await api.post("/attendance/mark", {
+            const updatePayload: Record<string, unknown> = {
               employee: empId,
               date: attendance.date,
               status: newStatus,
               checkIn: attendance.checkIn,
               checkOut: attendance.checkOut,
-              notes: `Status updated by admin to ${newStatus}`,
-            });
+            };
+            // For On-Leave, don't set admin notes so the leave-type display stays clean
+            if (newStatus !== "On-Leave") {
+              updatePayload.notes = `Status updated by admin to ${newStatus}`;
+            }
+            await api.post("/attendance/mark", updatePayload);
             // Update local state immediately
             setAttendances((prev) =>
               prev.map((a) =>
                 a._id === attendance._id
-                  ? { ...a, status: newStatus as Attendance["status"] }
+                  ? {
+                    ...a,
+                    status: newStatus as Attendance["status"],
+                    notes: newStatus === "On-Leave" ? "On-Leave" : `Status updated by admin to ${newStatus}`,
+                  }
                   : a,
               ),
             );
@@ -724,20 +733,19 @@ const AttendanceList = () => {
             value={attendance.status}
             onChange={(e) => handleStatusChange(e.target.value)}
             className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
-              ${
-                attendance.status === "Present"
-                  ? "bg-green-50 text-green-700 border-green-200"
-                  : attendance.status === "Absent"
-                    ? "bg-red-50 text-red-700 border-red-200"
-                    : attendance.status === "Half-Day"
+              ${attendance.status === "Present"
+                ? "bg-green-50 text-green-700 border-green-200"
+                : attendance.status === "Absent"
+                  ? "bg-red-50 text-red-700 border-red-200"
+                  : attendance.status === "Half-Day"
+                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                    : attendance.status === "Late"
                       ? "bg-amber-50 text-amber-700 border-amber-200"
-                      : attendance.status === "Late"
-                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : attendance.status === "On-Leave"
-                          ? "bg-blue-50 text-blue-700 border-blue-200"
-                          : attendance.status === "MCO"
-                            ? "bg-orange-50 text-orange-700 border-orange-300"
-                            : "bg-slate-50 text-slate-700 border-slate-200"
+                      : attendance.status === "On-Leave"
+                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                        : attendance.status === "MCO"
+                          ? "bg-orange-50 text-orange-700 border-orange-300"
+                          : "bg-slate-50 text-slate-700 border-slate-200"
               }
               ${isUpdating ? "opacity-50 cursor-not-allowed" : ""}`}
           >
@@ -745,7 +753,7 @@ const AttendanceList = () => {
             <option value="Absent">Absent</option>
             <option value="Half-Day">Half-Day</option>
             <option value="Late">Late</option>
-            <option value="On-Leave">{attendance.status === "On-Leave" && attendance.notes ? attendance.notes : "On-Leave"}</option>
+            <option value="On-Leave">On-Leave</option>
             <option value="MCO">MCO</option>
           </select>
         );
@@ -1071,104 +1079,104 @@ const AttendanceList = () => {
         "BRANCH_ADMIN",
         "HR",
       ) && (
-        <>
-          <Card className="animate-fadeIn" style={{ animationDelay: "400ms" }}>
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col md:flex-row gap-4">
-                <Input
-                  type="date"
-                  label="Start Date"
-                  value={filters.startDate}
-                  onChange={(e) =>
-                    setFilters({ ...filters, startDate: e.target.value })
-                  }
-                />
-                <Input
-                  type="date"
-                  label="End Date"
-                  value={filters.endDate}
-                  onChange={(e) =>
-                    setFilters({ ...filters, endDate: e.target.value })
-                  }
-                />
-                <Select
-                  label="Status"
-                  options={[
-                    { value: "Present", label: "Present" },
-                    { value: "Absent", label: "Absent" },
-                    { value: "Half-Day", label: "Half-Day" },
-                    { value: "Late", label: "Late" },
-                    { value: "On-Leave", label: "On Leave" },
-                  ]}
-                  placeholder="All Statuses"
-                  value={filters.status}
-                  onChange={(e) =>
-                    setFilters({ ...filters, status: e.target.value })
-                  }
-                />
-                <Select
-                  label="Department"
-                  options={departments.map((d) => ({
-                    value: d._id,
-                    label: d.name,
-                  }))}
-                  placeholder="All Departments"
-                  value={filters.department}
-                  onChange={(e) =>
-                    setFilters({ ...filters, department: e.target.value })
-                  }
-                />
-                <div className="flex items-end">
-                  <Button onClick={fetchAttendances}>Apply Filters</Button>
+          <>
+            <Card className="animate-fadeIn" style={{ animationDelay: "400ms" }}>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col md:flex-row gap-4">
+                  <Input
+                    type="date"
+                    label="Start Date"
+                    value={filters.startDate}
+                    onChange={(e) =>
+                      setFilters({ ...filters, startDate: e.target.value })
+                    }
+                  />
+                  <Input
+                    type="date"
+                    label="End Date"
+                    value={filters.endDate}
+                    onChange={(e) =>
+                      setFilters({ ...filters, endDate: e.target.value })
+                    }
+                  />
+                  <Select
+                    label="Status"
+                    options={[
+                      { value: "Present", label: "Present" },
+                      { value: "Absent", label: "Absent" },
+                      { value: "Half-Day", label: "Half-Day" },
+                      { value: "Late", label: "Late" },
+                      { value: "On-Leave", label: "On Leave" },
+                    ]}
+                    placeholder="All Statuses"
+                    value={filters.status}
+                    onChange={(e) =>
+                      setFilters({ ...filters, status: e.target.value })
+                    }
+                  />
+                  <Select
+                    label="Department"
+                    options={departments.map((d) => ({
+                      value: d._id,
+                      label: d.name,
+                    }))}
+                    placeholder="All Departments"
+                    value={filters.department}
+                    onChange={(e) =>
+                      setFilters({ ...filters, department: e.target.value })
+                    }
+                  />
+                  <div className="flex items-end">
+                    <Button onClick={fetchAttendances}>Apply Filters</Button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Employee Search — only for Branch Admin & HR */}
-              {canSearchEmployee && (
-                <div className="relative">
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    Search Employee
-                  </label>
+                {/* Employee Search — only for Branch Admin & HR */}
+                {canSearchEmployee && (
                   <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={employeeSearch}
-                      onChange={(e) => setEmployeeSearch(e.target.value)}
-                      placeholder="Search by Name, Employee ID or Email..."
-                      className="w-full pl-9 pr-9 py-2 text-sm rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                    />
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                      Search Employee
+                    </label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={employeeSearch}
+                        onChange={(e) => setEmployeeSearch(e.target.value)}
+                        placeholder="Search by Name, Employee ID or Email..."
+                        className="w-full pl-9 pr-9 py-2 text-sm rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
+                      />
+                      {employeeSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setEmployeeSearch("")}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                     {employeeSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setEmployeeSearch("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <p className="mt-1 text-xs text-teal-600 dark:text-teal-400">
+                        Showing {filteredAttendances.length} of{" "}
+                        {attendances.length} records
+                      </p>
                     )}
                   </div>
-                  {employeeSearch && (
-                    <p className="mt-1 text-xs text-teal-600 dark:text-teal-400">
-                      Showing {filteredAttendances.length} of{" "}
-                      {attendances.length} records
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          </Card>
+                )}
+              </div>
+            </Card>
 
-          <div className="animate-fadeIn" style={{ animationDelay: "500ms" }}>
-            <Table
-              data={canSearchEmployee ? filteredAttendances : attendances}
-              columns={columns}
-              isLoading={isLoading}
-              emptyMessage="No attendance records found"
-            />
-          </div>
-        </>
-      )}
+            <div className="animate-fadeIn" style={{ animationDelay: "500ms" }}>
+              <Table
+                data={canSearchEmployee ? filteredAttendances : attendances}
+                columns={columns}
+                isLoading={isLoading}
+                emptyMessage="No attendance records found"
+              />
+            </div>
+          </>
+        )}
     </div>
   );
 };
