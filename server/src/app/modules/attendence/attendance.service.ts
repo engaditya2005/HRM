@@ -663,6 +663,82 @@ export class AttendanceService {
   }
 
   /* =============================
+          BULK MCO CHECK
+     ============================= */
+  static async bulkAutoMarkMCO(startDate: Date, endDate: Date, filter: Record<string, any> = {}) {
+    // Build MCO filter using only company/branch/employee from parent filter (ignore status/department)
+    const mcoFilter: Record<string, any> = {
+      date: { $gte: startDate, $lte: endDate },
+      checkIn: { $ne: null },
+      checkOut: null,
+      status: { $ne: "MCO" },
+      manualStatusOverride: { $ne: true },
+    };
+    // Copy relevant scope filters (company, branch, employee)
+    if (filter.company) mcoFilter.company = filter.company;
+    if (filter.branch) mcoFilter.branch = filter.branch;
+    if (filter.employee) mcoFilter.employee = filter.employee;
+
+    const pendingRecords = await Attendance.find(mcoFilter)
+      .select("_id employee date status")
+      .lean();
+
+    if (pendingRecords.length === 0) return;
+
+    const now = getStorageNow();
+
+    for (const record of pendingRecords) {
+      try {
+        // Get employee's shift
+        const employee = await Employee.findById(record.employee).populate('workShift').lean();
+        if (!employee) continue;
+
+        const rosterForDay = await Roster.findOne({
+          employee: record.employee,
+          rosterDate: record.date,
+          isDeleted: false,
+        }).lean();
+
+        let shift: any = null;
+        if (rosterForDay?.status === "Scheduled" && rosterForDay.shift) {
+          shift = await Shift.findById(rosterForDay.shift).lean();
+        }
+        if (!shift && employee?.workShift) {
+          if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+            shift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+          } else if (typeof employee.workShift === 'object') {
+            shift = employee.workShift;
+          }
+        }
+        if (!shift) continue;
+
+        // Determine checkout close time
+        const lateMins = shift.lateCheckOutAllowed || 0;
+        const checkOutClosesAt = new Date(record.date);
+
+        if (shift.type === 'Break' && Array.isArray(shift.slots) && shift.slots.length > 0) {
+          const lastSlot = shift.slots[shift.slots.length - 1];
+          if (!lastSlot?.endTime) continue;
+          const [eh, em] = lastSlot.endTime.split(':').map(Number);
+          checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
+        } else if (shift.endTime) {
+          const [eh, em] = shift.endTime.split(':').map(Number);
+          checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
+        } else {
+          continue;
+        }
+
+        if (now > checkOutClosesAt) {
+          await Attendance.findByIdAndUpdate(record._id, { status: "MCO" });
+        }
+      } catch (_err) {
+        // Skip individual record errors, don't block the whole fetch
+        continue;
+      }
+    }
+  }
+
+  /* =============================
           GET ATTENDANCE BY DATE RANGE
      ============================= */
   static async getAttendanceByDateRange(
@@ -671,6 +747,13 @@ export class AttendanceService {
     endDate: Date,
     query: { page?: number; limit?: number } = { page: 1, limit: 31 }
   ) {
+    // Auto-mark MCO for eligible records before fetching
+    try {
+      await AttendanceService.bulkAutoMarkMCO(startDate, endDate, filter);
+    } catch (_err) {
+      // Don't fail the fetch if MCO check fails
+    }
+
     const page = query.page || 1;
     const limit = query.limit || 31;
     const skip = (page - 1) * limit;
