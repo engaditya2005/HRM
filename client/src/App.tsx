@@ -177,7 +177,7 @@ function App() {
               <Route
                 path="leave-types"
                 element={
-                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <LeaveTypeList />
                   </RoleRoute>
                 }

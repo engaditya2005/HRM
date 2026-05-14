@@ -13,15 +13,31 @@ export class LeaveTypeController {
     const payload = req.body;
     const loggedInUser = res.locals.user;
 
+    const createPayload: Record<string, any> = {
+      ...payload,
+      company: loggedInUser.company,
+    };
+
+    // Branch Admin / HR / Junior Admin → branch-level leave type
+    if (
+      (loggedInUser.role === "BRANCH_ADMIN" ||
+        loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "HR") &&
+      loggedInUser.branch
+    ) {
+      createPayload.branch = loggedInUser.branch;
+    }
+    // Company ADMIN → company-level leave type (no branch)
+
     const leaveType = await LeaveTypeService.createLeaveType(
-      { ...payload, company: loggedInUser.company },
+      createPayload,
       loggedInUser._id
     );
 
     sendResponse(res, {
       statusCode: httpStatus.CREATED,
       success: true,
-      message: "Leave type created and assigned to all employees successfully",
+      message: "Leave type created and assigned to employees successfully",
       data: leaveType,
     });
   });
@@ -38,6 +54,23 @@ export class LeaveTypeController {
     if (loggedInUser.role !== "SUPER_ADMIN") {
       filter.company = loggedInUser.company;
     }
+
+    // Branch Admin / HR / Junior Admin → only see their branch's leave types
+    if (
+      (loggedInUser.role === "BRANCH_ADMIN" ||
+        loggedInUser.role === "JUNIOR_ADMIN" ||
+        loggedInUser.role === "HR") &&
+      loggedInUser.branch
+    ) {
+      filter.branch = loggedInUser.branch;
+    } else if (loggedInUser.role === "ADMIN") {
+      // Company Admin → only see company-level leave types (branch = null)
+      filter.branch = null;
+    } else if (loggedInUser.role === "EMPLOYEE") {
+      // Employee → see leave types for their branch (or company-level if no branch)
+      filter.branch = loggedInUser.branch || null;
+    }
+
     if (status) filter.status = status;
 
     const result = await LeaveTypeService.getAllLeaveTypes(filter, {

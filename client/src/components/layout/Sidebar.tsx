@@ -110,7 +110,7 @@ const AppSidebar = () => {
             ...(hasPermission("LEAVE_VIEW")
               ? [{ icon: CalendarOff, label: "Leave", path: "/leave" }]
               : []),
-            ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN)
+            ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
               ? [{ icon: Tag, label: "Leave Types", path: "/leave-types" }]
               : []),
             // { icon: Wallet, label: 'Payroll', path: '/payroll' },

@@ -14,12 +14,21 @@ export class LeaveTypeService {
     payload: Partial<ILeaveType>,
     createdBy: Types.ObjectId
   ) {
-    // Check for duplicate code in the same company
-    const existing = await LeaveType.findOne({
+    // Check for duplicate code in the same company + branch scope
+    const duplicateFilter: Record<string, any> = {
       company: payload.company,
       code: payload.code?.toUpperCase(),
       isDeleted: false,
-    });
+    };
+    // Branch-level leave type: check within that branch
+    // Company-level leave type: check where branch is null
+    if (payload.branch) {
+      duplicateFilter.branch = payload.branch;
+    } else {
+      duplicateFilter.branch = null;
+    }
+
+    const existing = await LeaveType.findOne(duplicateFilter);
 
     if (existing) {
       throw new AppError(
@@ -32,11 +41,12 @@ export class LeaveTypeService {
     const leaveType = await LeaveType.create({
       ...payload,
       code: payload.code?.toUpperCase(),
-      isAllBranches: payload.isAllBranches !== false, // default true
+      branch: payload.branch || undefined,
+      isAllBranches: !payload.branch, // company-level = all branches, branch-level = specific branch
       createdBy,
-    });
+    } as any);
 
-    // Auto-assign to all branches and employees
+    // Auto-assign to relevant employees
     await LeaveTypeService.assignLeaveTypeToEmployees(leaveType._id as Types.ObjectId, leaveType);
 
     return leaveType;
@@ -52,29 +62,22 @@ export class LeaveTypeService {
   ) {
     const year = new Date().getFullYear();
 
-    let branchIds: Types.ObjectId[] = [];
-
-    if (leaveType.isAllBranches) {
-      // Get all branches of the company
-      const branches = await Branch.find({
-        company: leaveType.company,
-        isDeleted: false,
-        isActive: true,
-      }).select("_id");
-      branchIds = branches.map((b) => b._id as Types.ObjectId);
-    } else {
-      branchIds = leaveType.applicableBranches as Types.ObjectId[];
-    }
-
-    // Get all active employees in those branches (or all company employees if isAllBranches)
+    // Build employee filter based on whether this is branch-level or company-level
     const employeeFilter: Record<string, any> = {
       company: leaveType.company,
       isDeleted: false,
       isActive: true,
     };
 
-    if (!leaveType.isAllBranches && branchIds.length > 0) {
-      employeeFilter.branch = { $in: branchIds };
+    if (leaveType.branch) {
+      // Branch-level leave type: assign only to employees of that branch
+      employeeFilter.branch = leaveType.branch;
+    } else {
+      // Company-level leave type: assign only to employees without a branch
+      employeeFilter.$or = [
+        { branch: null },
+        { branch: { $exists: false } },
+      ];
     }
 
     const employees = await Employee.find(employeeFilter).select("_id branch company");

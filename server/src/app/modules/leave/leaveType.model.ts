@@ -6,6 +6,7 @@ import mongoose, { Document, Schema } from "mongoose";
 
 export interface ILeaveType extends Document {
   company: mongoose.Types.ObjectId;
+  branch?: mongoose.Types.ObjectId;      // null = company-level, set = branch-level
   name: string;                          // e.g. "Casual Leave", "Sick Leave"
   code: string;                          // e.g. "CL", "SL"
   totalLeaves: number;                   // max leaves per year
@@ -37,6 +38,11 @@ const leaveTypeSchema = new Schema<ILeaveType>(
       type: Schema.Types.ObjectId,
       ref: "Tenant",
       required: [true, "Tenant is required"],
+    },
+    branch: {
+      type: Schema.Types.ObjectId,
+      ref: "Branch",
+      default: null,
     },
     name: {
       type: String,
@@ -128,7 +134,7 @@ const leaveTypeSchema = new Schema<ILeaveType>(
 /*           INDEXES             */
 /* ============================= */
 
-leaveTypeSchema.index({ company: 1, code: 1 }, { unique: true });
+leaveTypeSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
 leaveTypeSchema.index({ company: 1, status: 1 });
 
 const LeaveType = mongoose.model<ILeaveType>("LeaveType", leaveTypeSchema);

@@ -254,7 +254,7 @@ const LeaveTypeList = () => {
     },
   ];
 
-  if (!hasRole('SUPER_ADMIN', 'ADMIN')) {
+  if (!hasRole('SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN', 'JUNIOR_ADMIN', 'HR')) {
     return (
       <div className="flex items-center justify-center h-64">
         <p className="text-slate-500">You don't have access to this page.</p>
@@ -271,7 +271,7 @@ const LeaveTypeList = () => {
             Leave Type Management
           </h1>
           <p className="text-slate-500 mt-1 text-sm">
-            Create leave types — they auto-assign to all branches and employees
+            Create and manage leave types for your employees
           </p>
         </div>
         <Button
@@ -502,24 +502,7 @@ const LeaveTypeList = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-            <input
-              type="checkbox"
-              id="isAllBranches"
-              className="w-4 h-4 rounded border-slate-300 text-primary"
-              {...register('isAllBranches')}
-              defaultChecked
-              onChange={(e) => setValue('isAllBranches', e.target.checked)}
-            />
-            <div>
-              <label htmlFor="isAllBranches" className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                Apply to all branches (recommended)
-              </label>
-              <p className="text-xs text-blue-600 dark:text-blue-300 mt-0.5">
-                When checked, this leave type will be assigned to every branch and employee automatically.
-              </p>
-            </div>
-          </div>
+          {/* Branch scoping is now automatic based on role */}
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
             <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>

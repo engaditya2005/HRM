@@ -13,7 +13,7 @@ router.use(verifyToken);
 // Create leave type (Company Admin only)
 router.post(
   "/",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   LeaveTypeController.createLeaveType
 );
 
@@ -26,21 +26,21 @@ router.get("/:id", LeaveTypeController.getLeaveTypeById);
 // Update leave type
 router.patch(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   LeaveTypeController.updateLeaveType
 );
 
 // Delete leave type
 router.delete(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   LeaveTypeController.deleteLeaveType
 );
 
 // Manually re-assign to all employees (admin trigger)
 router.post(
   "/:id/assign",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   LeaveTypeController.assignToEmployees
 );
 
