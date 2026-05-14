@@ -682,7 +682,15 @@ const AttendanceList = () => {
           return getStatusBadge(attendance.status, attendance.notes);
         }
         const isUpdating = updatingStatusId === attendance._id;
+        // Check if record date is today — admin cannot update same-day status
+        const recordDate = new Date(attendance.date).toDateString();
+        const todayDate = new Date().toDateString();
+        const isTodayRecord = recordDate === todayDate;
         const handleStatusChange = async (newStatus: string) => {
+          if (isTodayRecord) {
+            toast.error("Same day status cannot be updated. Please update from next day.");
+            return;
+          }
           if (newStatus === attendance.status) return;
           setUpdatingStatusId(attendance._id);
           try {
@@ -729,7 +737,8 @@ const AttendanceList = () => {
         };
         return (
           <select
-            disabled={isUpdating}
+            disabled={isUpdating || isTodayRecord}
+            title={isTodayRecord ? "Status can only be updated from next day" : ""}
             value={attendance.status}
             onChange={(e) => handleStatusChange(e.target.value)}
             className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
@@ -747,7 +756,7 @@ const AttendanceList = () => {
                           ? "bg-orange-50 text-orange-700 border-orange-300"
                           : "bg-slate-50 text-slate-700 border-slate-200"
               }
-              ${isUpdating ? "opacity-50 cursor-not-allowed" : ""}`}
+              ${isUpdating || isTodayRecord ? "opacity-50 cursor-not-allowed" : ""}`}
           >
             <option value="Present">Present</option>
             <option value="Absent">Absent</option>

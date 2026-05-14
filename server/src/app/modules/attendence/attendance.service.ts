@@ -865,6 +865,16 @@ export class AttendanceService {
   ) {
     const dateObj = getStorageDayStart(new Date(payload.date as Date));
 
+    // Prevent same-day status update by admin — only allow from next day
+    const today = getStorageDayStart();
+    if (dateObj.getTime() === today.getTime()) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Same day attendance status cannot be updated. Please update from next day."
+      );
+    }
+
     // Fetch employee to save name snapshot
     const empDoc = await Employee.findById(payload.employee).select("firstName lastName employeeId").lean();
     const snapshotFields = empDoc
