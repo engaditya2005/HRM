@@ -8,6 +8,8 @@ import { Types } from "mongoose";
 import { logger } from "../../../core/utils/logger.util";
 import { USER_ROLES, type UserRole } from "../../../shared/constants/roles.constant";
 import { IUserDocument } from "../user/user.types";
+import LeaveType from "../leave/leaveType.model";
+import EmployeeLeaveBalance from "../leave/employeeLeaveBalance.model";
 
 function mapEmploymentType(value: string): IEmployeeDocument["employmentType"] {
   switch (value) {
@@ -328,6 +330,64 @@ export class BranchAdminService {
           },
           "Employee created by branch admin"
         );
+
+        // ── Auto-assign existing leave types to new employee ──────────────
+        try {
+          const year = new Date().getFullYear();
+          const empBranch = branchId ? new Types.ObjectId(branchId.toString()) : null;
+
+          const leaveTypeFilter: Record<string, any> = {
+            company: new Types.ObjectId(companyId.toString()),
+            status: "Active",
+            isDeleted: false,
+          };
+
+          if (empBranch) {
+            leaveTypeFilter.branch = empBranch;
+          } else {
+            leaveTypeFilter.$or = [
+              { branch: null },
+              { branch: { $exists: false } },
+            ];
+          }
+
+          const leaveTypes = await LeaveType.find(leaveTypeFilter).lean();
+
+          for (const lt of leaveTypes) {
+            await EmployeeLeaveBalance.findOneAndUpdate(
+              {
+                employee: saved._id,
+                leaveType: lt._id,
+                year,
+              },
+              {
+                $setOnInsert: {
+                  employee: saved._id,
+                  company: new Types.ObjectId(companyId.toString()),
+                  branch: empBranch,
+                  leaveType: lt._id,
+                  year,
+                  totalLeaves: lt.totalLeaves,
+                  usedLeaves: 0,
+                  remainingLeaves: lt.totalLeaves,
+                },
+              },
+              { upsert: true }
+            );
+          }
+
+          if (leaveTypes.length > 0) {
+            logger.info(
+              { employeeCode: employeeId, leaveTypesAssigned: leaveTypes.length },
+              "Auto-assigned leave types to new employee (branch admin)"
+            );
+          }
+        } catch (leaveErr: any) {
+          logger.warn(
+            { error: leaveErr.message, employeeCode: employeeId },
+            "Failed to auto-assign leave types to new employee (branch admin)"
+          );
+        }
 
         return saved;
       } catch (err: any) {

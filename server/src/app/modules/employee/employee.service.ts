@@ -16,6 +16,8 @@ import { withTransaction } from "core/database/transaction.manager";
 import { ConflictError } from "core/errors/conflict.error";
 import { NotFoundError } from "core/errors/not-found.error";
 import { logger } from "core/utils/logger.util";
+import LeaveType from "../leave/leaveType.model";
+import EmployeeLeaveBalance from "../leave/employeeLeaveBalance.model";
 
 import User from "../user/user.model";
 import { USER_ROLES } from "shared/constants/roles.constant";
@@ -129,6 +131,68 @@ export class EmployeeService {
       },
       "Employee created"
     );
+
+    // ── Auto-assign existing leave types to new employee ──────────────────
+    try {
+      const year = new Date().getFullYear();
+      const empBranch = input.branch ? new Types.ObjectId(input.branch) : null;
+
+      // Find leave types applicable to this employee:
+      // 1. Branch-level leave types (if employee has a branch)
+      // 2. Company-level leave types (if employee has no branch)
+      const leaveTypeFilter: Record<string, any> = {
+        company: ctx.tenantId,
+        status: "Active",
+        isDeleted: false,
+      };
+
+      if (empBranch) {
+        leaveTypeFilter.branch = empBranch;
+      } else {
+        leaveTypeFilter.$or = [
+          { branch: null },
+          { branch: { $exists: false } },
+        ];
+      }
+
+      const leaveTypes = await LeaveType.find(leaveTypeFilter).lean();
+
+      for (const lt of leaveTypes) {
+        await EmployeeLeaveBalance.findOneAndUpdate(
+          {
+            employee: result._id,
+            leaveType: lt._id,
+            year,
+          },
+          {
+            $setOnInsert: {
+              employee: result._id,
+              company: ctx.tenantId,
+              branch: empBranch,
+              leaveType: lt._id,
+              year,
+              totalLeaves: lt.totalLeaves,
+              usedLeaves: 0,
+              remainingLeaves: lt.totalLeaves,
+            },
+          },
+          { upsert: true }
+        );
+      }
+
+      if (leaveTypes.length > 0) {
+        logger.info(
+          { employeeCode: employeeId, leaveTypesAssigned: leaveTypes.length },
+          "Auto-assigned leave types to new employee"
+        );
+      }
+    } catch (leaveErr: any) {
+      // Non-critical — log and continue
+      logger.warn(
+        { error: leaveErr.message, employeeCode: employeeId },
+        "Failed to auto-assign leave types to new employee"
+      );
+    }
 
     return result;
   }
