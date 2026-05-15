@@ -782,6 +782,39 @@ const EmployeeList = () => {
             variant="outline"
             className="w-full sm:w-auto"
             leftIcon={<Download className="w-4 h-4" />}
+            onClick={() => {
+              if (!employees.length) {
+                toast.error("No employees to export");
+                return;
+              }
+              const headers = ["Employee ID", "First Name", "Last Name", "Email", "Phone", "Department", "Designation", "Employment Type", "Status", "Joining Date"];
+              const rows = employees.map((emp: Employee) => {
+                const dept = typeof emp.department === "object" ? emp.department?.name : emp.department || "-";
+                const desig = typeof emp.designation === "object" ? emp.designation?.title : emp.designation || "-";
+                const joinDate = emp.joiningDate ? format(new Date(emp.joiningDate), "dd-MM-yyyy") : "-";
+                return [
+                  emp.employeeId || "-",
+                  emp.firstName || "-",
+                  emp.lastName || "-",
+                  emp.email || "-",
+                  emp.phone || "-",
+                  dept,
+                  desig,
+                  emp.employmentType || "-",
+                  emp.isActive ? "Active" : "Inactive",
+                  joinDate,
+                ].map((val) => `"${String(val).replace(/"/g, '""')}"`).join(",");
+              });
+              const csv = [headers.join(","), ...rows].join("\n");
+              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = `employees_${format(new Date(), "dd-MM-yyyy")}.csv`;
+              link.click();
+              URL.revokeObjectURL(url);
+              toast.success("Employee data exported successfully");
+            }}
           >
             Export
           </Button>
