@@ -303,53 +303,37 @@ export async function processBiometricPunch(
     }
   }
 
-  // ── 7. Route by punch state ───────────────────────────────────────────────
+  // ── 7. Process punch using sequential count logic ─────────────────────────
+  //
+  //  LOGIC:
+  //   Punch 1 = Check-In
+  //   Punch 2 = Break-In  (employee goes on break)
+  //   Punch 3 = Break-Out (employee comes back = re-check-in)
+  //   Punch 4 = Break-In  (another break)
+  //   Punch 5 = Break-Out (comes back)
+  //   ...and so on.
+  //
+  //  First punch = Check-In, Last punch = Check-Out.
+  //  Middle punches are paired as breaks.
+  //  Unpaired middle punch = ignored in break calculation.
+  //
+  //  Check-Out is determined when:
+  //   - Punch comes AFTER shift end time, OR
+  //   - MCO cron handles it later
+  //
   try {
-    let result: any;
+    const result = await handleSequentialPunch(
+      employeeRecord, shift, isBreakShift, attendance,
+      punchTime, today, deviceSN, deviceLocation
+    );
 
-    let actualPunchState = punchState;
-    
-    // ✅ Handle eSSL 255 (Auto mode)
-    if (punchState === 255) {
-      if (!attendance || !attendance.checkIn) {
-        actualPunchState = 0; // IN
-      } else {
-        const lastPunch = attendance.punches?.[attendance.punches.length - 1];
-        actualPunchState =
-          !lastPunch || lastPunch.punchType === "OUT" ? 0 : 1;
-      }
-    }
-    
-    // ✅ Safety fallback (kabhi bhi unknown na jaye)
-    if (![0, 1].includes(actualPunchState)) {
-      actualPunchState = 0;
-    }
-
-    if (actualPunchState === 0) {
-      result = await handleBiometricCheckIn(
-        employeeRecord, shift, isBreakShift, attendance,
-        punchTime, today, deviceSN, deviceLocation
-      );
-    } else if (actualPunchState === 1) {
-      result = await handleBiometricCheckOut(
-        employeeRecord, shift, isBreakShift, attendance,
-        punchTime, deviceSN, deviceLocation
-      );
-      if (!result) {
-        await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
-          processingStatus: "BLOCKED",
-          blockReason: "checkout_without_checkin",
-          processingError: `OUT punch received without matching check-in for employee "${employeeRecord.employeeId}"`,
-        });
-        return { skipped: true, reason: "checkout_without_checkin", enrollNo };
-      }
-    } else {
+    if (!result) {
       await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
-        processingStatus: "FAILED",
-        blockReason: "unknown_punch_state",
-        processingError: `Unknown punch state: ${punchState}`,
+        processingStatus: "BLOCKED",
+        blockReason: "punch_ignored",
+        processingError: `Punch could not be processed for employee "${employeeRecord.employeeId}"`,
       });
-      return { skipped: true, reason: "unknown_punch_state", punchState };
+      return { skipped: true, reason: "punch_ignored", enrollNo };
     }
 
     // ── 8. Mark processed ────────────────────────────────────────────────────
@@ -374,143 +358,200 @@ export async function processBiometricPunch(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  CHECK IN via Biometric
+//  SEQUENTIAL PUNCH HANDLER
+//  Punch 1 = Check-In
+//  Even punches (2,4,6...) = Break-In (going on break)
+//  Odd punches (3,5,7...) = Break-Out (coming back)
+//  Last punch = Check-Out (if after shift end)
 // ─────────────────────────────────────────────────────────────────────────────
-async function handleBiometricCheckIn(
+async function handleSequentialPunch(
   employee: any,
   shift: any,
-  isBreakShift: boolean,
+  _isBreakShift: boolean,
   attendance: any,
   punchTime: Date,
   today: Date,
   deviceSN: string,
   deviceLocation?: { latitude: number; longitude: number; address: string }
 ) {
-  // Normal shift: already checked in → skip duplicate
-  if (attendance && !isBreakShift && attendance.checkIn) {
-    console.log(`[Biometric] ⏭️  ${employee.employeeId} already checked in — skip`);
-    return attendance;
-  }
+  const timezoneOffsetMinutes = getDeviceTimezoneOffsetMinutes();
+  const allowedBreakMinutes: number = shift?.breakDurationMinutes ?? 0;
 
-  // Break shift: last punch is already IN → skip
-  if (isBreakShift && attendance) {
-    const lastPunch = attendance.punches?.[attendance.punches.length - 1];
-    if (lastPunch?.punchType === "IN") {
-      console.log(`[Biometric] ⏭️  Break shift already IN — skip`);
-      return attendance;
+  // ── PUNCH 1: No attendance record yet → Check-In ────────────────────────
+  if (!attendance || !attendance.checkIn) {
+    // Late check
+    let isLate = false;
+    let lateMinutes = 0;
+    if (shift?.startTime) {
+      const [h, m] = shift.startTime.split(":").map(Number);
+      const gracePeriod = shift.gracePeriodMinutes || 0;
+      const shiftStart = getDateTimeForOffset(today, h, m + gracePeriod);
+      isLate = punchTime > shiftStart;
+      lateMinutes = isLate
+        ? Math.floor((punchTime.getTime() - shiftStart.getTime()) / 60000)
+        : 0;
     }
+
+    console.log(`[Biometric] ✅ Punch #1 → CHECK-IN for ${employee.employeeId}`);
+
+    return await Attendance.create({
+      employee: employee._id,
+      employeeName: `${employee.firstName} ${employee.lastName}`,
+      employeeCode: employee.employeeId,
+      company: employee.company,
+      branch: employee.branch,
+      department: employee.department,
+      date: today,
+      checkIn: punchTime,
+      checkInMethod: "Biometric",
+      checkInDevice: deviceSN,
+      checkInLocation: deviceLocation,
+      punches: [{ punchType: "IN", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }],
+      breaks: [],
+      totalBreakUsed: 0,
+      shiftBreakAllowance: allowedBreakMinutes,
+      status: isLate ? "Late" : "Present",
+      isLate,
+      lateMinutes,
+      createdBy: employee._id,
+    });
   }
 
-  // Late check
-  let isLate = false;
-  let lateMinutes = 0;
-  if (!attendance && shift?.startTime) {
-    const [h, m] = shift.startTime.split(":").map(Number);
-    const gracePeriod = shift.gracePeriodMinutes || 0;
-    const shiftStart = getDateTimeForOffset(
-      today,
-      h,
-      m + gracePeriod
+  // ── Already checked in → determine punch meaning by count ───────────────
+  const existingPunchCount = (attendance.punches || []).length;
+  const punchNumber = existingPunchCount + 1; // This will be the Nth punch
+
+  // Check if this punch is AFTER shift end → it's a Check-Out
+  let isAfterShiftEnd = false;
+  if (shift?.endTime) {
+    const [eh, em] = shift.endTime.split(":").map(Number);
+    const lateCheckoutAllowed = shift.lateCheckOutAllowed || 0;
+    const shiftEnd = getDateTimeForOffset(
+      getDayStartForOffset(punchTime, timezoneOffsetMinutes),
+      eh, em + lateCheckoutAllowed
     );
-    isLate = punchTime > shiftStart;
-    lateMinutes = isLate
-      ? Math.floor((punchTime.getTime() - shiftStart.getTime()) / 60000)
-      : 0;
+    isAfterShiftEnd = punchTime >= shiftEnd;
   }
 
-  const currentPunch = {
-    punchType: "IN" as const,
-    time: punchTime,
-    method: "Biometric",
-    note: `Device: ${deviceSN}`,
-  };
-
-  if (attendance) {
-    return await Attendance.findByIdAndUpdate(
-      attendance._id,
-      { $push: { punches: currentPunch } },
-      { new: true }
-    );
-  }
-
-  // New record
-  return await Attendance.create({
-    employee: employee._id,
-    employeeName: `${employee.firstName} ${employee.lastName}`,
-    employeeCode: employee.employeeId,
-    company: employee.company,
-    branch: employee.branch,
-    department: employee.department,
-    date: today,
-    checkIn: punchTime,
-    checkInMethod: "Biometric",
-    checkInDevice: deviceSN,
-    checkInLocation: deviceLocation,      // ← branch location
-    punches: [currentPunch],
-    status: isLate ? "Late" : "Present",
-    isLate,
-    lateMinutes,
-    createdBy: employee._id,
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  CHECK OUT via Biometric
-// ─────────────────────────────────────────────────────────────────────────────
-async function handleBiometricCheckOut(
-  employee: any,
-  shift: any,
-  isBreakShift: boolean,
-  attendance: any,
-  punchTime: Date,
-  deviceSN: string,
-  deviceLocation?: { latitude: number; longitude: number; address: string }
-) {
-  if (!attendance) {
-    console.warn(`[Biometric] ⚠️  OUT punch but no check-in for: ${employee.employeeId}`);
-    return null;
-  }
-
-  if (!isBreakShift && attendance.checkOut) {
+  // Already checked out → skip
+  if (attendance.checkOut) {
     console.log(`[Biometric] ⏭️  ${employee.employeeId} already checked out — skip`);
     return attendance;
   }
 
-  const currentPunch = {
-    punchType: "OUT" as const,
-    time: punchTime,
-    method: "Biometric",
-    note: `Device: ${deviceSN}`,
-  };
+  const breaks = [...(attendance.breaks || [])];
+  const activeBreak = breaks.find((b: any) => b.breakIn && !b.breakOut);
 
-  const allPunches = [...(attendance.punches || []), currentPunch];
+  // ── If currently on a break (breakIn exists, breakOut missing) → Break-Out ──
+  if (activeBreak) {
+    // Close the active break
+    const breakIndex = breaks.indexOf(activeBreak);
+    const sessionDuration = Math.round(
+      (punchTime.getTime() - new Date(activeBreak.breakIn).getTime()) / 60000
+    );
+    breaks[breakIndex] = {
+      ...breaks[breakIndex],
+      breakOut: punchTime,
+      duration: sessionDuration,
+    };
 
-  let totalWorkMinutes = 0;
-  let totalBreakMinutes = 0;
-  for (let i = 0; i < allPunches.length; i++) {
-    const p = allPunches[i];
-    if (p.punchType === "IN") {
-      const next = allPunches[i + 1];
-      if (next?.punchType === "OUT") {
-        totalWorkMinutes += (next.time.getTime() - p.time.getTime()) / 60000;
-      }
-    } else if (p.punchType === "OUT") {
-      const next = allPunches[i + 1];
-      if (next?.punchType === "IN") {
-        totalBreakMinutes += (next.time.getTime() - p.time.getTime()) / 60000;
-      }
+    const newTotalBreakUsed = breaks.reduce((sum: number, b: any) => sum + (b.duration || 0), 0);
+
+    console.log(`[Biometric] ✅ Punch #${punchNumber} → BREAK-OUT (re-check-in) for ${employee.employeeId} [${sessionDuration} min break]`);
+
+    // Add punch record
+    const punches = [
+      ...(attendance.punches || []),
+      { punchType: "IN", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }
+    ];
+
+    const updateData: any = {
+      breaks,
+      totalBreakUsed: newTotalBreakUsed,
+      shiftBreakAllowance: allowedBreakMinutes,
+      punches,
+    };
+
+    // If this punch is after shift end, also mark as checkout
+    if (isAfterShiftEnd) {
+      return await finalizeCheckout(attendance, employee, shift, punchTime, deviceSN, deviceLocation, updateData, timezoneOffsetMinutes);
     }
+
+    return await Attendance.findByIdAndUpdate(attendance._id, updateData, { new: true });
   }
 
-  const totalHours = parseFloat((totalWorkMinutes / 60).toFixed(2));
-  const breakDuration = Math.round(totalBreakMinutes);
+  // ── Not on a break → either start a new break OR check-out ──────────────
 
-  let isFinalCheckout = !isBreakShift;
-  if (isBreakShift && shift?.slots) {
-    const completedIN = allPunches.filter((p: any) => p.punchType === "IN").length;
-    if (completedIN >= shift.slots.length) isFinalCheckout = true;
+  // If after shift end → Check-Out
+  if (isAfterShiftEnd) {
+    console.log(`[Biometric] ✅ Punch #${punchNumber} → CHECK-OUT for ${employee.employeeId} (after shift end)`);
+
+    const punches = [
+      ...(attendance.punches || []),
+      { punchType: "OUT", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }
+    ];
+
+    const updateData: any = {
+      punches,
+      breaks,
+      totalBreakUsed: breaks.reduce((sum: number, b: any) => sum + (b.duration || 0), 0),
+      shiftBreakAllowance: allowedBreakMinutes,
+    };
+
+    return await finalizeCheckout(attendance, employee, shift, punchTime, deviceSN, deviceLocation, updateData, timezoneOffsetMinutes);
   }
 
+  // Not after shift end → Break-In (employee going on break)
+  breaks.push({
+    breakIn: punchTime,
+    breakOut: null,
+    duration: 0,
+  });
+
+  console.log(`[Biometric] ✅ Punch #${punchNumber} → BREAK-IN for ${employee.employeeId}`);
+
+  const punches = [
+    ...(attendance.punches || []),
+    { punchType: "OUT", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }
+  ];
+
+  return await Attendance.findByIdAndUpdate(
+    attendance._id,
+    {
+      breaks,
+      shiftBreakAllowance: allowedBreakMinutes,
+      punches,
+    },
+    { new: true }
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  FINALIZE CHECKOUT — Calculate working hours, status, etc.
+// ─────────────────────────────────────────────────────────────────────────────
+async function finalizeCheckout(
+  attendance: any,
+  employee: any,
+  shift: any,
+  punchTime: Date,
+  deviceSN: string,
+  deviceLocation: any,
+  updateData: any,
+  timezoneOffsetMinutes: number
+) {
+  const breaks = updateData.breaks || attendance.breaks || [];
+  const totalBreakUsed = breaks.reduce((sum: number, b: any) => sum + (b.duration || 0), 0);
+  const allowedBreakMinutes: number = shift?.breakDurationMinutes ?? 0;
+  const extraBreakMinutes = Math.max(0, totalBreakUsed - allowedBreakMinutes);
+
+  // Calculate working hours (check-in to check-out minus breaks)
+  const checkInTime = new Date(attendance.checkIn).getTime();
+  const rawWorkMs = punchTime.getTime() - checkInTime;
+  const rawWorkMinutes = rawWorkMs / 60000;
+  const effectiveWorkMinutes = rawWorkMinutes - totalBreakUsed;
+  const totalHours = parseFloat((effectiveWorkMinutes / 60).toFixed(2));
+
+  // Standard hours from shift
   let standardHours = 8;
   if (shift?.startTime && shift?.endTime) {
     const [sh, sm] = shift.startTime.split(":").map(Number);
@@ -522,41 +563,49 @@ async function handleBiometricCheckOut(
   }
 
   const overtimeHours = totalHours > standardHours ? totalHours - standardHours : 0;
+
   let status = attendance.status;
-  if (isFinalCheckout) {
-    if (totalHours === 0) status = "Absent";
-    else if (totalHours < standardHours / 2) status = "Half-Day";
-  }
+  if (totalHours === 0) status = "Absent";
+  else if (totalHours < standardHours / 2) status = "Half-Day";
 
-  const updateData: any = {
-    punches: allPunches,
-    totalHours,
-    breakDuration,
-    overtimeHours,
-    status,
-  };
-
-  if (isFinalCheckout) {
-    updateData.checkOut = punchTime;
-    updateData.checkOutMethod = "Biometric";
-    updateData.checkOutDevice = deviceSN;
-    if (deviceLocation) {
-      updateData.checkOutLocation = deviceLocation;   // ← branch location
-    }
-
-    if (shift?.endTime) {
-      const timezoneOffsetMinutes = getDeviceTimezoneOffsetMinutes();
-      const dayStart = getDayStartForOffset(punchTime, timezoneOffsetMinutes);
-      const [eh, em] = shift.endTime.split(":").map(Number);
-      const shiftEnd = getDateTimeForOffset(dayStart, eh, em);
-      if (punchTime < shiftEnd) {
-        updateData.isEarlyLeave = true;
-        updateData.earlyLeaveMinutes = Math.floor(
-          (shiftEnd.getTime() - punchTime.getTime()) / 60000
-        );
-      }
+  // Early leave check
+  let isEarlyLeave = false;
+  let earlyLeaveMinutes = 0;
+  if (shift?.endTime) {
+    const dayStart = getDayStartForOffset(punchTime, timezoneOffsetMinutes);
+    const [eh, em] = shift.endTime.split(":").map(Number);
+    const shiftEnd = getDateTimeForOffset(dayStart, eh, em);
+    if (punchTime < shiftEnd) {
+      isEarlyLeave = true;
+      earlyLeaveMinutes = Math.floor((shiftEnd.getTime() - punchTime.getTime()) / 60000);
     }
   }
 
-  return await Attendance.findByIdAndUpdate(attendance._id, updateData, { new: true });
+  // Drop any unpaired break (odd middle punch → ignore)
+  const cleanedBreaks = breaks.filter((b: any) => b.breakIn && b.breakOut);
+  const ignoredBreaks = breaks.filter((b: any) => b.breakIn && !b.breakOut);
+  if (ignoredBreaks.length > 0) {
+    console.log(`[Biometric] ⚠️  Ignoring ${ignoredBreaks.length} unpaired break(s) for ${employee.employeeId}`);
+  }
+
+  return await Attendance.findByIdAndUpdate(
+    attendance._id,
+    {
+      ...updateData,
+      breaks: cleanedBreaks,
+      checkOut: punchTime,
+      checkOutMethod: "Biometric",
+      checkOutDevice: deviceSN,
+      checkOutLocation: deviceLocation,
+      totalHours: Math.max(0, totalHours),
+      totalBreakUsed,
+      shiftBreakAllowance: allowedBreakMinutes,
+      breakDuration: totalBreakUsed,
+      overtimeHours,
+      status,
+      isEarlyLeave,
+      earlyLeaveMinutes,
+    },
+    { new: true }
+  );
 }

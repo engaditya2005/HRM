@@ -788,7 +788,8 @@ const EmployeeList = () => {
                 return;
               }
               const headers = ["Employee ID", "First Name", "Last Name", "Email", "Phone", "Department", "Designation", "Employment Type", "Status", "Joining Date"];
-              const rows = employees.map((emp: Employee) => {
+              const sortedEmployees = [...employees].sort((a: Employee, b: Employee) => (a.employeeId || "").localeCompare(b.employeeId || ""));
+              const rows = sortedEmployees.map((emp: Employee) => {
                 const dept = typeof emp.department === "object" ? emp.department?.name : emp.department || "-";
                 const desig = typeof emp.designation === "object" ? emp.designation?.title : emp.designation || "-";
                 const joinDate = emp.joiningDate ? format(new Date(emp.joiningDate), "dd-MM-yyyy") : "-";

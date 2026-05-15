@@ -193,18 +193,14 @@ export class BranchService {
   }
 
   /* =============================
-          DELETE BRANCH (SOFT)
+          DELETE BRANCH (HARD)
      ============================= */
   static async deleteBranch(_id: string | Types.ObjectId) {
     const session = await mongoose.startSession();
     session.startTransaction();
 
     try {
-      const branch = await Branch.findByIdAndUpdate(
-        _id,
-        { isDeleted: true },
-        { new: true, session }
-      ).lean();
+      const branch = await Branch.findByIdAndDelete(_id, { session }).lean();
 
       if (!branch) {
         throw new AppError(
@@ -214,24 +210,21 @@ export class BranchService {
         );
       }
 
-      // Soft delete all users in this branch
-      await User.updateMany(
-        { branch: _id, isDeleted: false },
-        { isDeleted: true },
+      // Hard delete all users in this branch
+      await User.deleteMany(
+        { branch: _id },
         { session }
       );
 
-      // Soft delete all employees in this branch
-      await Employee.updateMany(
-        { branch: _id, isDeleted: false },
-        { isDeleted: true },
+      // Hard delete all employees in this branch
+      await Employee.deleteMany(
+        { branch: _id },
         { session }
       );
 
-      // Soft delete all departments in this branch
-      await Department.updateMany(
-        { branch: _id, isDeleted: false },
-        { isDeleted: true },
+      // Hard delete all departments in this branch
+      await Department.deleteMany(
+        { branch: _id },
         { session }
       );
 
