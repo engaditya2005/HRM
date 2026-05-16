@@ -323,12 +323,21 @@ const AttendanceList = () => {
 
     // Prepare rows
     const buildRows = (records: AttendanceRecord[]) => {
+      // Create a sorted copy of records by empCode ascending (old employees top), then by date descending
+      const sortedRecords = [...records].sort((a, b) => {
+        const codeA = (typeof a.employee === "object" && a.employee ? a.employee.employeeId || "unknown" : a.employeeCode || "unknown").toLowerCase();
+        const codeB = (typeof b.employee === "object" && b.employee ? b.employee.employeeId || "unknown" : b.employeeCode || "unknown").toLowerCase();
+        const codeCompare = codeA.localeCompare(codeB);
+        if (codeCompare !== 0) return codeCompare;
+        return new Date(b.date).getTime() - new Date(a.date).getTime();
+      });
+
       if (employeeSearch.trim()) {
-        return records;
+        return sortedRecords;
       }
       // Group by employee, sorted
       const grouped = new Map<string, AttendanceRecord[]>();
-      records.forEach((record) => {
+      sortedRecords.forEach((record) => {
         const key =
           typeof record.employee === "object" && record.employee
             ? record.employee._id || record.employee.employeeId || "unknown"

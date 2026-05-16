@@ -167,13 +167,15 @@ export class LeaveController {
      ============================= */
   static updateLeaveBalance = catchAsync(async (req, res) => {
     const { id } = req.params;
-    const { totalLeaves } = req.body;
+    const { totalLeaves, monthlyCap, monthWiseCaps } = req.body;
     const loggedInUser = res.locals.user;
 
     const balance = await LeaveService.updateLeaveBalance(
       id as any,
       totalLeaves,
-      loggedInUser._id
+      loggedInUser._id,
+      monthlyCap,
+      monthWiseCaps
     );
 
     sendResponse(res, {
@@ -419,6 +421,67 @@ export class LeaveController {
       success: true,
       message: "Leave stats fetched successfully",
       data: stats,
+    });
+  });
+
+  /* =============================
+          ADMIN APPLY LEAVE ON BEHALF
+     ============================= */
+  static adminApplyLeave = catchAsync(async (req, res) => {
+    const { employeeId } = req.params;
+    const payload = req.body;
+    const loggedInUser = res.locals.user;
+
+    const employee = await Employee.findById(employeeId);
+    if (!employee) {
+      throw new AppError(
+        HttpStatusCode.NotFound,
+        "Request Failed",
+        "Employee not found!"
+      );
+    }
+
+    // Auto-cancel overlapping LWP leaves for these dates
+    if (payload.replaceLWP) {
+      const startDate = new Date(payload.startDate);
+      const endDate = new Date(payload.endDate);
+
+      const overlappingLWP = await (await import("./leave.model")).default.find({
+        employee: employeeId,
+        status: { $in: ["Pending", "Approved"] },
+        isLWP: true,
+        $or: [{ startDate: { $lte: endDate }, endDate: { $gte: startDate } }],
+      });
+
+      for (const lwp of overlappingLWP) {
+        await LeaveService.cancelLeave(
+          lwp._id,
+          "Auto-cancelled: Admin applied paid leave to replace LWP",
+          loggedInUser._id
+        );
+      }
+    }
+
+    const leave = await LeaveService.applyLeave(
+      { ...payload, adminOverride: true },
+      employee._id,
+      loggedInUser._id
+    );
+
+    // Auto-approve if requested
+    if (payload.autoApprove) {
+      await LeaveService.approveLeave(
+        leave._id,
+        loggedInUser._id,
+        "Auto-approved by admin"
+      );
+    }
+
+    sendResponse(res, {
+      statusCode: httpStatus.CREATED,
+      success: true,
+      message: "Leave applied on behalf of employee successfully",
+      data: leave,
     });
   });
 }

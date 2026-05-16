@@ -13,6 +13,8 @@ export interface IEmployeeLeaveBalance extends Document {
   totalLeaves: number;
   usedLeaves: number;
   remainingLeaves: number;
+  monthlyCap?: number | null;  // per-employee global monthly cap override
+  monthWiseCaps?: number[];    // array of 12 elements for each month (Jan=0, Dec=11), null/undefined means fallback to monthlyCap
 }
 
 /* ============================= */
@@ -59,6 +61,14 @@ const employeeLeaveBalanceSchema = new Schema<IEmployeeLeaveBalance>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    monthlyCap: {
+      type: Number,
+      default: null,
+    },
+    monthWiseCaps: {
+      type: [Number],
+      default: [], // empty array means no specific month overrides
     },
   },
   {

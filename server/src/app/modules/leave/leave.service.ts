@@ -169,8 +169,17 @@ export class LeaveService {
         }
       }
 
-      // Add monthly cap validation
-      if (leaveType.monthlyCap) {
+      // Add monthly cap validation (month-wise override → employee-level global override → leave type default)
+      const monthIdx = startDate.getMonth();
+      let effectiveMonthlyCap = null;
+
+      if (leaveBalance.monthWiseCaps && leaveBalance.monthWiseCaps.length === 12 && leaveBalance.monthWiseCaps[monthIdx] != null) {
+        effectiveMonthlyCap = leaveBalance.monthWiseCaps[monthIdx];
+      } else {
+        effectiveMonthlyCap = leaveBalance.monthlyCap ?? leaveType.monthlyCap;
+      }
+
+      if (effectiveMonthlyCap !== null) {
         const startOfMonth = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
         const endOfMonth = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0, 23, 59, 59);
 
@@ -182,11 +191,11 @@ export class LeaveService {
         });
 
         const daysTakenThisMonth = monthlyLeaves.reduce((acc, l) => acc + l.totalDays, 0);
-        if (daysTakenThisMonth + totalDays > leaveType.monthlyCap && !payload.adminOverride) {
+        if (daysTakenThisMonth + totalDays > effectiveMonthlyCap && !payload.adminOverride) {
           throw new AppError(
             HttpStatusCode.BadRequest,
             "Request Failed",
-            `Monthly cap of ${leaveType.monthlyCap} exceeded for '${leaveType.name}'.`
+            `Monthly cap of ${effectiveMonthlyCap} exceeded for '${leaveType.name}' in this month.`
           );
         }
       }
@@ -570,7 +579,9 @@ export class LeaveService {
   static async updateLeaveBalance(
     balanceId: Types.ObjectId,
     totalLeaves: number,
-    updatedBy: Types.ObjectId
+    updatedBy: Types.ObjectId,
+    monthlyCap?: number | null,
+    monthWiseCaps?: (number | null)[]
   ) {
     const balance = await EmployeeLeaveBalance.findById(balanceId);
     if (!balance) {
@@ -578,11 +589,28 @@ export class LeaveService {
     }
 
     const oldTotal = balance.totalLeaves;
+    const oldCap = balance.monthlyCap;
     balance.totalLeaves = totalLeaves;
     balance.remainingLeaves = totalLeaves - (balance.usedLeaves || 0);
+
+    // Update monthly cap if provided (null = remove override, use leave type default)
+    if (monthlyCap !== undefined) {
+      balance.monthlyCap = monthlyCap;
+    }
+
+    if (monthWiseCaps !== undefined) {
+      balance.monthWiseCaps = monthWiseCaps as any;
+    }
+
     await balance.save();
 
     // Create transaction log
+    const parts: string[] = [];
+    if (oldTotal !== totalLeaves) parts.push(`Total Leaves: ${oldTotal} → ${totalLeaves}`);
+    if (monthlyCap !== undefined && oldCap !== monthlyCap) {
+      parts.push(`Monthly Cap: ${oldCap ?? 'default'} → ${monthlyCap ?? 'default'}`);
+    }
+
     await LeaveTransaction.create({
       employee: balance.employee,
       company: balance.company,
@@ -591,7 +619,7 @@ export class LeaveService {
       transactionType: "Adjustment",
       amount: totalLeaves - oldTotal,
       balanceAfter: balance.remainingLeaves,
-      description: `Total Leaves adjusted from ${oldTotal} to ${totalLeaves} by Admin`,
+      description: parts.length > 0 ? parts.join(', ') + ' by Admin' : `Adjusted by Admin`,
       date: new Date(),
       createdBy: updatedBy,
     });

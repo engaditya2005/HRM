@@ -93,10 +93,40 @@ router.patch(
       }),
       body: z.object({
         totalLeaves: z.number().min(0),
+        monthlyCap: z.number().min(0).nullable().optional(),
+        monthWiseCaps: z.array(z.number().min(0).nullable()).length(12).optional(),
       }),
     })
   ),
   LeaveController.updateLeaveBalance
+);
+
+// Admin apply leave on behalf of employee
+router.post(
+  "/admin/apply/:employeeId",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        employeeId: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid employee ID",
+        }),
+      }),
+      body: z.object({
+        leaveType: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val) || val === "LWP", {
+          message: "Invalid leave type ID",
+        }),
+        startDate: z.string(),
+        endDate: z.string(),
+        reason: z.string().min(1).max(1000),
+        isHalfDay: z.boolean().optional(),
+        halfDayType: z.enum(["First-Half", "Second-Half"]).optional(),
+        replaceLWP: z.boolean().optional(),
+        autoApprove: z.boolean().optional(),
+      }),
+    })
+  ),
+  LeaveController.adminApplyLeave
 );
 
 // Get all leaves
