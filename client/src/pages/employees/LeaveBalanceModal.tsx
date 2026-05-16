@@ -178,11 +178,9 @@ export const LeaveBalanceModal = ({ isOpen, onClose, employeeId, employeeName }:
     const ltId = getLeaveTypeId(bal);
     const ltName = bal.leaveType?.name || 'Leave';
 
-    // Default dates: first and last of that month
+    // Default dates: first of that month
     const year = currentYear;
     const firstDay = `${year}-${String(monthIdx + 1).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, monthIdx + 1, 0).getDate();
-    const lastDayStr = `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
     setApplyForm({ leaveTypeId: ltId, leaveTypeName: ltName, monthIdx });
     setApplyStartDate(firstDay);
