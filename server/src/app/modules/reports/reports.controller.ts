@@ -1,0 +1,36 @@
+import { Request, Response } from "express";
+import { reportsService } from "./reports.service";
+import { catchAsync } from "../../utils/catchAsync";
+import sendResponse from "../../utils/sendResponse";
+import httpStatus from "http-status";
+
+export class ReportsController {
+  getAttendanceReport = catchAsync(async (req: Request, res: Response): Promise<any> => {
+    const { startDate, endDate, company } = req.query;
+    const loggedInUser = res.locals.user;
+    const tenantId = loggedInUser?.role === "SUPER_ADMIN" ? company : loggedInUser?.company;
+
+    if (!tenantId && loggedInUser?.role !== "SUPER_ADMIN") {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    if (!startDate || !endDate) {
+      return res.status(400).json({ success: false, message: "Start date and end date are required" });
+    }
+
+    const data = await reportsService.getAttendanceReport(
+      tenantId as string,
+      new Date(startDate as string),
+      new Date(endDate as string)
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Attendance report fetched successfully",
+      data,
+    });
+  });
+}
+
+export const reportsController = new ReportsController();

@@ -1,0 +1,182 @@
+import { useState, useEffect } from "react";
+import { format, startOfMonth, endOfMonth } from "date-fns";
+import api from "../../lib/api";
+import { Download, Search } from "lucide-react";
+import { Button } from "../../components/ui/button";
+
+interface ReportData {
+  employeeId: string;
+  employeeName: string;
+  departmentName: string;
+  totalWorkingDays: number;
+  presentDays: number;
+  absentDays: number;
+  lateCount: number;
+  mcoCount: number;
+  overtimeHours: number;
+  attendancePercentage: string;
+}
+
+const AttendanceReport = () => {
+  const [data, setData] = useState<ReportData[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [startDate, setStartDate] = useState(
+    format(startOfMonth(new Date()), "yyyy-MM-dd")
+  );
+  const [endDate, setEndDate] = useState(
+    format(endOfMonth(new Date()), "yyyy-MM-dd")
+  );
+
+  const fetchReport = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get("/reports/attendance", {
+        params: { startDate, endDate },
+      });
+      if (res.data?.success) {
+        setData(res.data.data);
+      }
+    } catch (error) {
+      console.error("Error fetching report", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReport();
+  }, []);
+
+  const handleExport = () => {
+    const headers = [
+      "Employee ID",
+      "Employee Name",
+      "Department",
+      "Total Working Days",
+      "Present Days",
+      "Absent Days",
+      "Late Count",
+      "MCO Count",
+      "Overtime Hours",
+      "Attendance %"
+    ];
+
+    const csvData = data.map((item) => [
+      item.employeeId || "",
+      item.employeeName || "",
+      item.departmentName || "-",
+      item.totalWorkingDays,
+      item.presentDays,
+      item.absentDays,
+      item.lateCount,
+      item.mcoCount,
+      item.overtimeHours,
+      item.attendancePercentage,
+    ]);
+
+    const csvContent = [
+      headers.join(","),
+      ...csvData.map((row) => row.join(","))
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Attendance_Report_${startDate}_to_${endDate}.csv`);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="p-6 max-w-7xl mx-auto flex flex-col gap-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-800">
+            Attendance Report
+          </h1>
+          <p className="text-slate-500 text-sm">
+            View and export attendance statistics
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+          />
+          <span className="text-slate-500">to</span>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+          />
+          <Button onClick={fetchReport} disabled={loading} variant="outline" className="flex items-center gap-2">
+            <Search className="h-4 w-4" /> Filter
+          </Button>
+          <Button onClick={handleExport} disabled={data.length === 0} className="flex items-center gap-2">
+            <Download className="h-4 w-4" /> Export CSV
+          </Button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs text-slate-600 bg-orange-100/50 border-b border-slate-200 uppercase">
+              <tr>
+                <th className="px-4 py-3 whitespace-nowrap">Employee ID</th>
+                <th className="px-4 py-3 whitespace-nowrap">Employee Name</th>
+                <th className="px-4 py-3 whitespace-nowrap">Department</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Total Working Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Present Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Absent Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Late Count</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">MCO Count</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Overtime Hours</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Attendance %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                    Loading report data...
+                  </td>
+                </tr>
+              ) : data.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                    No data found for the selected date range.
+                  </td>
+                </tr>
+              ) : (
+                data.map((row, idx) => (
+                  <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium text-slate-800">{row.employeeId || "-"}</td>
+                    <td className="px-4 py-3">{row.employeeName}</td>
+                    <td className="px-4 py-3">{row.departmentName || "-"}</td>
+                    <td className="px-4 py-3 text-center">{row.totalWorkingDays}</td>
+                    <td className="px-4 py-3 text-center">{row.presentDays}</td>
+                    <td className="px-4 py-3 text-center">{row.absentDays}</td>
+                    <td className="px-4 py-3 text-center">{row.lateCount}</td>
+                    <td className="px-4 py-3 text-center">{row.mcoCount}</td>
+                    <td className="px-4 py-3 text-center">{row.overtimeHours}</td>
+                    <td className="px-4 py-3 text-center font-semibold">{row.attendancePercentage}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AttendanceReport;

@@ -15,6 +15,7 @@ import {
   CalendarDays,
   Tag,
   Fingerprint,
+  FileText,
 } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
 import { APP_ROUTES } from "../../constants/routes";
@@ -59,6 +60,12 @@ const AppSidebar = () => {
           items: [
             { icon: Users, label: "Users", path: "/users" },
             { icon: Settings, label: "Settings", path: "/settings" },
+          ],
+        },
+        {
+          title: "Reports",
+          items: [
+            { icon: FileText, label: "Attendance Report", path: "/reports/attendance" },
           ],
         },
       ]
@@ -174,6 +181,14 @@ const AppSidebar = () => {
               : []),
             ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.EMPLOYEE)
               ? [{ icon: Settings, label: "Settings", path: "/settings" }]
+              : []),
+          ],
+        },
+        {
+          title: "Reports",
+          items: [
+            ...(hasPermission("ATTENDANCE_VIEW")
+              ? [{ icon: FileText, label: "Attendance Report", path: "/reports/attendance" }]
               : []),
           ],
         },
