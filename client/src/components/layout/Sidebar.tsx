@@ -62,12 +62,6 @@ const AppSidebar = () => {
             { icon: Settings, label: "Settings", path: "/settings" },
           ],
         },
-        {
-          title: "Reports",
-          items: [
-            { icon: FileText, label: "Attendance Report", path: "/reports/attendance" },
-          ],
-        },
       ]
     : [
         {
@@ -188,7 +182,10 @@ const AppSidebar = () => {
           title: "Reports",
           items: [
             ...(hasPermission("ATTENDANCE_VIEW")
-              ? [{ icon: FileText, label: "Attendance Report", path: "/reports/attendance" }]
+              ? [
+                  { icon: FileText, label: "Attendance Report", path: "/reports/attendance" },
+                  { icon: FileText, label: "Master Attendance Report", path: "/reports/master-attendance" },
+                ]
               : []),
           ],
         },

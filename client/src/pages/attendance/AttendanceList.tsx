@@ -78,6 +78,17 @@ const AttendanceList = () => {
     userRole === "BRANCH_ADMIN" ||
     userRole === "HR";
   const [employeeSearch, setEmployeeSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [stats, setStats] = useState({
+    Present: 0,
+    Absent: 0,
+    Late: 0,
+    "On-Leave": 0,
+    MCO: 0,
+  });
+  const itemsPerPage = 15;
 
   const fetchAttendances = useCallback(async () => {
     setIsLoading(true);
@@ -86,16 +97,26 @@ const AttendanceList = () => {
         const params = new URLSearchParams({
           startDate: filters.startDate,
           endDate: filters.endDate,
+          page: String(currentPage),
+          limit: String(itemsPerPage),
           ...(filters.status && { status: filters.status }),
           ...(filters.department && { department: filters.department }),
         });
         const response = await api.get(`/attendance?${params}`);
-        setAttendances(
-          response.data.data.attendances ||
-          response.data.data.data ||
-          response.data.data ||
-          [],
-        );
+        const payload = response.data?.data;
+        if (payload && payload.attendances) {
+          setAttendances(payload.attendances);
+          setTotalRecords(payload.total || 0);
+          setTotalPages(payload.totalPages || 0);
+          if (payload.stats) {
+            setStats(payload.stats);
+          }
+        } else {
+          const list = Array.isArray(payload) ? payload : [];
+          setAttendances(list);
+          setTotalRecords(list.length);
+          setTotalPages(Math.ceil(list.length / itemsPerPage));
+        }
       } else {
         const date = new Date(filters.startDate || new Date());
         const month = date.getMonth() + 1;
@@ -103,7 +124,20 @@ const AttendanceList = () => {
         const response = await api.get(
           `/attendance/my?month=${month}&year=${year}`,
         );
-        setAttendances(response.data.data.attendances || []);
+        const list = response.data?.data?.attendances || [];
+        setAttendances(list);
+        setTotalRecords(list.length);
+        setTotalPages(Math.ceil(list.length / itemsPerPage));
+
+        // Client-side stats calculation for employee self-view
+        const employeeStats = {
+          Present: list.filter((a: any) => a.status === "Present").length,
+          Absent: list.filter((a: any) => a.status === "Absent").length,
+          Late: list.filter((a: any) => a.status === "Late").length,
+          "On-Leave": list.filter((a: any) => a.status === "On-Leave").length,
+          MCO: list.filter((a: any) => a.status === "MCO").length,
+        };
+        setStats(employeeStats);
       }
     } catch (error) {
       console.error("Failed to fetch attendance:", error);
@@ -117,6 +151,7 @@ const AttendanceList = () => {
     filters.status,
     filters.department,
     canManageAttendance,
+    currentPage,
   ]);
 
   const fetchDepartments = useCallback(async () => {
@@ -173,6 +208,14 @@ const AttendanceList = () => {
       return fullName.includes(q) || empId.includes(q) || email.includes(q);
     });
   }, [attendances, employeeSearch]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [employeeSearch, filters.startDate, filters.endDate, filters.status, filters.department]);
+
+  const sourceData = canSearchEmployee ? filteredAttendances : attendances;
+
+  const paginatedAttendances = sourceData;
 
   const fetchTodayAttendance = useCallback(async () => {
     if (!isEmployee) {
@@ -311,15 +354,56 @@ const AttendanceList = () => {
     return <Badge variant={variants[status] || "default"}>{displayStatus}</Badge>;
   };
 
-  const exportToExcel = () => {
-    const sourceRecords = employeeSearch.trim()
-      ? filteredAttendances
-      : attendances;
+  const exportToExcel = async () => {
+    let sourceRecords: AttendanceRecord[] = [];
+    const loadingToast = toast.loading("Preparing Excel export, please wait...");
 
-    if (!sourceRecords || sourceRecords.length === 0) {
-      toast.error("No attendance records to export");
-      return;
-    }
+    try {
+      if (canManageAttendance) {
+        // Fetch ALL pages for the date range
+        const params = new URLSearchParams({
+          startDate: filters.startDate,
+          endDate: filters.endDate,
+          limit: "10000", // a very large limit to grab everything
+          ...(filters.status && { status: filters.status }),
+          ...(filters.department && { department: filters.department }),
+        });
+        const response = await api.get(`/attendance?${params}`);
+        const payload = response.data?.data;
+        const allFetched = payload?.attendances || payload?.data || payload || [];
+
+        // If there's an employee search, filter the full set on the client
+        if (employeeSearch.trim()) {
+          const q = employeeSearch.trim().toLowerCase();
+          sourceRecords = allFetched.filter((a: AttendanceRecord) => {
+            const fullName = getEmpName(a).toLowerCase();
+            const empId = getEmpCode(a).toLowerCase();
+            const email = (
+              typeof a.employee === "object" && a.employee
+                ? a.employee.email || ""
+                : ""
+            ).toLowerCase();
+            return fullName.includes(q) || empId.includes(q) || email.includes(q);
+          });
+        } else {
+          sourceRecords = allFetched;
+        }
+      } else {
+        // Employee self
+        const date = new Date(filters.startDate || new Date());
+        const month = date.getMonth() + 1;
+        const year = date.getFullYear();
+        const response = await api.get(
+          `/attendance/my?month=${month}&year=${year}`,
+        );
+        sourceRecords = response.data?.data?.attendances || [];
+      }
+
+      if (!sourceRecords || sourceRecords.length === 0) {
+        toast.dismiss(loadingToast);
+        toast.error("No attendance records to export");
+        return;
+      }
 
     // Prepare rows
     const buildRows = (records: AttendanceRecord[]) => {
@@ -547,23 +631,29 @@ const AttendanceList = () => {
 
     tableHtml += `</tbody></table></body></html>`;
 
-    const firstRecord = filteredAttendances[0];
-    const fileName = employeeSearch.trim()
-      ? `attendance_${(firstRecord ? getEmpName(firstRecord) : "employee").replace(/ /g, "_")}_${filters.startDate}_to_${filters.endDate}.xls`
-      : `attendance_report_${filters.startDate}_to_${filters.endDate}.xls`;
+      const firstRecord = sourceRecords[0];
+      const fileName = employeeSearch.trim()
+        ? `attendance_${(firstRecord ? getEmpName(firstRecord) : "employee").replace(/ /g, "_")}_${filters.startDate}_to_${filters.endDate}.xls`
+        : `attendance_report_${filters.startDate}_to_${filters.endDate}.xls`;
 
-    const blob = new Blob([tableHtml], {
-      type: "application/vnd.ms-excel;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", fileName);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast.success("Excel report downloaded successfully!");
+      const blob = new Blob([tableHtml], {
+        type: "application/vnd.ms-excel;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", fileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success("Excel report downloaded successfully!");
+    } catch (error) {
+      console.error("Export to Excel failed:", error);
+      toast.error("Failed to generate Excel report.");
+    } finally {
+      toast.dismiss(loadingToast);
+    }
   };
 
   const columns = [
@@ -889,7 +979,7 @@ const AttendanceList = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === "Present").length}
+                {stats.Present}
               </p>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Present
@@ -909,7 +999,7 @@ const AttendanceList = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === "Absent").length}
+                {stats.Absent}
               </p>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Absent
@@ -929,7 +1019,7 @@ const AttendanceList = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === "Late").length}
+                {stats.Late}
               </p>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Late
@@ -949,7 +1039,7 @@ const AttendanceList = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {attendances.filter((a) => a.status === "On-Leave").length}
+                {stats["On-Leave"]}
               </p>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 On Leave
@@ -969,9 +1059,7 @@ const AttendanceList = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-orange-600">
-                {
-                  attendances.filter((a: Attendance) => a.status === "MCO").length
-                }
+                {stats.MCO}
               </p>
               <p
                 className="text-xs font-bold text-slate-500 uppercase tracking-wider"
@@ -1104,18 +1192,24 @@ const AttendanceList = () => {
                   <Input
                     type="date"
                     label="Start Date"
+                    max={format(new Date(), "yyyy-MM-dd")}
                     value={filters.startDate}
-                    onChange={(e) =>
-                      setFilters({ ...filters, startDate: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const today = format(new Date(), "yyyy-MM-dd");
+                      const val = e.target.value > today ? today : e.target.value;
+                      setFilters({ ...filters, startDate: val });
+                    }}
                   />
                   <Input
                     type="date"
                     label="End Date"
+                    max={format(new Date(), "yyyy-MM-dd")}
                     value={filters.endDate}
-                    onChange={(e) =>
-                      setFilters({ ...filters, endDate: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const today = format(new Date(), "yyyy-MM-dd");
+                      const val = e.target.value > today ? today : e.target.value;
+                      setFilters({ ...filters, endDate: val });
+                    }}
                   />
                   <Select
                     label="Status"
@@ -1176,8 +1270,7 @@ const AttendanceList = () => {
                     </div>
                     {employeeSearch && (
                       <p className="mt-1 text-xs text-teal-600 dark:text-teal-400">
-                        Showing {filteredAttendances.length} of{" "}
-                        {attendances.length} records
+                        Showing {filteredAttendances.length} matches in current page
                       </p>
                     )}
                   </div>
@@ -1187,11 +1280,73 @@ const AttendanceList = () => {
 
             <div className="animate-fadeIn" style={{ animationDelay: "500ms" }}>
               <Table
-                data={canSearchEmployee ? filteredAttendances : attendances}
+                data={paginatedAttendances}
                 columns={columns}
                 isLoading={isLoading}
                 emptyMessage="No attendance records found"
               />
+
+              {totalPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 bg-white dark:bg-slate-900 px-4 py-3 rounded-xl border border-border shadow-sm">
+                  <div className="text-sm text-slate-500 font-medium">
+                    Showing <span className="font-bold text-slate-700 dark:text-slate-300">{Math.min(totalRecords, (currentPage - 1) * itemsPerPage + 1)}</span> to{" "}
+                    <span className="font-bold text-slate-700 dark:text-slate-300">
+                      {Math.min(totalRecords, currentPage * itemsPerPage)}
+                    </span>{" "}
+                    of <span className="font-bold text-slate-700 dark:text-slate-300">{totalRecords}</span> records
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                    >
+                      Previous
+                    </Button>
+
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: totalPages }).map((_, i) => {
+                        const pageNum = i + 1;
+                        if (
+                          pageNum === 1 ||
+                          pageNum === totalPages ||
+                          Math.abs(pageNum - currentPage) <= 1
+                        ) {
+                          return (
+                            <button
+                              key={pageNum}
+                              onClick={() => setCurrentPage(pageNum)}
+                              className={`w-8 h-8 rounded-lg text-xs font-bold transition-all border ${currentPage === pageNum
+                                  ? "bg-primary text-white shadow-sm border-primary"
+                                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 border-transparent"
+                                }`}
+                            >
+                              {pageNum}
+                            </button>
+                          );
+                        }
+                        if (
+                          (pageNum === 2 && currentPage > 3) ||
+                          (pageNum === totalPages - 1 && currentPage < totalPages - 2)
+                        ) {
+                          return <span key={`dots-${pageNum}`} className="text-slate-400 px-1 text-xs">...</span>;
+                        }
+                        return null;
+                      })}
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage === totalPages}
+                      onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           </>
         )}

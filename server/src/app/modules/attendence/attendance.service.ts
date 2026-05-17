@@ -776,11 +776,32 @@ export class AttendanceService {
 
     const total = await Attendance.countDocuments(finalFilter);
 
+    // Aggregate counts for each status across the entire filtered range
+    const statusCounts = await Attendance.aggregate([
+      { $match: finalFilter },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]);
+
+    const stats = {
+      Present: 0,
+      Absent: 0,
+      Late: 0,
+      "On-Leave": 0,
+      MCO: 0,
+    };
+
+    statusCounts.forEach((item) => {
+      if (item._id && item._id in stats) {
+        stats[item._id as keyof typeof stats] = item.count;
+      }
+    });
+
     return {
       attendances,
       total,
       page,
       totalPages: Math.ceil(total / limit),
+      stats,
     };
   }
 

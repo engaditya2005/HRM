@@ -16,6 +16,7 @@ import EmployeeForm from "./pages/employees/EmployeeForm";
 import EmployeeSelfDashboard from "./pages/employees/EmployeeSelfDashboard";
 import AttendanceList from "./pages/attendance/AttendanceList";
 import AttendanceReport from "./pages/reports/AttendanceReport";
+import MasterAttendanceReport from "./pages/reports/MasterAttendanceReport";
 import LeaveList from "./pages/leave/LeaveList";
 import LeaveTypeList from "./pages/leave/LeaveTypeList";
 import ShiftList from "./pages/shift/ShiftList";
@@ -170,8 +171,16 @@ function App() {
               <Route
                 path="reports/attendance"
                 element={
-                  <RoleRoute permissions={["ATTENDANCE_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
+                  <RoleRoute permissions={["ATTENDANCE_VIEW"]} roles={[ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <AttendanceReport />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="reports/master-attendance"
+                element={
+                  <RoleRoute permissions={["ATTENDANCE_VIEW"]} roles={[ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
+                    <MasterAttendanceReport />
                   </RoleRoute>
                 }
               />

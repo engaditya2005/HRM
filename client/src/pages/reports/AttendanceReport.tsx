@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { format, startOfMonth, endOfMonth } from "date-fns";
+import { format } from "date-fns";
 import api from "../../lib/api";
-import { Download, Search } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "../../components/ui/button";
 
 interface ReportData {
@@ -20,18 +20,52 @@ interface ReportData {
 const AttendanceReport = () => {
   const [data, setData] = useState<ReportData[]>([]);
   const [loading, setLoading] = useState(false);
-  const [startDate, setStartDate] = useState(
-    format(startOfMonth(new Date()), "yyyy-MM-dd")
-  );
-  const [endDate, setEndDate] = useState(
-    format(endOfMonth(new Date()), "yyyy-MM-dd")
-  );
 
-  const fetchReport = async () => {
+  const currentYear = new Date().getFullYear();
+  const currentMonth = new Date().getMonth() + 1; // 1-indexed
+
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+
+  const months = [
+    { value: 1, label: "January" },
+    { value: 2, label: "February" },
+    { value: 3, label: "March" },
+    { value: 4, label: "April" },
+    { value: 5, label: "May" },
+    { value: 6, label: "June" },
+    { value: 7, label: "July" },
+    { value: 8, label: "August" },
+    { value: 9, label: "September" },
+    { value: 10, label: "October" },
+    { value: 11, label: "November" },
+    { value: 12, label: "December" },
+  ];
+
+  const years: number[] = [];
+  const startYear = currentYear - 5;
+  for (let y = currentYear; y >= startYear; y--) {
+    years.push(y);
+  }
+
+  const fetchReport = async (month: number, year: number) => {
     try {
       setLoading(true);
+      const firstDay = new Date(year, month - 1, 1);
+      const lastDay = new Date(year, month, 0);
+
+      const formattedStartDate = format(firstDay, "yyyy-MM-dd");
+      const today = new Date();
+      let formattedEndDate;
+
+      if (year === today.getFullYear() && month === today.getMonth() + 1) {
+        formattedEndDate = format(today, "yyyy-MM-dd");
+      } else {
+        formattedEndDate = format(lastDay, "yyyy-MM-dd");
+      }
+
       const res = await api.get("/reports/attendance", {
-        params: { startDate, endDate },
+        params: { startDate: formattedStartDate, endDate: formattedEndDate },
       });
       if (res.data?.success) {
         setData(res.data.data);
@@ -44,8 +78,8 @@ const AttendanceReport = () => {
   };
 
   useEffect(() => {
-    fetchReport();
-  }, []);
+    fetchReport(selectedMonth, selectedYear);
+  }, [selectedMonth, selectedYear]);
 
   const handleExport = () => {
     const headers = [
@@ -82,8 +116,9 @@ const AttendanceReport = () => {
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
+    const monthName = months.find(m => m.value === selectedMonth)?.label || "";
     link.setAttribute("href", url);
-    link.setAttribute("download", `Attendance_Report_${startDate}_to_${endDate}.csv`);
+    link.setAttribute("download", `Attendance_Report_${monthName}_${selectedYear}.csv`);
     link.style.visibility = "hidden";
     document.body.appendChild(link);
     link.click();
@@ -103,22 +138,30 @@ const AttendanceReport = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
-          <span className="text-slate-500">to</span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
-          <Button onClick={fetchReport} disabled={loading} variant="outline" className="flex items-center gap-2">
-            <Search className="h-4 w-4" /> Filter
-          </Button>
+          <select
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(Number(e.target.value))}
+            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 bg-white"
+          >
+            {months.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 bg-white"
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+
           <Button onClick={handleExport} disabled={data.length === 0} className="flex items-center gap-2">
             <Download className="h-4 w-4" /> Export CSV
           </Button>
@@ -152,7 +195,7 @@ const AttendanceReport = () => {
               ) : data.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
-                    No data found for the selected date range.
+                    No data found for the selected month and year.
                   </td>
                 </tr>
               ) : (
