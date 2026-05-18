@@ -367,7 +367,7 @@ export async function processBiometricPunch(
 async function handleSequentialPunch(
   employee: any,
   shift: any,
-  _isBreakShift: boolean,
+  isBreakShift: boolean,
   attendance: any,
   punchTime: Date,
   today: Date,
@@ -446,25 +446,45 @@ async function handleSequentialPunch(
   if (activeBreak) {
     // Close the active break
     const breakIndex = breaks.indexOf(activeBreak);
-    const sessionDuration = Math.round(
-      (punchTime.getTime() - new Date(activeBreak.breakIn).getTime()) / 60000
-    );
-    //  breaks[breakIndex] = {
-    //   ...breaks[breakIndex],
-    //   breakOut: punchTime,
-    //   duration: sessionDuration,
-    // };
-    activeBreak.breakOut = punchTime;
-    activeBreak.duration = sessionDuration;
+    
+    // Check if this punch is at checkout time (after shift end or within 2 hours before shift end)
+    let isCheckoutPunch = false;
+    if (!isBreakShift) {
+      isCheckoutPunch = isAfterShiftEnd;
+      if (!isCheckoutPunch && shift?.endTime) {
+        const [eh, em] = shift.endTime.split(":").map(Number);
+        const shiftEnd = getDateTimeForOffset(
+          getDayStartForOffset(punchTime, timezoneOffsetMinutes),
+          eh, em
+        );
+        const twoHoursBefore = new Date(shiftEnd.getTime() - 2 * 60 * 60 * 1000);
+        isCheckoutPunch = punchTime >= twoHoursBefore;
+      }
+    }
 
+    let sessionDuration = 0;
+    if (isCheckoutPunch) {
+      // Employee was on break but forgot to break-out, and is now punching to checkout.
+      // Auto-cap the break duration to the shift's allowed break minutes.
+      sessionDuration = allowedBreakMinutes;
+      activeBreak.breakOut = new Date(new Date(activeBreak.breakIn).getTime() + allowedBreakMinutes * 60 * 1000);
+      console.log(`[Biometric] ⚠️  Employee ${employee.employeeId} forgot to BREAK-OUT. Auto-capping break to ${allowedBreakMinutes} mins and finalizing CHECK-OUT.`);
+    } else {
+      sessionDuration = Math.round(
+        (punchTime.getTime() - new Date(activeBreak.breakIn).getTime()) / 60000
+      );
+      activeBreak.breakOut = punchTime;
+    }
+
+    activeBreak.duration = sessionDuration;
     const newTotalBreakUsed = breaks.reduce((sum: number, b: any) => sum + (b.duration || 0), 0);
 
-    console.log(`[Biometric] ✅ Punch #${punchNumber} → BREAK-OUT (re-check-in) for ${employee.employeeId} [${sessionDuration} min break]`);
+    console.log(`[Biometric] ✅ Punch #${punchNumber} → ${isCheckoutPunch ? "AUTO-CHECKOUT (forgot Break-Out)" : "BREAK-OUT (re-check-in)"} for ${employee.employeeId} [${sessionDuration} min break]`);
 
     // Add punch record
     const punches = [
       ...(attendance.punches || []),
-      { punchType: "IN", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }
+      { punchType: isCheckoutPunch ? "OUT" : "IN", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}${isCheckoutPunch ? " (Auto-Checkout: forgot Break-Out)" : ""}` }
     ];
 
     const updateData: any = {
@@ -474,8 +494,8 @@ async function handleSequentialPunch(
       punches,
     };
 
-    // If this punch is after shift end, also mark as checkout
-    if (isAfterShiftEnd) {
+    // If this is a checkout punch, also mark as checkout
+    if (isCheckoutPunch) {
       return await finalizeCheckout(attendance, employee, shift, punchTime, deviceSN, deviceLocation, updateData, timezoneOffsetMinutes);
     }
 

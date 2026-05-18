@@ -102,13 +102,26 @@ const MasterAttendanceReport = () => {
     const dept = typeof r.department === "object" ? (r.department?.name ?? "-") : "-";
     const date = formatIstDate(r.date);
 
-    const pairs = getInAndOutPairs(r);
-    const in1 = formatIstTime(pairs[0]?.in);
-    const out1 = formatIstTime(pairs[0]?.out);
-    const in2 = formatIstTime(pairs[1]?.in);
-    const out2 = formatIstTime(pairs[1]?.out);
-    const in3 = formatIstTime(pairs[2]?.in);
-    const out3 = formatIstTime(pairs[2]?.out);
+    const isBreakShift = isBreakShiftRecord(r);
+    let in1 = "";
+    let out1 = "";
+    let in2 = "";
+    let out2 = "";
+    let in3 = "";
+    let out3 = "";
+
+    if (isBreakShift) {
+      const pairs = getInAndOutPairs(r);
+      in1 = formatIstTime(pairs[0]?.in);
+      out1 = formatIstTime(pairs[0]?.out);
+      in2 = formatIstTime(pairs[1]?.in);
+      out2 = formatIstTime(pairs[1]?.out);
+      in3 = formatIstTime(pairs[2]?.in);
+      out3 = formatIstTime(pairs[2]?.out);
+    } else {
+      in1 = formatIstTime(r.checkIn);
+      out1 = formatIstTime(r.checkOut);
+    }
 
     let breakSessions = 0;
     let totalBreakUsed = 0;
