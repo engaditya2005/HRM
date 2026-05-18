@@ -449,11 +449,13 @@ async function handleSequentialPunch(
     const sessionDuration = Math.round(
       (punchTime.getTime() - new Date(activeBreak.breakIn).getTime()) / 60000
     );
-    breaks[breakIndex] = {
-      ...breaks[breakIndex],
-      breakOut: punchTime,
-      duration: sessionDuration,
-    };
+    //  breaks[breakIndex] = {
+    //   ...breaks[breakIndex],
+    //   breakOut: punchTime,
+    //   duration: sessionDuration,
+    // };
+    activeBreak.breakOut = punchTime;
+    activeBreak.duration = sessionDuration;
 
     const newTotalBreakUsed = breaks.reduce((sum: number, b: any) => sum + (b.duration || 0), 0);
 
