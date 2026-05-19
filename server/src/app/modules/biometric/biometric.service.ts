@@ -425,10 +425,9 @@ async function handleSequentialPunch(
   let isAfterShiftEnd = false;
   if (shift?.endTime) {
     const [eh, em] = shift.endTime.split(":").map(Number);
-    const lateCheckoutAllowed = shift.lateCheckOutAllowed || 0;
     const shiftEnd = getDateTimeForOffset(
       getDayStartForOffset(punchTime, timezoneOffsetMinutes),
-      eh, em + lateCheckoutAllowed
+      eh, em
     );
     isAfterShiftEnd = punchTime >= shiftEnd;
   }
