@@ -438,6 +438,96 @@ async function handleSequentialPunch(
     return attendance;
   }
 
+  // ── Break Shift Branch: Store punches only, leave breaks array empty ──
+  if (isBreakShift) {
+    const punches = [...(attendance.punches || [])];
+    const lastPunch = punches[punches.length - 1];
+    
+    // Determine the next punch type
+    const nextPunchType = (lastPunch?.punchType === "IN") ? "OUT" : "IN";
+    
+    // Determine if this is the final checkout punch
+    let isCheckoutPunch = false;
+    if (nextPunchType === "OUT") {
+      const completedSlots = punches.filter(p => p.punchType === "IN").length;
+      if (shift?.slots && completedSlots >= shift.slots.length) {
+        isCheckoutPunch = true;
+      } else if (isAfterShiftEnd) {
+        isCheckoutPunch = true;
+      }
+    }
+
+    const currentPunch = {
+      punchType: nextPunchType,
+      time: punchTime,
+      method: "Biometric",
+      note: `Device: ${deviceSN}${isCheckoutPunch ? " (Final Checkout)" : ""}`
+    };
+
+    const allPunches = [...punches, currentPunch];
+
+    // Calculate work/break durations chronologically from punches
+    let totalWorkMinutes = 0;
+    let totalBreakMinutes = 0;
+
+    for (let i = 0; i < allPunches.length; i++) {
+      const p = allPunches[i];
+      if (p.punchType === 'IN') {
+        const nextP = allPunches[i + 1];
+        if (nextP && nextP.punchType === 'OUT') {
+          totalWorkMinutes += (nextP.time.getTime() - p.time.getTime()) / 60000;
+        }
+      } else if (p.punchType === 'OUT') {
+        const nextP = allPunches[i + 1];
+        if (nextP && nextP.punchType === 'IN') {
+          totalBreakMinutes += (nextP.time.getTime() - p.time.getTime()) / 60000;
+        }
+      }
+    }
+
+    const totalHours = parseFloat((totalWorkMinutes / 60).toFixed(2));
+    const breakDuration = Math.round(totalBreakMinutes);
+
+    // Calculate shiftBreakAllowance as the gap between consecutive slot timings
+    let allowedBreakMinutes = 0;
+    if (shift?.slots && shift.slots.length > 1) {
+      for (let i = 0; i < shift.slots.length - 1; i++) {
+        const currentSlot = shift.slots[i];
+        const nextSlot = shift.slots[i + 1];
+        if (currentSlot.endTime && nextSlot.startTime) {
+          const [eh, em] = currentSlot.endTime.split(":").map(Number);
+          const [sh, sm] = nextSlot.startTime.split(":").map(Number);
+          let diff = (sh * 60 + sm) - (eh * 60 + em);
+          if (diff < 0) diff += 24 * 60;
+          allowedBreakMinutes += diff;
+        }
+      }
+    }
+
+    const updateData: any = {
+      punches: allPunches,
+      totalHours,
+      breakDuration,
+      shiftBreakAllowance: allowedBreakMinutes,
+    };
+
+    if (isCheckoutPunch) {
+      updateData.checkOut = punchTime;
+      let status = attendance.status;
+      if (totalHours === 0) {
+        status = "Absent";
+      } else if (status === "Late" || status === "Half-Day") {
+        // preserve existing status
+      } else {
+        status = "Present";
+      }
+      updateData.status = status;
+    }
+
+    console.log(`[Biometric] ✅ Break Shift Punch #${allPunches.length} (${nextPunchType}) for ${employee.employeeId}. isCheckout=${isCheckoutPunch}`);
+    return await Attendance.findByIdAndUpdate(attendance._id, updateData, { new: true });
+  }
+
   const breaks = [...(attendance.breaks || [])];
   const activeBreak = breaks.find((b: any) => b.breakIn && !b.breakOut);
 
