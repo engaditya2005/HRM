@@ -447,18 +447,25 @@ async function handleSequentialPunch(
     // Close the active break
     const breakIndex = breaks.indexOf(activeBreak);
     
-    // Check if this punch is at checkout time (after shift end or within 2 hours before shift end)
+    // Check if this punch is at checkout time (after shift end or within early checkout window)
     let isCheckoutPunch = false;
     if (!isBreakShift) {
       isCheckoutPunch = isAfterShiftEnd;
-      if (!isCheckoutPunch && shift?.endTime) {
+      if (!isCheckoutPunch && shift?.startTime && shift?.endTime) {
+        const [sh, sm] = shift.startTime.split(":").map(Number);
         const [eh, em] = shift.endTime.split(":").map(Number);
+        let shiftDurationMinutes = (eh * 60 + em) - (sh * 60 + sm);
+        if (shiftDurationMinutes < 0) shiftDurationMinutes += 24 * 60;
+
+        // Early checkout buffer is 10% of total shift duration, capped at 60 minutes
+        const earlyCheckoutBufferMinutes = Math.min(60, Math.floor(shiftDurationMinutes * 0.1));
+
         const shiftEnd = getDateTimeForOffset(
           getDayStartForOffset(punchTime, timezoneOffsetMinutes),
           eh, em
         );
-        const twoHoursBefore = new Date(shiftEnd.getTime() - 2 * 60 * 60 * 1000);
-        isCheckoutPunch = punchTime >= twoHoursBefore;
+        const earlyCheckoutStart = new Date(shiftEnd.getTime() - earlyCheckoutBufferMinutes * 60 * 1000);
+        isCheckoutPunch = punchTime >= earlyCheckoutStart;
       }
     }
 
