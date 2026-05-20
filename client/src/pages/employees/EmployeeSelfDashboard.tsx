@@ -358,7 +358,7 @@ const EmployeeSelfDashboard = () => {
         setBreakTimer("00:00:00");
       }
 
-      // ── Cooldown: 5 min from last check-in (works for both shift types) ──
+      // ── Cooldown: 2 min from last check-in (works for both shift types) ──
       // Break shift: uses lastPunch (IN) time
       // Regular shift: uses todayAttendance.checkIn time
       const checkInTime =
@@ -370,7 +370,7 @@ const EmployeeSelfDashboard = () => {
 
       if (checkInTime && !todayAttendance?.checkOut) {
         const diffSeconds = Math.floor((now - checkInTime) / 1000);
-        const cooldownPeriod = 5 * 60;
+        const cooldownPeriod = 2 * 60;
         if (diffSeconds < cooldownPeriod) {
           setIsBreakButtonDisabled(true);
           setBreakCooldownSeconds(cooldownPeriod - diffSeconds);

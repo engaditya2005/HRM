@@ -405,193 +405,193 @@ const AttendanceList = () => {
         return;
       }
 
-    // Prepare rows
-    const buildRows = (records: AttendanceRecord[]) => {
-      // Create a sorted copy of records by empCode ascending (old employees top), then by date descending
-      const sortedRecords = [...records].sort((a, b) => {
-        const codeA = (typeof a.employee === "object" && a.employee ? a.employee.employeeId || "unknown" : a.employeeCode || "unknown").toLowerCase();
-        const codeB = (typeof b.employee === "object" && b.employee ? b.employee.employeeId || "unknown" : b.employeeCode || "unknown").toLowerCase();
-        const codeCompare = codeA.localeCompare(codeB);
-        if (codeCompare !== 0) return codeCompare;
-        return new Date(b.date).getTime() - new Date(a.date).getTime();
-      });
+      // Prepare rows
+      const buildRows = (records: AttendanceRecord[]) => {
+        // Create a sorted copy of records by empCode ascending (old employees top), then by date descending
+        const sortedRecords = [...records].sort((a, b) => {
+          const codeA = (typeof a.employee === "object" && a.employee ? a.employee.employeeId || "unknown" : a.employeeCode || "unknown").toLowerCase();
+          const codeB = (typeof b.employee === "object" && b.employee ? b.employee.employeeId || "unknown" : b.employeeCode || "unknown").toLowerCase();
+          const codeCompare = codeA.localeCompare(codeB);
+          if (codeCompare !== 0) return codeCompare;
+          return new Date(b.date).getTime() - new Date(a.date).getTime();
+        });
 
-      if (employeeSearch.trim()) {
-        return sortedRecords;
-      }
-      // Group by employee, sorted
-      const grouped = new Map<string, AttendanceRecord[]>();
-      sortedRecords.forEach((record) => {
-        const key =
-          typeof record.employee === "object" && record.employee
-            ? record.employee._id || record.employee.employeeId || "unknown"
-            : record.employeeCode || "unknown";
-        if (!grouped.has(key)) grouped.set(key, []);
-        grouped.get(key)!.push(record);
-      });
-      const flat: AttendanceRecord[] = [];
-      grouped.forEach((recs) => recs.forEach((r) => flat.push(r)));
-      return flat;
-    };
-
-    const rows = buildRows(sourceRecords);
-
-    // Build HTML table (Excel opens .xls HTML tables natively)
-    const esc = (v: string | number) =>
-      String(v)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-
-    const headers = [
-      "Emp Code",
-      "Employee Name",
-      "Department",
-      "Date",
-      "In 1",
-      "Out 1",
-      "In 2",
-      "Out 2",
-      "In 3",
-      "Out 3",
-      "Break Sessions",
-      "Total Break (min)",
-      "Allowed Break (min)",
-      "Extra Break (min)",
-      "Working Hours",
-      "Status",
-      "Late (min)",
-      "Notes",
-    ];
-
-    // A record is a Break Shift only if it has OUT punches AND no breaks[] entries.
-    // Normal shift records always have at least 1 punch (the initial check-in),
-    // so we cannot use punches.length > 0 alone as the discriminator.
-    const isBreakShiftRecord = (r: AttendanceRecord): boolean => {
-      const hasOutPunch = (r.punches || []).some((p) => p.punchType === "OUT");
-      const hasBreaksArray = (r.breaks || []).length > 0;
-      return hasOutPunch && !hasBreaksArray;
-    };
-
-    const getInAndOutPairs = (r: AttendanceRecord) => {
-      const pairs: Array<{ in: string; out: string }> = [];
-      if (isBreakShiftRecord(r)) {
-        // Break Shift: use punches (IN/OUT/IN/OUT...)
-        let currentIn: string | null = null;
-        for (const p of r.punches!) {
-          if (p.punchType === "IN") {
-            currentIn = p.time;
-          } else if (p.punchType === "OUT" && currentIn) {
-            pairs.push({ in: currentIn || "", out: p.time || "" });
-            currentIn = null;
-          }
+        if (employeeSearch.trim()) {
+          return sortedRecords;
         }
-        if (currentIn) pairs.push({ in: currentIn, out: "" });
-      } else if (r.checkIn) {
-        // Normal Shift: use checkIn/checkOut + breaks[]
-        const breaks = r.breaks || [];
-        let currentIn: string | null = r.checkIn;
-        for (const b of breaks) {
-          if (b.breakIn) {
-            pairs.push({ in: currentIn || "", out: b.breakIn || "" });
-            currentIn = b.breakOut || null;
-          }
-        }
-        if (currentIn) {
-          pairs.push({ in: currentIn, out: r.checkOut || "" });
-        }
-      }
-      return pairs;
-    };
-
-    const toRowData = (r: AttendanceRecord) => {
-      const empName = getEmpName(r);
-      const empCode = getEmpCode(r);
-      const dept =
-        typeof r.department === "object" ? (r.department?.name ?? "-") : "-";
-      const date = formatIstDate(r.date);
-
-      const isBreakShift = isBreakShiftRecord(r);
-      let in1 = "";
-      let out1 = "";
-      let in2 = "";
-      let out2 = "";
-      let in3 = "";
-      let out3 = "";
-
-      if (isBreakShift) {
-        const pairs = getInAndOutPairs(r);
-        in1 = formatIstTime(pairs[0]?.in);
-        out1 = formatIstTime(pairs[0]?.out);
-        in2 = formatIstTime(pairs[1]?.in);
-        out2 = formatIstTime(pairs[1]?.out);
-        in3 = formatIstTime(pairs[2]?.in);
-        out3 = formatIstTime(pairs[2]?.out);
-      } else {
-        in1 = formatIstTime(r.checkIn);
-        out1 = formatIstTime(r.checkOut);
-      }
-
-      // Break data
-      let breakSessions = 0;
-      let totalBreakUsed = 0;
-      let allowedBreak = 0;
-
-      if (isBreakShiftRecord(r)) {
-        // Break Shift: gaps between consecutive OUT→IN punches are breaks
-        const bsPairs = getInAndOutPairs(r);
-        for (let i = 0; i < bsPairs.length - 1; i++) {
-          const currentOut = bsPairs[i].out;
-          const nextIn = bsPairs[i + 1].in;
-          if (currentOut && nextIn) {
-            breakSessions++;
-          }
-        }
-        totalBreakUsed = r.breakDuration ?? 0;
-        allowedBreak = r.shiftBreakAllowance ?? 0;
-      } else {
-        // Normal Shift: use the breaks[] array
-        const breaksArr = r.breaks ?? [];
-        // Count only completed breaks (breakOut exists)
-        breakSessions = breaksArr.filter((b) => b.breakIn).length;
-        totalBreakUsed = r.totalBreakUsed ?? 0;
-        allowedBreak = r.shiftBreakAllowance ?? r.breakDuration ?? 0;
-      }
-
-      const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
-
-      const workingHours =
-        r.totalHours !== undefined ? r.totalHours : (r.workingHours ?? 0);
-      const status = r.status;
-      const lateMin = r.lateMinutes ?? 0;
-      const notes = r.notes ?? "";
-      const hasExtra = extraBreak > 0;
-
-      return {
-        empCode,
-        empName,
-        dept,
-        date,
-        in1, out1, in2, out2, in3, out3,
-        breakSessions,
-        totalBreakUsed,
-        allowedBreak,
-        extraBreak,
-        workingHours,
-        status,
-        lateMin,
-        notes,
-        hasExtra,
+        // Group by employee, sorted
+        const grouped = new Map<string, AttendanceRecord[]>();
+        sortedRecords.forEach((record) => {
+          const key =
+            typeof record.employee === "object" && record.employee
+              ? record.employee._id || record.employee.employeeId || "unknown"
+              : record.employeeCode || "unknown";
+          if (!grouped.has(key)) grouped.set(key, []);
+          grouped.get(key)!.push(record);
+        });
+        const flat: AttendanceRecord[] = [];
+        grouped.forEach((recs) => recs.forEach((r) => flat.push(r)));
+        return flat;
       };
-    };
 
-    const headerBg = "#1e293b";
-    const headerFg = "#ffffff";
-    const extraBg = "#fef2f2";
-    const extraFg = "#b91c1c";
-    const altBg = "#f8fafc";
+      const rows = buildRows(sourceRecords);
 
-    let tableHtml = `
+      // Build HTML table (Excel opens .xls HTML tables natively)
+      const esc = (v: string | number) =>
+        String(v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+
+      const headers = [
+        "Emp Code",
+        "Employee Name",
+        "Department",
+        "Date",
+        "In 1",
+        "Out 1",
+        "In 2",
+        "Out 2",
+        "In 3",
+        "Out 3",
+        "Break Sessions",
+        "Total Break (min)",
+        "Allowed Break (min)",
+        "Extra Break (min)",
+        "Working Hours",
+        "Status",
+        "Late (min)",
+        "Notes",
+      ];
+
+      // A record is a Break Shift only if it has OUT punches AND no breaks[] entries.
+      // Normal shift records always have at least 1 punch (the initial check-in),
+      // so we cannot use punches.length > 0 alone as the discriminator.
+      const isBreakShiftRecord = (r: AttendanceRecord): boolean => {
+        const hasOutPunch = (r.punches || []).some((p) => p.punchType === "OUT");
+        const hasBreaksArray = (r.breaks || []).length > 0;
+        return hasOutPunch && !hasBreaksArray;
+      };
+
+      const getInAndOutPairs = (r: AttendanceRecord) => {
+        const pairs: Array<{ in: string; out: string }> = [];
+        if (isBreakShiftRecord(r)) {
+          // Break Shift: use punches (IN/OUT/IN/OUT...)
+          let currentIn: string | null = null;
+          for (const p of r.punches!) {
+            if (p.punchType === "IN") {
+              currentIn = p.time;
+            } else if (p.punchType === "OUT" && currentIn) {
+              pairs.push({ in: currentIn || "", out: p.time || "" });
+              currentIn = null;
+            }
+          }
+          if (currentIn) pairs.push({ in: currentIn, out: "" });
+        } else if (r.checkIn) {
+          // Normal Shift: use checkIn/checkOut + breaks[]
+          const breaks = r.breaks || [];
+          let currentIn: string | null = r.checkIn;
+          for (const b of breaks) {
+            if (b.breakIn) {
+              pairs.push({ in: currentIn || "", out: b.breakIn || "" });
+              currentIn = b.breakOut || null;
+            }
+          }
+          if (currentIn) {
+            pairs.push({ in: currentIn, out: r.checkOut || "" });
+          }
+        }
+        return pairs;
+      };
+
+      const toRowData = (r: AttendanceRecord) => {
+        const empName = getEmpName(r);
+        const empCode = getEmpCode(r);
+        const dept =
+          typeof r.department === "object" ? (r.department?.name ?? "-") : "-";
+        const date = formatIstDate(r.date);
+
+        const isBreakShift = isBreakShiftRecord(r);
+        let in1 = "";
+        let out1 = "";
+        let in2 = "";
+        let out2 = "";
+        let in3 = "";
+        let out3 = "";
+
+        if (isBreakShift) {
+          const pairs = getInAndOutPairs(r);
+          in1 = formatIstTime(pairs[0]?.in);
+          out1 = formatIstTime(pairs[0]?.out);
+          in2 = formatIstTime(pairs[1]?.in);
+          out2 = formatIstTime(pairs[1]?.out);
+          in3 = formatIstTime(pairs[2]?.in);
+          out3 = formatIstTime(pairs[2]?.out);
+        } else {
+          in1 = formatIstTime(r.checkIn);
+          out1 = formatIstTime(r.checkOut);
+        }
+
+        // Break data
+        let breakSessions = 0;
+        let totalBreakUsed = 0;
+        let allowedBreak = 0;
+
+        if (isBreakShiftRecord(r)) {
+          // Break Shift: gaps between consecutive OUT→IN punches are breaks
+          const bsPairs = getInAndOutPairs(r);
+          for (let i = 0; i < bsPairs.length - 1; i++) {
+            const currentOut = bsPairs[i].out;
+            const nextIn = bsPairs[i + 1].in;
+            if (currentOut && nextIn) {
+              breakSessions++;
+            }
+          }
+          totalBreakUsed = r.breakDuration ?? 0;
+          allowedBreak = r.shiftBreakAllowance ?? 0;
+        } else {
+          // Normal Shift: use the breaks[] array
+          const breaksArr = r.breaks ?? [];
+          // Count only completed breaks (breakOut exists)
+          breakSessions = breaksArr.filter((b) => b.breakIn).length;
+          totalBreakUsed = r.totalBreakUsed ?? 0;
+          allowedBreak = r.shiftBreakAllowance ?? r.breakDuration ?? 0;
+        }
+
+        const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
+
+        const workingHours =
+          r.totalHours !== undefined ? r.totalHours : (r.workingHours ?? 0);
+        const status = r.status;
+        const lateMin = r.lateMinutes ?? 0;
+        const notes = r.notes ?? "";
+        const hasExtra = extraBreak > 0;
+
+        return {
+          empCode,
+          empName,
+          dept,
+          date,
+          in1, out1, in2, out2, in3, out3,
+          breakSessions,
+          totalBreakUsed,
+          allowedBreak,
+          extraBreak,
+          workingHours,
+          status,
+          lateMin,
+          notes,
+          hasExtra,
+        };
+      };
+
+      const headerBg = "#1e293b";
+      const headerFg = "#ffffff";
+      const extraBg = "#fef2f2";
+      const extraFg = "#b91c1c";
+      const altBg = "#f8fafc";
+
+      let tableHtml = `
 <html xmlns:o="urn:schemas-microsoft-com:office:office"
       xmlns:x="urn:schemas-microsoft-com:office:excel"
       xmlns="http://www.w3.org/TR/REC-html40">
@@ -612,15 +612,15 @@ const AttendanceList = () => {
 <table>
   <thead><tr>`;
 
-    headers.forEach((h) => {
-      tableHtml += `<th>${esc(h)}</th>`;
-    });
-    tableHtml += `</tr></thead><tbody>`;
+      headers.forEach((h) => {
+        tableHtml += `<th>${esc(h)}</th>`;
+      });
+      tableHtml += `</tr></thead><tbody>`;
 
-    rows.forEach((r, i) => {
-      const d = toRowData(r);
-      const rowClass = d.hasExtra ? "extra" : i % 2 === 1 ? "alt" : "";
-      tableHtml += `<tr class="${rowClass}">
+      rows.forEach((r, i) => {
+        const d = toRowData(r);
+        const rowClass = d.hasExtra ? "extra" : i % 2 === 1 ? "alt" : "";
+        tableHtml += `<tr class="${rowClass}">
         <td>${esc(d.empCode)}</td>
         <td>${esc(d.empName)}</td>
         <td>${esc(d.dept)}</td>
@@ -640,9 +640,9 @@ const AttendanceList = () => {
         <td style="text-align:center">${esc(d.lateMin)}</td>
         <td>${esc(d.notes)}</td>
       </tr>`;
-    });
+      });
 
-    tableHtml += `</tbody></table></body></html>`;
+      tableHtml += `</tbody></table></body></html>`;
 
       const firstRecord = sourceRecords[0];
       const fileName = employeeSearch.trim()
@@ -716,14 +716,58 @@ const AttendanceList = () => {
     {
       key: "checkOut",
       header: "Check Out",
-      render: (attendance: Attendance) => (
-        <div className="flex items-center gap-2">
-          <LogOut className="w-4 h-4 text-danger" />
-          <span className="text-slate-700 dark:text-slate-300">
-            {formatIstTime(attendance.checkOut)}
-          </span>
-        </div>
-      ),
+      // render: (attendance: Attendance) => (
+      render: (attendance: AttendanceRecord) => {
+        // If checked out normally, show actual checkout time
+        if (attendance.checkOut) {
+          return (
+            <div className="flex items-center gap-2">
+              <LogOut className="w-4 h-4 text-danger" />
+              <span className="text-slate-700 dark:text-slate-300">
+                {formatIstTime(attendance.checkOut)}
+              </span>
+            </div>
+          );
+        }
+
+        // MCO: show last recorded punch time as "effective" checkout
+        if (attendance.status === "MCO") {
+          // For break shifts: last punch in punches[] array
+          const punches = (attendance as any).punches || [];
+          // For normal shifts: last breakOut in breaks[] array
+          const breaks = (attendance as any).breaks || [];
+
+          let lastPunchTime: string | undefined;
+
+          if (punches.length > 0) {
+            lastPunchTime = punches[punches.length - 1]?.time;
+          } else if (breaks.length > 0) {
+            // Find the last breakOut across all break sessions
+            const lastBreakWithOut = [...breaks].reverse().find((b: any) => b.breakOut);
+            lastPunchTime = lastBreakWithOut?.breakOut;
+          }
+
+          if (lastPunchTime) {
+            return (
+              <div className="flex items-center gap-2">
+                <LogOut className="w-4 h-4 text-orange-400" />
+                <span className="text-orange-600 dark:text-orange-400 font-medium">
+                  {formatIstTime(lastPunchTime)}
+                  <span className="text-[10px] ml-1 opacity-70">(MCO)</span>
+                </span>
+              </div>
+            );
+          }
+        }
+
+        // No checkout, not MCO (or MCO with no punches at all)
+        return (
+          <div className="flex items-center gap-2">
+            <LogOut className="w-4 h-4 text-danger" />
+            <span className="text-slate-400">-</span>
+          </div>
+        );
+      },
     },
     {
       key: "workingHours",
@@ -1331,8 +1375,8 @@ const AttendanceList = () => {
                               key={pageNum}
                               onClick={() => setCurrentPage(pageNum)}
                               className={`w-8 h-8 rounded-lg text-xs font-bold transition-all border ${currentPage === pageNum
-                                  ? "bg-primary text-white shadow-sm border-primary"
-                                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 border-transparent"
+                                ? "bg-primary text-white shadow-sm border-primary"
+                                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 border-transparent"
                                 }`}
                             >
                               {pageNum}
