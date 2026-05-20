@@ -195,6 +195,12 @@ export const useBiometricEnrollmentApi = (params: CandidateParams, selectedBranc
     onSuccess: invalidateBiometricQueries,
   });
 
+  const deleteDeviceMutation = useMutation({
+    mutationFn: (deviceId: string) =>
+      api.delete(`/biometric/devices/${deviceId}`),
+    onSuccess: invalidateBiometricQueries,
+  });
+
   return useMemo(
     () => ({
       candidatesQuery,
@@ -205,6 +211,7 @@ export const useBiometricEnrollmentApi = (params: CandidateParams, selectedBranc
       updateEnrollmentStatusMutation,
       resolvePromptMutation,
       registerDeviceMutation,
+      deleteDeviceMutation,
     }),
     [
       candidatesQuery,
@@ -215,6 +222,7 @@ export const useBiometricEnrollmentApi = (params: CandidateParams, selectedBranc
       updateEnrollmentStatusMutation,
       resolvePromptMutation,
       registerDeviceMutation,
+      deleteDeviceMutation,
     ]
   );
 };

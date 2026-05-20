@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { HardDrive, RefreshCw } from "lucide-react";
+import { HardDrive, RefreshCw, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Badge, Button, Card, Input, Modal, Select, Table } from "../../components/ui";
 import { type BiometricDevice, useBiometricEnrollmentApi } from "../../hooks/biometric/useBiometricEnrollmentApi";
@@ -8,6 +8,7 @@ import { formatIstDateTime } from "../../utils/timezone";
 const DeviceManagement = () => {
   const [deviceBranchFilter, setDeviceBranchFilter] = useState("");
   const [showRegisterDeviceModal, setShowRegisterDeviceModal] = useState(false);
+  const [deviceToDelete, setDeviceToDelete] = useState<BiometricDevice | null>(null);
   const [deviceForm, setDeviceForm] = useState({
     serialNumber: "",
     deviceName: "",
@@ -21,11 +22,9 @@ const DeviceManagement = () => {
     devicesQuery,
     branchesDropdownQuery,
     registerDeviceMutation,
+    deleteDeviceMutation,
   } = useBiometricEnrollmentApi(
-    {
-      page: 1,
-      limit: 10,
-    },
+    { page: 1, limit: 10 },
     deviceBranchFilter || undefined
   );
 
@@ -50,20 +49,24 @@ const DeviceManagement = () => {
         linkAllEmployees: deviceForm.linkAllEmployees,
       });
       toast.success("Device registered and linked successfully");
-      setDeviceForm({
-        serialNumber: "",
-        deviceName: "",
-        location: "",
-        branch: "",
-        notes: "",
-        linkAllEmployees: true,
-      });
+      setDeviceForm({ serialNumber: "", deviceName: "", location: "", branch: "", notes: "", linkAllEmployees: true });
       return true;
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Failed to register device";
+      const message = error instanceof Error ? error.message : "Failed to register device";
       toast.error(message);
       return false;
+    }
+  };
+
+  const handleDeleteDevice = async () => {
+    if (!deviceToDelete) return;
+    try {
+      await deleteDeviceMutation.mutateAsync(deviceToDelete._id);
+      toast.success(`Device "${deviceToDelete.serialNumber}" deleted successfully`);
+      setDeviceToDelete(null);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to delete device";
+      toast.error(message);
     }
   };
 
@@ -71,25 +74,14 @@ const DeviceManagement = () => {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-            Device Management
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Manage branch/tenant biometric devices and register new ones.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Device Management</h1>
+          <p className="text-sm text-slate-500 mt-1">Manage branch/tenant biometric devices and register new ones.</p>
         </div>
         <div className="flex justify-end gap-2 w-full md:w-auto">
-          <Button
-            variant="outline"
-            leftIcon={<RefreshCw className="w-4 h-4" />}
-            onClick={() => void devicesQuery.refetch()}
-          >
+          <Button variant="outline" leftIcon={<RefreshCw className="w-4 h-4" />} onClick={() => void devicesQuery.refetch()}>
             Refresh
           </Button>
-          <Button
-            leftIcon={<HardDrive className="w-4 h-4" />}
-            onClick={() => setShowRegisterDeviceModal(true)}
-          >
+          <Button leftIcon={<HardDrive className="w-4 h-4" />} onClick={() => setShowRegisterDeviceModal(true)}>
             Register Device
           </Button>
         </div>
@@ -99,19 +91,15 @@ const DeviceManagement = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-primary" />
-            <h2 className="font-semibold text-slate-900 dark:text-slate-100">
-              Registered Devices
-            </h2>
+            <h2 className="font-semibold text-slate-900 dark:text-slate-100">Registered Devices</h2>
           </div>
           <div className="w-full md:w-72 md:ml-auto">
-            <div className="w-full md:w-72">
-              <Select
-                options={branchOptions}
-                placeholder="Filter by branch"
-                value={deviceBranchFilter}
-                onChange={(e) => setDeviceBranchFilter(e.target.value)}
-              />
-            </div>
+            <Select
+              options={branchOptions}
+              placeholder="Filter by branch"
+              value={deviceBranchFilter}
+              onChange={(e) => setDeviceBranchFilter(e.target.value)}
+            />
           </div>
         </div>
 
@@ -134,9 +122,7 @@ const DeviceManagement = () => {
               key: "branch",
               header: "Scope",
               render: (row: BiometricDevice) =>
-                typeof row.branch === "object" && row.branch
-                  ? row.branch.name
-                  : "Tenant Level",
+                typeof row.branch === "object" && row.branch ? row.branch.name : "Tenant Level",
             },
             {
               key: "status",
@@ -152,28 +138,37 @@ const DeviceManagement = () => {
               header: "Users Linked",
               render: (row: BiometricDevice) => (
                 <div className="flex items-center gap-2">
-                  <Badge
-                    variant={row.isUsersLinked ? "success" : "warning"}
-                    size="sm"
-                  >
+                  <Badge variant={row.isUsersLinked ? "success" : "warning"} size="sm">
                     {row.isUsersLinked ? "Linked" : "Not Linked"}
                   </Badge>
-                  <span className="text-xs text-slate-500">
-                    {row.linkedEmployeesCount ?? 0}
-                  </span>
+                  <span className="text-xs text-slate-500">{row.linkedEmployeesCount ?? 0}</span>
                 </div>
               ),
             },
             {
               key: "lastSeenAt",
               header: "Last Seen",
-              render: (row: BiometricDevice) =>
-                formatIstDateTime(row.lastSeenAt),
+              render: (row: BiometricDevice) => formatIstDateTime(row.lastSeenAt),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              render: (row: BiometricDevice) => (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                  onClick={() => setDeviceToDelete(row)}
+                >
+                  Delete
+                </Button>
+              ),
             },
           ]}
         />
       </Card>
 
+      {/* Register Device Modal */}
       <Modal
         isOpen={showRegisterDeviceModal}
         onClose={() => setShowRegisterDeviceModal(false)}
@@ -207,9 +202,7 @@ const DeviceManagement = () => {
             options={branchOptions}
             placeholder="Tenant-level device (no branch)"
             value={deviceForm.branch}
-            onChange={(e) =>
-              setDeviceForm((prev) => ({ ...prev, branch: e.target.value }))
-            }
+            onChange={(e) => setDeviceForm((prev) => ({ ...prev, branch: e.target.value }))}
           />
           <Input
             label="Notes"
@@ -223,26 +216,16 @@ const DeviceManagement = () => {
               id="linkAllEmployeesDevicePage"
               type="checkbox"
               checked={deviceForm.linkAllEmployees}
-              onChange={(e) =>
-                setDeviceForm((prev) => ({
-                  ...prev,
-                  linkAllEmployees: e.target.checked,
-                }))
-              }
+              onChange={(e) => setDeviceForm((prev) => ({ ...prev, linkAllEmployees: e.target.checked }))}
               className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
             />
-            <label
-              htmlFor="linkAllEmployeesDevicePage"
-              className="text-sm text-slate-700 dark:text-slate-300"
-            >
+            <label htmlFor="linkAllEmployeesDevicePage" className="text-sm text-slate-700 dark:text-slate-300">
               Link this device to all employees in selected scope
             </label>
           </div>
         </div>
         <div className="flex justify-end mt-4 gap-2">
-          <Button variant="ghost" onClick={() => setShowRegisterDeviceModal(false)}>
-            Cancel
-          </Button>
+          <Button variant="ghost" onClick={() => setShowRegisterDeviceModal(false)}>Cancel</Button>
           <Button
             isLoading={registerDeviceMutation.isPending}
             onClick={async () => {
@@ -254,9 +237,40 @@ const DeviceManagement = () => {
           </Button>
         </div>
       </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={!!deviceToDelete}
+        onClose={() => setDeviceToDelete(null)}
+        title="Delete Device"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Are you sure you want to permanently delete device{" "}
+            <span className="font-bold text-slate-900 dark:text-slate-100">
+              {deviceToDelete?.serialNumber}
+            </span>
+            {deviceToDelete?.deviceName ? ` (${deviceToDelete.deviceName})` : ""}?
+          </p>
+          <p className="text-xs text-red-600 font-medium">
+            ⚠️ This action cannot be undone. The device will be permanently removed from the database.
+          </p>
+        </div>
+        <div className="flex justify-end mt-6 gap-2">
+          <Button variant="ghost" onClick={() => setDeviceToDelete(null)}>Cancel</Button>
+          <Button
+            variant="danger"
+            isLoading={deleteDeviceMutation.isPending}
+            leftIcon={<Trash2 className="w-4 h-4" />}
+            onClick={handleDeleteDevice}
+          >
+            Delete Device
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 };
 
 export default DeviceManagement;
-
