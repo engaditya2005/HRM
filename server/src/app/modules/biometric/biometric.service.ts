@@ -438,6 +438,21 @@ async function handleSequentialPunch(
     return attendance;
   }
 
+  // ── Ignore punch if late checkout window has fully expired ───────────────
+  // If shift end + lateCheckOutAllowed has passed, do not store this punch at all.
+  if (shift?.endTime) {
+    const [eh, em] = shift.endTime.split(":").map(Number);
+    const lateCheckoutAllowed = shift.lateCheckOutAllowed || 0;
+    const shiftEndWithGrace = getDateTimeForOffset(
+      getDayStartForOffset(punchTime, timezoneOffsetMinutes),
+      eh, em + lateCheckoutAllowed
+    );
+    if (punchTime > shiftEndWithGrace) {
+      console.log(`[Biometric] 🚫 Punch ignored for ${employee.employeeId} — shift window (including ${lateCheckoutAllowed} min grace) has fully expired.`);
+      return null;
+    }
+  }
+
   // ── Break Shift Branch: Store punches only, leave breaks array empty ──
   if (isBreakShift) {
     const punches = [...(attendance.punches || [])];
