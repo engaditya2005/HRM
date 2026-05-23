@@ -10,7 +10,7 @@ interface OfferLetterModalProps {
   employee: Employee | null;
   companyName?: string;
 }
-
+//export offer latter 
 export const OfferLetterModal = ({
   isOpen,
   onClose,
