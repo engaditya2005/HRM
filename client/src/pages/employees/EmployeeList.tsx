@@ -9,6 +9,7 @@ import {
   Download,
   UserPlus,
   Calendar,
+  FileText,
 } from "lucide-react";
 import {
   Button,
@@ -25,6 +26,9 @@ import { useAuthStore } from "../../store/authStore";
 import { format } from "date-fns";
 import { useEmployeeApi } from "../../hooks/employee/useEmployeeApi";
 import { LeaveBalanceModal } from "./LeaveBalanceModal";
+import { OfferLetterModal } from "./OfferLetterModal";
+import { useApiClient } from "../../hooks/useApiClient";
+import { API_ROUTES } from "../../constants/routes";
 
 const EMPLOYMENT_TYPES = [
   "full-time",
@@ -57,7 +61,31 @@ const STAFF_PERMISSION_OPTIONS = [
 ] as const;
 
 const EmployeeList = () => {
-  const { hasRole, hasPermission } = useAuthStore();
+  const { hasRole, hasPermission, user: authUser } = useAuthStore();
+  const api = useApiClient();
+  const [companyName, setCompanyName] = useState<string | undefined>(undefined);
+
+  // Fetch company name from /tenants/self
+  useEffect(() => {
+    const fetchCompany = async () => {
+      try {
+        // First try: /tenants/self (returns current user's company)
+        const res = await api.get(API_ROUTES.TENANTS.SELF);
+        const data = res.data?.data;
+        const name = data?.name || data?.tenant?.name || data?.company?.name;
+        if (name) { setCompanyName(name); return; }
+      } catch { /* ignore */ }
+
+      // Fallback: company from auth store if populated as object
+      const c = authUser?.company;
+      if (c && typeof c === 'object') {
+        const name = (c as any).name;
+        if (name) setCompanyName(name);
+      }
+    };
+    fetchCompany();
+  }, []);
+
   const canManageStaff = hasRole("ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
   const isBranchScopedRole = hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR");
   const [searchQuery, setSearchQuery] = useState("");
@@ -90,6 +118,10 @@ const EmployeeList = () => {
   const [staffViewUser, setStaffViewUser] = useState<User | null>(null);
   const [staffDeleteUser, setStaffDeleteUser] = useState<User | null>(null);
   const [showStaffDeleteModal, setShowStaffDeleteModal] = useState(false);
+  const [offerLetterModal, setOfferLetterModal] = useState<{ open: boolean; employee: Employee | null }>({
+    open: false,
+    employee: null,
+  });
   const [staffRole, setStaffRole] = useState<"HR" | "EMPLOYEE">("EMPLOYEE");
   const [resetPasswordModal, setResetPasswordModal] = useState<{
     open: boolean;
@@ -761,6 +793,16 @@ const EmployeeList = () => {
             title="View"
           >
             <Eye className="w-4 h-4" />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setOfferLetterModal({ open: true, employee });
+            }}
+            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-green-600 transition-colors"
+            title="Offer Letter"
+          >
+            <FileText className="w-4 h-4" />
           </button>
           {(hasPermission("EMPLOYEE_UPDATE") ||
             hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN")) && (
@@ -1798,6 +1840,13 @@ const EmployeeList = () => {
         onClose={() => setLeaveBalanceModal({ open: false, employee: null })}
         employeeId={leaveBalanceModal.employee?._id || null}
         employeeName={leaveBalanceModal.employee ? `${leaveBalanceModal.employee.firstName} ${leaveBalanceModal.employee.lastName}` : ''}
+      />
+
+      <OfferLetterModal
+        isOpen={offerLetterModal.open}
+        onClose={() => setOfferLetterModal({ open: false, employee: null })}
+        employee={offerLetterModal.employee}
+        companyName={companyName}
       />
     </div>
   );
