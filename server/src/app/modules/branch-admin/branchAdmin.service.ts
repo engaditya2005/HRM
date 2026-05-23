@@ -40,6 +40,23 @@ interface IEmployeePayload {
   geofenceEnabled?: boolean;
   gender?: "Male" | "Female" | "Others";
   ctc?: number;
+  address?: {
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+  };
+  permanentAddress?: {
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+  };
+  permanentAddressSameAsCurrent?: boolean;
 }
 
 interface ICreateStaffPayload {
@@ -171,6 +188,12 @@ export class BranchAdminService {
           basicSalary: payload.employee.basicSalary,
           ...(payload.employee.gender ? { gender: payload.employee.gender } : {}),
           ...(payload.employee.ctc !== undefined ? { ctc: payload.employee.ctc } : {}),
+          ...(payload.employee.address ? { address: payload.employee.address } : {}),
+          ...(payload.employee.permanentAddressSameAsCurrent
+            ? { permanentAddress: payload.employee.address, permanentAddressSameAsCurrent: true }
+            : payload.employee.permanentAddress
+            ? { permanentAddress: payload.employee.permanentAddress, permanentAddressSameAsCurrent: false }
+            : {}),
           user: createdUser._id,
         },
         companyId,

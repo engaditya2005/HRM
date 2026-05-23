@@ -33,6 +33,23 @@ const employeeProfileSchema = z
     geofenceEnabled: z.boolean().optional(),
     gender: z.enum(["Male", "Female", "Others"]).optional(),
     ctc: z.number().nonnegative().optional(),
+    address: z.object({
+      street: z.string().trim().optional(),
+      addressLine2: z.string().trim().optional(),
+      city: z.string().trim().optional(),
+      state: z.string().trim().optional(),
+      zipCode: z.string().trim().optional(),
+      country: z.string().trim().optional(),
+    }).optional(),
+    permanentAddress: z.object({
+      street: z.string().trim().optional(),
+      addressLine2: z.string().trim().optional(),
+      city: z.string().trim().optional(),
+      state: z.string().trim().optional(),
+      zipCode: z.string().trim().optional(),
+      country: z.string().trim().optional(),
+    }).optional(),
+    permanentAddressSameAsCurrent: z.boolean().optional(),
   })
   .strict();
 

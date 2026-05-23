@@ -30,7 +30,8 @@ const bankDetailsSubSchema = new Schema(
 
 const addressSubSchema = new Schema(
   {
-    street: { type: String, trim: true },
+    street: { type: String, trim: true },       // Address Line 1
+    addressLine2: { type: String, trim: true }, // Address Line 2
     city: { type: String, trim: true },
     state: { type: String, trim: true },
     zipCode: { type: String, trim: true },
@@ -177,6 +178,8 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       default: {},
     },
       address: { type: addressSubSchema },
+    permanentAddress: { type: addressSubSchema },
+    permanentAddressSameAsCurrent: { type: Boolean, default: false },
     user: {
       type: Schema.Types.ObjectId,
       ref: "User",

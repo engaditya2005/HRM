@@ -61,12 +61,22 @@ export interface IEmployeeDocument extends Document {
   panNumber?: string;
   leaveBalance: Record<string, number>;
   address?: {
-    street: string;
-    city: string;
-    state: string;
-    zipCode: string;
-    country: string;
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
   };
+  permanentAddress?: {
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+  };
+  permanentAddressSameAsCurrent?: boolean;
   user?: Types.ObjectId;
   isActive: boolean;
   isDeleted: boolean;
@@ -114,12 +124,22 @@ export interface ICreateEmployeeInput {
   bankName?: string;
   accountNumber?: string;
   address?: {
-    street: string;
-    city: string;
-    state: string;
-    zipCode: string;
-    country: string;
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
   };
+  permanentAddress?: {
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+  };
+  permanentAddressSameAsCurrent?: boolean;
   leaveBalance?: Record<string, number>;
   createUserAccount?: boolean;
   userPassword?: string;
@@ -151,7 +171,23 @@ export interface IUpdateEmployeeInput {
   bankDetails?: Partial<NonNullable<ICreateEmployeeInput["bankDetails"]>>;
   bankName?: string;
   accountNumber?: string;
-  address?: Partial<NonNullable<ICreateEmployeeInput["address"]>>;
+  address?: {
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+  };
+  permanentAddress?: {
+    street?: string;
+    addressLine2?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+  };
+  permanentAddressSameAsCurrent?: boolean;
   leaveBalance?: Record<string, number>;
   isActive?: boolean;
   biometricId?: string | null;

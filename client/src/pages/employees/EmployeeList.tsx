@@ -119,6 +119,8 @@ const EmployeeList = () => {
     geofenceEnabled: boolean;
     gender: string;
     ctc: string;
+    address: { street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
+    permanentAddress: { sameAsCurrent: boolean; street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
   }>({
     name: "",
     email: "",
@@ -132,7 +134,10 @@ const EmployeeList = () => {
     geofenceEnabled: true,
     gender: "",
     ctc: "",
+    address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
+    permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
   });
+  const [showAddressSection, setShowAddressSection] = useState(false);
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ value: string; label: string }>
   >([]);
@@ -229,6 +234,7 @@ const EmployeeList = () => {
 
   const resetStaffForm = () => {
     setStaffRole("EMPLOYEE");
+    setShowAddressSection(false);
     setStaffForm({
       name: "",
       email: "",
@@ -242,6 +248,8 @@ const EmployeeList = () => {
       geofenceEnabled: true,
       gender: "",
       ctc: "",
+      address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
+      permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
     });
   };
 
@@ -487,6 +495,23 @@ const EmployeeList = () => {
             .geofenceEnabled ?? true,
         gender: (employee as unknown as { gender?: string }).gender || "",
         ctc: (employee as unknown as { ctc?: number }).ctc?.toString() || "",
+        address: {
+          street: (employee as any).address?.street || "",
+          addressLine2: (employee as any).address?.addressLine2 || "",
+          city: (employee as any).address?.city || "",
+          state: (employee as any).address?.state || "",
+          zipCode: (employee as any).address?.zipCode || "",
+          country: (employee as any).address?.country || "India",
+        },
+        permanentAddress: {
+          sameAsCurrent: (employee as any).permanentAddressSameAsCurrent || false,
+          street: (employee as any).permanentAddress?.street || "",
+          addressLine2: (employee as any).permanentAddress?.addressLine2 || "",
+          city: (employee as any).permanentAddress?.city || "",
+          state: (employee as any).permanentAddress?.state || "",
+          zipCode: (employee as any).permanentAddress?.zipCode || "",
+          country: (employee as any).permanentAddress?.country || "India",
+        },
       });
       setStaffEditingUser({ ...userRecord, employee });
       setShowCreateStaffModal(true);
@@ -567,6 +592,13 @@ const EmployeeList = () => {
           geofenceEnabled: staffForm.geofenceEnabled,
           gender: staffForm.gender || undefined,
           ctc: staffForm.ctc ? Number(staffForm.ctc) : undefined,
+          address: (staffForm.address.street || staffForm.address.city) ? staffForm.address : undefined,
+          permanentAddress: staffForm.permanentAddress.sameAsCurrent
+            ? undefined
+            : (staffForm.permanentAddress.street || staffForm.permanentAddress.city)
+            ? { street: staffForm.permanentAddress.street, addressLine2: staffForm.permanentAddress.addressLine2, city: staffForm.permanentAddress.city, state: staffForm.permanentAddress.state, zipCode: staffForm.permanentAddress.zipCode, country: staffForm.permanentAddress.country }
+            : undefined,
+          permanentAddressSameAsCurrent: staffForm.permanentAddress.sameAsCurrent,
         };
       }
     }
@@ -1295,6 +1327,207 @@ const EmployeeList = () => {
               </div>
             </div>
           )}
+
+          {/* ── + Address Details (collapsible) ─────────────────────────── */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowAddressSection((v) => !v)}
+              className="flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
+            >
+              <span
+                className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary text-primary font-bold text-base leading-none"
+                style={{ lineHeight: 1 }}
+              >
+                {showAddressSection ? "−" : "+"}
+              </span>
+              Address Details
+            </button>
+
+            {showAddressSection && (
+              <div className="mt-4 space-y-5 p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-700">
+                {/* Current Address */}
+                <div>
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-3">
+                    Current Address
+                  </p>
+                  <div className="grid grid-cols-1 gap-3">
+                    <Input
+                      label="Address Line 1"
+                      placeholder="House / Flat / Street"
+                      value={staffForm.address.street}
+                      onChange={(e) =>
+                        setStaffForm((prev) => ({
+                          ...prev,
+                          address: { ...prev.address, street: e.target.value },
+                        }))
+                      }
+                    />
+                    <Input
+                      label="Address Line 2"
+                      placeholder="Landmark / Area (optional)"
+                      value={staffForm.address.addressLine2}
+                      onChange={(e) =>
+                        setStaffForm((prev) => ({
+                          ...prev,
+                          address: { ...prev.address, addressLine2: e.target.value },
+                        }))
+                      }
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input
+                        label="City"
+                        placeholder="City"
+                        value={staffForm.address.city}
+                        onChange={(e) =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            address: { ...prev.address, city: e.target.value },
+                          }))
+                        }
+                      />
+                      <Input
+                        label="State"
+                        placeholder="State"
+                        value={staffForm.address.state}
+                        onChange={(e) =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            address: { ...prev.address, state: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input
+                        label="PIN Code"
+                        placeholder="e.g. 110001"
+                        value={staffForm.address.zipCode}
+                        onChange={(e) =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            address: { ...prev.address, zipCode: e.target.value },
+                          }))
+                        }
+                      />
+                      <Input
+                        label="Country"
+                        placeholder="Country"
+                        value={staffForm.address.country}
+                        onChange={(e) =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            address: { ...prev.address, country: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Permanent Address */}
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      Permanent Address
+                    </p>
+                    <label className="flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={staffForm.permanentAddress.sameAsCurrent}
+                        onChange={(e) =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            permanentAddress: {
+                              ...prev.permanentAddress,
+                              sameAsCurrent: e.target.checked,
+                            },
+                          }))
+                        }
+                        className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
+                      />
+                      Same as current address
+                    </label>
+                  </div>
+
+                  {!staffForm.permanentAddress.sameAsCurrent && (
+                    <div className="grid grid-cols-1 gap-3">
+                      <Input
+                        label="Address Line 1"
+                        placeholder="House / Flat / Street"
+                        value={staffForm.permanentAddress.street}
+                        onChange={(e) =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            permanentAddress: { ...prev.permanentAddress, street: e.target.value },
+                          }))
+                        }
+                      />
+                      <Input
+                        label="Address Line 2"
+                        placeholder="Landmark / Area (optional)"
+                        value={staffForm.permanentAddress.addressLine2}
+                        onChange={(e) =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            permanentAddress: { ...prev.permanentAddress, addressLine2: e.target.value },
+                          }))
+                        }
+                      />
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          label="City"
+                          placeholder="City"
+                          value={staffForm.permanentAddress.city}
+                          onChange={(e) =>
+                            setStaffForm((prev) => ({
+                              ...prev,
+                              permanentAddress: { ...prev.permanentAddress, city: e.target.value },
+                            }))
+                          }
+                        />
+                        <Input
+                          label="State"
+                          placeholder="State"
+                          value={staffForm.permanentAddress.state}
+                          onChange={(e) =>
+                            setStaffForm((prev) => ({
+                              ...prev,
+                              permanentAddress: { ...prev.permanentAddress, state: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          label="PIN Code"
+                          placeholder="e.g. 110001"
+                          value={staffForm.permanentAddress.zipCode}
+                          onChange={(e) =>
+                            setStaffForm((prev) => ({
+                              ...prev,
+                              permanentAddress: { ...prev.permanentAddress, zipCode: e.target.value },
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Country"
+                          placeholder="Country"
+                          value={staffForm.permanentAddress.country}
+                          onChange={(e) =>
+                            setStaffForm((prev) => ({
+                              ...prev,
+                              permanentAddress: { ...prev.permanentAddress, country: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center justify-end gap-3 pt-2">
             <Button
