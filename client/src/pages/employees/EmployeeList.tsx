@@ -117,6 +117,8 @@ const EmployeeList = () => {
     joiningDate: string;
     employmentType: EmploymentType;
     geofenceEnabled: boolean;
+    gender: string;
+    ctc: string;
   }>({
     name: "",
     email: "",
@@ -128,6 +130,8 @@ const EmployeeList = () => {
     joiningDate: "",
     employmentType: EMPLOYMENT_TYPES[0],
     geofenceEnabled: true,
+    gender: "",
+    ctc: "",
   });
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ value: string; label: string }>
@@ -236,6 +240,8 @@ const EmployeeList = () => {
       joiningDate: "",
       employmentType: EMPLOYMENT_TYPES[0],
       geofenceEnabled: true,
+      gender: "",
+      ctc: "",
     });
   };
 
@@ -479,6 +485,8 @@ const EmployeeList = () => {
         geofenceEnabled:
           (employee as unknown as { geofenceEnabled?: boolean })
             .geofenceEnabled ?? true,
+        gender: (employee as unknown as { gender?: string }).gender || "",
+        ctc: (employee as unknown as { ctc?: number }).ctc?.toString() || "",
       });
       setStaffEditingUser({ ...userRecord, employee });
       setShowCreateStaffModal(true);
@@ -557,6 +565,8 @@ const EmployeeList = () => {
           basicSalary: 0,
           employmentType: EMPLOYMENT_TYPE_LABELS[staffForm.employmentType],
           geofenceEnabled: staffForm.geofenceEnabled,
+          gender: staffForm.gender || undefined,
+          ctc: staffForm.ctc ? Number(staffForm.ctc) : undefined,
         };
       }
     }
@@ -1080,7 +1090,7 @@ const EmployeeList = () => {
           resetStaffForm();
         }}
         title={staffEditingUser ? "Update Staff" : "Create Staff"}
-        size="md"
+        size="lg"
       >
         <div className="space-y-4">
           <Input
@@ -1231,6 +1241,34 @@ const EmployeeList = () => {
                   setStaffForm((prev) => ({
                     ...prev,
                     employmentType: e.target.value as EmploymentType,
+                  }))
+                }
+              />
+              <Select
+                label="Gender"
+                options={[
+                  { value: "Male", label: "Male" },
+                  { value: "Female", label: "Female" },
+                  { value: "Others", label: "Others" },
+                ]}
+                placeholder="Select gender"
+                value={staffForm.gender}
+                onChange={(e) =>
+                  setStaffForm((prev) => ({
+                    ...prev,
+                    gender: e.target.value,
+                  }))
+                }
+              />
+              <Input
+                label="CTC (Annual)"
+                type="number"
+                placeholder="e.g. 500000"
+                value={staffForm.ctc}
+                onChange={(e) =>
+                  setStaffForm((prev) => ({
+                    ...prev,
+                    ctc: e.target.value,
                   }))
                 }
               />

@@ -47,7 +47,7 @@ const Login = () => {
   const onSubmit = async (data: LoginForm) => {
     try {
       await login(data.email, data.password);
-      toast.success("Login successful");
+      toast.success("Login successful", { duration: 1000 });
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || "Login failed");
@@ -103,7 +103,7 @@ const Login = () => {
                       "pl-10 bg-slate-800 border-slate-700 text-slate-100 placeholder-slate-500",
                       "focus-visible:ring-teal-500/50 focus-visible:border-teal-500",
                       errors.email &&
-                        "border-red-500 focus-visible:ring-red-500/20",
+                      "border-red-500 focus-visible:ring-red-500/20",
                     )}
                     {...register("email")}
                   />
@@ -127,7 +127,7 @@ const Login = () => {
                       "pl-10 pr-10 bg-slate-800 border-slate-700 text-slate-100 placeholder-slate-500",
                       "focus-visible:ring-teal-500/50 focus-visible:border-teal-500",
                       errors.password &&
-                        "border-red-500 focus-visible:ring-red-500/20",
+                      "border-red-500 focus-visible:ring-red-500/20",
                     )}
                     {...register("password")}
                   />

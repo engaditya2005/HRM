@@ -31,6 +31,8 @@ const employeeProfileSchema = z
     basicSalary: z.number().nonnegative(),
     employmentType: z.enum(EMPLOYMENT_TYPES),
     geofenceEnabled: z.boolean().optional(),
+    gender: z.enum(["Male", "Female", "Others"]).optional(),
+    ctc: z.number().nonnegative().optional(),
   })
   .strict();
 

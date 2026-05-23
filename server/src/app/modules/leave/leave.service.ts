@@ -7,6 +7,10 @@ import Attendance from "../attendence/attendance.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
+import { getStartOfDayInTimeZone } from "../../utils/timezone";
+
+const STORAGE_TZ = process.env.APP_TIMEZONE || "Asia/Kolkata";
+const toStorageDay = (d: Date) => getStartOfDayInTimeZone(d, STORAGE_TZ);
 
 export class LeaveService {
   /* =============================
@@ -57,12 +61,14 @@ export class LeaveService {
     let isLWP = false;
     let lwpDays = 0;
     let leaveTypeName = "Leave";
+    let leaveTypeCode = "Leave"; // short code for attendance note (e.g. CL, PL, LWP)
     let leaveTypeId = undefined;
 
     if (payload.leaveType === "LWP") {
       isLWP = true;
       lwpDays = totalDays;
       leaveTypeName = "LWP";
+      leaveTypeCode = "LWP";
     } else {
       // Validate leave type exists and is active
       const leaveType = await LeaveType.findOne({
@@ -82,6 +88,7 @@ export class LeaveService {
 
       leaveTypeId = leaveType._id;
       leaveTypeName = leaveType.name;
+      leaveTypeCode = leaveType.code || leaveType.name; // use short code if available
 
       // Probation Check
       if (leaveType.allowDuringProbation === false && !payload.adminOverride) {
@@ -235,6 +242,41 @@ export class LeaveService {
       createdBy,
     });
 
+    // ── Immediately mark attendance as On-Leave (even for Pending leaves) ──
+    // This allows the attendance section to show the specific leave type code
+    // (e.g. CL, PL, LWP, H-CL) instead of a generic status.
+    const leaveCodeForNote = payload.isHalfDay ? `H-${leaveTypeCode}` : leaveTypeCode;
+    for (
+      let date = new Date(startDate);
+      date <= endDate;
+      date.setDate(date.getDate() + 1)
+    ) {
+      const dateOnly = toStorageDay(new Date(date)); // IST midnight → matches attendance.service
+      // Update status+notes on existing records too; only set structural fields on insert
+      await Attendance.findOneAndUpdate(
+        {
+          employee: employeeId,
+          date: dateOnly,
+          checkIn: { $exists: false }, // don't overwrite actual punch-in records
+        },
+        {
+          $set: {
+            status: "On-Leave",
+            notes: leaveCodeForNote,
+          },
+          $setOnInsert: {
+            employee: employeeId,
+            company: employee.company,
+            branch: employee.branch,
+            date: dateOnly,
+            checkInMethod: "Manual",
+            createdBy,
+          },
+        },
+        { upsert: true, new: true }
+      );
+    }
+
     return leave;
   }
 
@@ -350,12 +392,17 @@ export class LeaveService {
       }
     }
 
-    // Mark attendance as on-leave for the leave days
+    // Update/confirm attendance records as On-Leave for the approved leave days
+    // (Records were already created at apply time; this ensures notes & status are correct)
     const startDate = new Date(leave.startDate);
     const endDate = new Date(leave.endDate);
 
-    const leaveCode = leave.leaveType ? (leave.leaveType as any).code : leave.leaveTypeName;
-    const attendanceNote = leave.isHalfDay ? `H-${leaveCode}` : leaveCode;
+    const attendanceCode = leave.leaveType
+      ? ((leave.leaveType as any).code || leave.leaveTypeName)
+      : leave.leaveTypeName;
+    const attendanceNote = leave.isHalfDay
+      ? `H-${attendanceCode}`
+      : attendanceCode;
 
     for (
       let date = new Date(startDate);
@@ -368,13 +415,18 @@ export class LeaveService {
       await Attendance.findOneAndUpdate(
         { employee: leave.employee, date: dateOnly },
         {
-          employee: leave.employee,
-          company: leave.company,
-          branch: leave.branch,
-          date: dateOnly,
-          status: "On-Leave",
-          notes: attendanceNote,
-          createdBy: approvedBy,
+          $set: {
+            status: "On-Leave",
+            notes: attendanceNote,
+          },
+          $setOnInsert: {
+            employee: leave.employee,
+            company: leave.company,
+            branch: leave.branch,
+            date: dateOnly,
+            checkInMethod: "Manual",
+            createdBy: approvedBy,
+          },
         },
         { upsert: true, new: true }
       );
@@ -420,6 +472,16 @@ export class LeaveService {
     leave.approvedBy = rejectedBy;
     leave.approvedAt = new Date();
     await leave.save();
+
+    // Remove the On-Leave attendance records that were created on application
+    const rejStart = new Date(leave.startDate);
+    const rejEnd = new Date(leave.endDate);
+    await Attendance.deleteMany({
+      employee: leave.employee,
+      date: { $gte: rejStart, $lte: rejEnd },
+      status: "On-Leave",
+      checkIn: { $exists: false }, // only remove records with no actual punch-in
+    });
 
     return leave;
   }
@@ -485,7 +547,7 @@ export class LeaveService {
         }
       }
 
-      // Remove attendance entries
+      // Remove attendance entries for approved leave
       const startDate = new Date(leave.startDate);
       const endDate = new Date(leave.endDate);
 
@@ -493,6 +555,17 @@ export class LeaveService {
         employee: leave.employee,
         date: { $gte: startDate, $lte: endDate },
         status: "On-Leave",
+        checkIn: { $exists: false },
+      });
+    } else {
+      // Pending leave cancelled — remove the On-Leave records created on application
+      const startDate = new Date(leave.startDate);
+      const endDate = new Date(leave.endDate);
+      await Attendance.deleteMany({
+        employee: leave.employee,
+        date: { $gte: startDate, $lte: endDate },
+        status: "On-Leave",
+        checkIn: { $exists: false },
       });
     }
 

@@ -4,6 +4,7 @@ import { ROLES, type Role } from "../constants/roles";
 import { authApi, normalizeAuthUser } from "../components/utils/auth.api";
 import { tokenStorage } from "../components/utils/tokenStorage";
 import { parseAuthTokens } from "../lib/parseAuthTokens";
+import { setSwitchingBack } from "../lib/api";
 import type { AuthState } from "../types/types";
 
 export const useAuthStore = create<AuthState>()(
@@ -211,6 +212,8 @@ export const useAuthStore = create<AuthState>()(
         if (!isSwitched || isLoading || isSwitching) return;
 
         set({ isLoading: true, isSwitching: true, isInitializing: true });
+        // Tell axios interceptor to NOT force-logout if token is expired
+        setSwitchingBack(true);
         try {
           const originalUser = get().originalUser;
           const originalTokens = tokenStorage.restoreOriginalTokensAfterSwitch();
@@ -224,9 +227,31 @@ export const useAuthStore = create<AuthState>()(
           });
           tokenStorage.clearOriginalTokens();
 
-          const meData = await authApi.me().catch(() => null);
-          const activeUser =
-            normalizeAuthUser(meData?.user ?? meData) ?? originalUser;
+          // Try to get fresh user data; if access token expired, try refreshing first
+          let activeUser = originalUser;
+          try {
+            const meData = await authApi.me();
+            const meUser = normalizeAuthUser(meData?.user ?? meData);
+            if (meUser) activeUser = meUser;
+          } catch {
+            // me() failed — try silent token refresh if we have original refresh token
+            try {
+              const currentRefresh = tokenStorage.getRefreshToken();
+              if (currentRefresh) {
+                const refreshData = await authApi.refresh(currentRefresh);
+                const newTokens = parseAuthTokens(refreshData);
+                if (newTokens.accessToken) {
+                  tokenStorage.setTokens(newTokens);
+                  const meData = await authApi.me();
+                  const meUser = normalizeAuthUser(meData?.user ?? meData);
+                  if (meUser) activeUser = meUser;
+                }
+              }
+            } catch {
+              // Refresh also failed — use cached originalUser as fallback.
+              // User will be asked to re-login on next protected action.
+            }
+          }
 
           set({
             user: activeUser,
@@ -240,6 +265,8 @@ export const useAuthStore = create<AuthState>()(
         } catch (error) {
           set({ isLoading: false, isSwitching: false, isInitializing: false });
           throw error;
+        } finally {
+          setSwitchingBack(false);
         }
       },
     }),

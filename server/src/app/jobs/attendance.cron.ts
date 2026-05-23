@@ -3,6 +3,8 @@ import Employee from "../modules/employee/employee.model";
 import Attendance from "../modules/attendence/attendance.model";
 import Roster from "../modules/roster/roster.model";
 import Tenant from "../modules/tenant/tenant.model";
+import Leave from "../modules/leave/leave.model";
+import LeaveType from "../modules/leave/leaveType.model";
 import { logger } from "../../core/utils/logger.util";
 
 const APP_TIMEZONE = process.env.APP_TIMEZONE || "Asia/Kolkata";
@@ -94,6 +96,24 @@ export async function runAttendanceCheck(daysAgo = 1): Promise<{ markedCount: nu
         else if (rosterEntry.status === "On-Leave") missingStatus = "On-Leave";
       }
 
+      let leaveNotes: string | undefined = undefined;
+      if (missingStatus === "On-Leave") {
+        // Look up the active leave record to get the leave type code
+        const leaveRecord = await Leave.findOne({
+          employee: emp._id,
+          status: { $in: ["Pending", "Approved"] },
+          startDate: { $lte: endOfDay },
+          endDate:   { $gte: startOfDay },
+        }).populate("leaveType", "code name").lean();
+
+        if (leaveRecord) {
+          const code = leaveRecord.leaveType
+            ? ((leaveRecord.leaveType as any).code || leaveRecord.leaveTypeName)
+            : leaveRecord.leaveTypeName;
+          leaveNotes = leaveRecord.isHalfDay ? `H-${code}` : code;
+        }
+      }
+
       await Attendance.create({
         employee: emp._id,
         company: tenant._id,
@@ -101,6 +121,7 @@ export async function runAttendanceCheck(daysAgo = 1): Promise<{ markedCount: nu
         department: emp.department,
         date: startOfDay,
         status: missingStatus,
+        notes: leaveNotes,
         checkInMethod: "Manual",
       });
 

@@ -74,7 +74,7 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
     dateOfBirth: { type: Date },
     gender: {
       type: String,
-      enum: ["male", "female", "other"],
+      enum: ["Male", "Female", "Others"],
     },
     avatar: { type: String, trim: true },
     department: {
@@ -158,6 +158,11 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       required: [true, "Salary details are required"],
     },
     basicSalary: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    ctc: {
       type: Number,
       default: 0,
       min: 0,

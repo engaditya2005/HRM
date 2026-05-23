@@ -31,6 +31,10 @@ api.interceptors.request.use(
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (token: string) => void; reject: (err: unknown) => void }> = [];
 
+// Flag to prevent auto-logout during switch-back operations
+let _isSwitchingBack = false;
+export const setSwitchingBack = (val: boolean) => { _isSwitchingBack = val; };
+
 function processQueue(error: unknown, token: string | null = null) {
   failedQueue.forEach((prom) => {
     if (error) {
@@ -96,10 +100,13 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        tokenStorage.clearTokens();
-        
-        // Ensure user is redirected to login page if refresh fails
-        window.location.href = '/login';
+
+        // Do NOT force logout if we are in the middle of a switch-back.
+        // The switch-back flow handles its own fallback via originalUser.
+        if (!_isSwitchingBack) {
+          tokenStorage.clearTokens();
+          window.location.href = '/login';
+        }
 
         return Promise.reject(refreshError);
       } finally {

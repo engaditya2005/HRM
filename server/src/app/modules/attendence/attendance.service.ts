@@ -4,6 +4,7 @@ import Shift from "../shift/shift.model";
 import Branch from "../branch/branch.model";
 import Tenant from "../tenant/tenant.model";
 import Roster from "../roster/roster.model";
+import Leave from "../leave/leave.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
@@ -39,7 +40,7 @@ export class AttendanceService {
     createdBy: Types.ObjectId
   ) {
     const today = getStorageDayStart();
-      
+
     const employee = await Employee.findById(employeeId).populate('workShift').lean();
     if (!employee) {
       throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
@@ -180,6 +181,27 @@ export class AttendanceService {
     };
 
     if (existingAttendance) {
+      if (!existingAttendance.checkIn) {
+        // On-Leave placeholder record — employee actually came in, convert to real attendance
+        return await Attendance.findByIdAndUpdate(
+          existingAttendance._id,
+          {
+            $set: {
+              checkIn: now,
+              checkInLocation: payload.checkInLocation,
+              checkInMethod: payload.checkInMethod || "Web",
+              status: isLate ? "Late" : "Present",
+              isLate,
+              lateMinutes,
+              employeeName: `${employee.firstName} ${employee.lastName}`,
+              employeeCode: employee.employeeId,
+              notes: "", // clear leave code since employee actually came in
+              punches: [currentPunch],
+            },
+          },
+          { new: true }
+        );
+      }
       // Multiple Punch (Break shift Re-CheckIn)
       return await Attendance.findByIdAndUpdate(
         existingAttendance._id,
@@ -233,13 +255,13 @@ export class AttendanceService {
     // Get shift details for calculation
     const employee = await Employee.findById(employeeId).populate('workShift').lean();
     const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
-    
+
     let shift: any = null;
     if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
       shift = await Shift.findById(rosterForToday.shift).lean();
     }
     if (!shift && employee?.workShift) {
-       if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+      if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
         shift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
       } else if (typeof employee.workShift === 'object') {
         shift = employee.workShift;
@@ -300,24 +322,24 @@ export class AttendanceService {
 
     // Update punches
     const allPunches = [...(attendance.punches || []), currentPunch];
-    
+
     // Calculate Hours
     let totalWorkMinutes = 0;
     let totalBreakMinutes = 0;
 
     for (let i = 0; i < allPunches.length; i++) {
-       const punch = allPunches[i];
-       if (punch.punchType === 'IN') {
-          const nextPunch = allPunches[i + 1];
-          if (nextPunch && nextPunch.punchType === 'OUT') {
-             totalWorkMinutes += (nextPunch.time.getTime() - punch.time.getTime()) / 60000;
-          }
-       } else if (punch.punchType === 'OUT') {
-          const nextPunch = allPunches[i + 1];
-          if (nextPunch && nextPunch.punchType === 'IN') {
-             totalBreakMinutes += (nextPunch.time.getTime() - punch.time.getTime()) / 60000;
-          }
-       }
+      const punch = allPunches[i];
+      if (punch.punchType === 'IN') {
+        const nextPunch = allPunches[i + 1];
+        if (nextPunch && nextPunch.punchType === 'OUT') {
+          totalWorkMinutes += (nextPunch.time.getTime() - punch.time.getTime()) / 60000;
+        }
+      } else if (punch.punchType === 'OUT') {
+        const nextPunch = allPunches[i + 1];
+        if (nextPunch && nextPunch.punchType === 'IN') {
+          totalBreakMinutes += (nextPunch.time.getTime() - punch.time.getTime()) / 60000;
+        }
+      }
     }
 
     const totalHours = parseFloat((totalWorkMinutes / 60).toFixed(2));
@@ -326,53 +348,53 @@ export class AttendanceService {
     // Determine if this is the FINAL checkout
     let isFinalCheckout = !isBreakShift;
     if (isBreakShift && shift?.slots) {
-       const completedSlots = allPunches.filter(p => p.punchType === 'IN').length;
-       if (completedSlots >= shift.slots.length) {
-          isFinalCheckout = true;
-       }
+      const completedSlots = allPunches.filter(p => p.punchType === 'IN').length;
+      if (completedSlots >= shift.slots.length) {
+        isFinalCheckout = true;
+      }
     }
 
     // Overtime & Status logic
     let standardHours = 8;
     if (shift && shift.startTime && shift.endTime) {
-       const [sh, sm] = shift.startTime.split(":").map(Number);
-       const [eh, em] = shift.endTime.split(":").map(Number);
-       const shiftBreak = shift.breakDurationMinutes || 0;
-       let totalMins = (eh * 60 + em) - (sh * 60 + sm);
-       if (totalMins < 0) totalMins += 24 * 60; // Handle night shifts
-       standardHours = Math.max(0, totalMins - shiftBreak) / 60;
-       if (standardHours === 0 && totalMins > 0) standardHours = totalMins / 60; // Fallback if break >= shift duration
+      const [sh, sm] = shift.startTime.split(":").map(Number);
+      const [eh, em] = shift.endTime.split(":").map(Number);
+      const shiftBreak = shift.breakDurationMinutes || 0;
+      let totalMins = (eh * 60 + em) - (sh * 60 + sm);
+      if (totalMins < 0) totalMins += 24 * 60; // Handle night shifts
+      standardHours = Math.max(0, totalMins - shiftBreak) / 60;
+      if (standardHours === 0 && totalMins > 0) standardHours = totalMins / 60; // Fallback if break >= shift duration
     }
 
     const overtimeHours = totalHours > standardHours ? totalHours - standardHours : 0;
     let status = attendance.status;
     if (isFinalCheckout) {
-       if (isBreakShift) {
-          if (totalHours === 0) {
-             status = "Absent";
-          } else if (status === "Half-Day") {
-             status = "Present";
-          }
-       } else {
-          if (totalHours < (standardHours / 2)) status = "Half-Day";
-          if (totalHours === 0) status = "Absent";
-       }
+      if (isBreakShift) {
+        if (totalHours === 0) {
+          status = "Absent";
+        } else if (status === "Half-Day") {
+          status = "Present";
+        }
+      } else {
+        if (totalHours < (standardHours / 2)) status = "Half-Day";
+        if (totalHours === 0) status = "Absent";
+      }
     }
 
     let allowedBreakMinutes = shift?.breakDurationMinutes || 0;
     if (isBreakShift && shift?.slots && shift.slots.length > 1) {
-       allowedBreakMinutes = 0;
-       for (let i = 0; i < shift.slots.length - 1; i++) {
-           const currentSlot = shift.slots[i];
-           const nextSlot = shift.slots[i + 1];
-           if (currentSlot.endTime && nextSlot.startTime) {
-               const [eh, em] = currentSlot.endTime.split(":").map(Number);
-               const [sh, sm] = nextSlot.startTime.split(":").map(Number);
-               let diff = (sh * 60 + sm) - (eh * 60 + em);
-               if (diff < 0) diff += 24 * 60;
-               allowedBreakMinutes += diff;
-           }
-       }
+      allowedBreakMinutes = 0;
+      for (let i = 0; i < shift.slots.length - 1; i++) {
+        const currentSlot = shift.slots[i];
+        const nextSlot = shift.slots[i + 1];
+        if (currentSlot.endTime && nextSlot.startTime) {
+          const [eh, em] = currentSlot.endTime.split(":").map(Number);
+          const [sh, sm] = nextSlot.startTime.split(":").map(Number);
+          let diff = (sh * 60 + sm) - (eh * 60 + em);
+          if (diff < 0) diff += 24 * 60;
+          allowedBreakMinutes += diff;
+        }
+      }
     }
 
     const updateData: any = {
@@ -385,23 +407,23 @@ export class AttendanceService {
     };
 
     if (isFinalCheckout) {
-       updateData.checkOut = now;
-       if (payload.checkOutLocation) {
-         updateData.checkOutLocation = payload.checkOutLocation;
-       }
-       updateData.checkOutMethod = payload.checkOutMethod || "Web";
-       if (shift?.endTime) {
-          const timeZone = getDefaultTimeZone();
-          const officeEndTime = getStartOfDayInTimeZone(now, timeZone);
-          const [eh, em] = shift.endTime.split(":").map(Number);
-          officeEndTime.setHours(eh, em, 0, 0);
-          const nowLocal = getNowInTimeZone(timeZone);
-          
-          if (nowLocal < officeEndTime) {
-             updateData.isEarlyLeave = true;
-             updateData.earlyLeaveMinutes = Math.floor((officeEndTime.getTime() - nowLocal.getTime()) / 60000);
-          }
-       }
+      updateData.checkOut = now;
+      if (payload.checkOutLocation) {
+        updateData.checkOutLocation = payload.checkOutLocation;
+      }
+      updateData.checkOutMethod = payload.checkOutMethod || "Web";
+      if (shift?.endTime) {
+        const timeZone = getDefaultTimeZone();
+        const officeEndTime = getStartOfDayInTimeZone(now, timeZone);
+        const [eh, em] = shift.endTime.split(":").map(Number);
+        officeEndTime.setHours(eh, em, 0, 0);
+        const nowLocal = getNowInTimeZone(timeZone);
+
+        if (nowLocal < officeEndTime) {
+          updateData.isEarlyLeave = true;
+          updateData.earlyLeaveMinutes = Math.floor((officeEndTime.getTime() - nowLocal.getTime()) / 60000);
+        }
+      }
     }
 
     return await Attendance.findByIdAndUpdate(attendance._id, updateData, { new: true });
@@ -553,8 +575,8 @@ export class AttendanceService {
       message: limitExceeded
         ? `Break limit exceeded! ${extraBreakMinutes} extra minutes will be deducted from your working hours.`
         : limitReached
-        ? "Break limit reached! Any further breaks will be deducted from working hours."
-        : "Break ended successfully.",
+          ? "Break limit reached! Any further breaks will be deducted from working hours."
+          : "Break ended successfully.",
     };
   }
 
@@ -796,6 +818,42 @@ export class AttendanceService {
       }
     });
 
+    // Enrich On-Leave records that are missing notes (legacy records + cron-created records)
+    // This backfills the leave type code (e.g. CL, DD) from the Leave collection in real-time.
+    const onLeaveRecords = attendances.filter(
+      (a: any) => a.status === "On-Leave" && !a.notes
+    );
+    if (onLeaveRecords.length > 0) {
+      await Promise.all(
+        onLeaveRecords.map(async (att: any) => {
+          const attDate = new Date(att.date);
+          // Add ±1 day buffer to handle timezone differences between
+          // how attendance dates and leave start/endDate are stored
+          const dayBefore = new Date(attDate); dayBefore.setDate(dayBefore.getDate() - 1);
+          const dayAfter = new Date(attDate); dayAfter.setDate(dayAfter.getDate() + 1);
+
+          const leaveRecord = await Leave.findOne({
+            employee: att.employee?._id || att.employee,
+            status: { $in: ["Pending", "Approved"] },
+            startDate: { $lte: dayAfter },
+            endDate: { $gte: dayBefore },
+          })
+            .populate("leaveType", "code name")
+            .lean();
+
+          if (leaveRecord) {
+            const code = leaveRecord.leaveType
+              ? ((leaveRecord.leaveType as any).code || leaveRecord.leaveTypeName)
+              : leaveRecord.leaveTypeName;
+            const noteValue = leaveRecord.isHalfDay ? `H-${code}` : code;
+            att.notes = noteValue;
+            // Persist so next fetch is instant
+            await Attendance.findByIdAndUpdate(att._id, { notes: noteValue });
+          }
+        })
+      );
+    }
+
     return {
       attendances,
       total,
@@ -873,6 +931,33 @@ export class AttendanceService {
       summary.present > 0
         ? parseFloat((summary.totalHours / summary.present).toFixed(2))
         : 0;
+
+    // Enrich On-Leave records missing notes (backfill leave type code from Leave collection)
+    const empOnLeave = attendances.filter((a: any) => a.status === "On-Leave" && !a.notes);
+    if (empOnLeave.length > 0) {
+      await Promise.all(
+        empOnLeave.map(async (att: any) => {
+          const attDate = new Date(att.date);
+          const leaveRecord = await Leave.findOne({
+            employee: employeeId,
+            status: { $in: ["Pending", "Approved"] },
+            startDate: { $lte: attDate },
+            endDate: { $gte: attDate },
+          })
+            .populate("leaveType", "code name")
+            .lean();
+
+          if (leaveRecord) {
+            const code = leaveRecord.leaveType
+              ? ((leaveRecord.leaveType as any).code || leaveRecord.leaveTypeName)
+              : leaveRecord.leaveTypeName;
+            const noteValue = leaveRecord.isHalfDay ? `H-${code}` : code;
+            att.notes = noteValue;
+            await Attendance.findByIdAndUpdate(att._id, { notes: noteValue });
+          }
+        })
+      );
+    }
 
     return { attendances, summary };
   }

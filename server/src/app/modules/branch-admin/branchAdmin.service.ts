@@ -38,6 +38,8 @@ interface IEmployeePayload {
   basicSalary: number;
   employmentType: string;
   geofenceEnabled?: boolean;
+  gender?: "Male" | "Female" | "Others";
+  ctc?: number;
 }
 
 interface ICreateStaffPayload {
@@ -167,6 +169,8 @@ export class BranchAdminService {
             gross: payload.employee.basicSalary,
           },
           basicSalary: payload.employee.basicSalary,
+          ...(payload.employee.gender ? { gender: payload.employee.gender } : {}),
+          ...(payload.employee.ctc !== undefined ? { ctc: payload.employee.ctc } : {}),
           user: createdUser._id,
         },
         companyId,

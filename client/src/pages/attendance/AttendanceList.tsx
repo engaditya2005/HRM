@@ -891,6 +891,13 @@ const AttendanceList = () => {
             setUpdatingStatusId(null);
           }
         };
+        const leaveDisplayLabel =
+          attendance.status === "On-Leave" &&
+          (attendance as any).notes &&
+          !(attendance as any).notes?.toLowerCase().includes("status updated by admin")
+            ? (attendance as any).notes
+            : "On-Leave";
+
         return (
           <select
             disabled={isUpdating || isTodayRecord}
@@ -918,7 +925,7 @@ const AttendanceList = () => {
             <option value="Absent">Absent</option>
             <option value="Half-Day">Half-Day</option>
             <option value="Late">Late</option>
-            <option value="On-Leave">On-Leave</option>
+            <option value="On-Leave">{leaveDisplayLabel}</option>
             <option value="MCO">MCO</option>
           </select>
         );

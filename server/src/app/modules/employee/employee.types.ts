@@ -17,7 +17,7 @@ export interface IEmployeeDocument extends Document {
   email: string;
   phone: string;
   dateOfBirth?: Date;
-  gender?: "male" | "female" | "other";
+  gender?: "Male" | "Female" | "Others";
   avatar?: string;
   company: Types.ObjectId;
   branch?: Types.ObjectId;
@@ -47,6 +47,7 @@ export interface IEmployeeDocument extends Document {
     gross: number;
   };
   basicSalary: number;
+  ctc?: number;
   bankDetails?: {
     bankName: string;
     accountNumber: string;
@@ -85,7 +86,7 @@ export interface ICreateEmployeeInput {
   email: string;
   phone: string;
   dateOfBirth?: string;
-  gender?: "male" | "female" | "other";
+  gender?: "Male" | "Female" | "Others";
   branch?: string;
   department: string;
   designation: string;
@@ -103,6 +104,7 @@ export interface ICreateEmployeeInput {
     special: number;
   };
   basicSalary?: number;
+  ctc?: number;
   bankDetails?: {
     bankName: string;
     accountNumber: string;
@@ -135,7 +137,7 @@ export interface IUpdateEmployeeInput {
   email?: string;
   phone?: string;
   dateOfBirth?: string;
-  gender?: "male" | "female" | "other";
+  gender?: "Male" | "Female" | "Others";
   department?: string;
   designation?: string;
   shift?: string;
@@ -145,6 +147,7 @@ export interface IUpdateEmployeeInput {
   geofenceEnabled?: boolean;
   salary?: Partial<ICreateEmployeeInput["salary"]>;
   basicSalary?: number;
+  ctc?: number;
   bankDetails?: Partial<NonNullable<ICreateEmployeeInput["bankDetails"]>>;
   bankName?: string;
   accountNumber?: string;

@@ -60,7 +60,7 @@ const AppHeader = () => {
       const switched = await switchToOriginal();
       if (!switched) return;
       navigate('/');
-      toast.success('Switched back to your account');
+      toast.success('Switched back to your account', { duration: 500 });
     } catch {
       toast.error('Failed to switch back');
     }
