@@ -711,6 +711,15 @@ export class AttendanceService {
 
     for (const record of pendingRecords) {
       try {
+        // ── Skip MCO if employee has any approved/pending leave for this day ──
+        const leaveOnDay = await Leave.findOne({
+          employee: record.employee,
+          status: { $in: ["Approved", "Pending"] },
+          startDate: { $lte: record.date },
+          endDate: { $gte: record.date },
+        }).select("_id").lean();
+        if (leaveOnDay) continue; // Has leave → no MCO
+
         // Get employee's shift
         const employee = await Employee.findById(record.employee).populate('workShift').lean();
         if (!employee) continue;

@@ -6,6 +6,7 @@ import Shift from "../shift/shift.model";
 import Roster from "../roster/roster.model";
 import Branch from "../branch/branch.model";
 import Tenant from "../tenant/tenant.model";
+import Leave from "../leave/leave.model";
 
 const getDeviceTimezoneOffsetMinutes = (): number => {
   const raw = process.env.BIOMETRIC_TIMEZONE_OFFSET_MINUTES;
@@ -252,11 +253,21 @@ export async function processBiometricPunch(
   }
   if (!shift && employeeRecord.workShift) {
     if (typeof employeeRecord.workShift === "string" && employeeRecord.workShift !== "General") {
+      // workShift stored as shift name (string)
       shift = await Shift.findOne({
         company: employeeRecord.company,
         name: employeeRecord.workShift,
         isDeleted: false,
       }).lean();
+    } else if (
+      typeof employeeRecord.workShift === "object" &&
+      employeeRecord.workShift !== null
+    ) {
+      // workShift is either an ObjectId reference or an already-populated object
+      const wsId = (employeeRecord.workShift as any)?._id || employeeRecord.workShift;
+      if (wsId) {
+        shift = await Shift.findById(wsId).lean();
+      }
     }
   }
 
@@ -436,6 +447,26 @@ async function handleSequentialPunch(
   if (attendance.checkOut) {
     console.log(`[Biometric] ⏭️  ${employee.employeeId} already checked out — skip`);
     return attendance;
+  }
+
+  // ── Check if employee has a half-day leave today → treat next punch as checkout ──
+  const halfDayLeave = await Leave.findOne({
+    employee: employee._id,
+    status: { $in: ["Approved", "Pending"] },
+    isHalfDay: true,
+    startDate: { $lte: punchTime },
+    endDate: { $gte: today },
+  }).select("_id").lean();
+
+  if (halfDayLeave) {
+    // Employee has half-day leave → this punch is their checkout
+    console.log(`[Biometric] ✅ Half-day leave detected for ${employee.employeeId} → treating punch as CHECK-OUT`);
+    const punches = [
+      ...(attendance.punches || []),
+      { punchType: "OUT", time: punchTime, method: "Biometric", note: `Device: ${deviceSN} (Half-Day Leave Checkout)` }
+    ];
+    const updateData: any = { punches };
+    return await finalizeCheckout(attendance, employee, shift, punchTime, deviceSN, deviceLocation, updateData, timezoneOffsetMinutes);
   }
 
   // ── Ignore punch if late checkout window has fully expired ───────────────
