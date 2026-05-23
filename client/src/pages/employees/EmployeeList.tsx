@@ -1122,65 +1122,74 @@ const EmployeeList = () => {
           resetStaffForm();
         }}
         title={staffEditingUser ? "Update Staff" : "Create Staff"}
-        size="lg"
+        size="xl"
       >
         <div className="space-y-4">
-          <Input
-            label="Full Name"
-            value={staffForm.name}
-            onChange={(e) =>
-              setStaffForm((prev) => ({ ...prev, name: e.target.value }))
-            }
-          />
-          <Input
-            label="Email"
-            type="email"
-            value={staffForm.email}
-            onChange={(e) =>
-              setStaffForm((prev) => ({ ...prev, email: e.target.value }))
-            }
-          />
-          <Input
-            label="Phone"
-            value={staffForm.phone}
-            autoComplete="off"
-            onChange={(e) =>
-              setStaffForm((prev) => ({ ...prev, phone: e.target.value }))
-            }
-          />
-          <Input
-            label={staffEditingUser ? "Password (optional)" : "Password"}
-            type={showStaffPassword ? "text" : "password"}
-            value={staffForm.password}
-            autoComplete="new-password"
-            onChange={(e) =>
-              setStaffForm((prev) => ({ ...prev, password: e.target.value }))
-            }
-            rightIcon={
-              <button
-                type="button"
-                onClick={() => setShowStaffPassword((prev) => !prev)}
-                className="text-slate-500 hover:text-primary transition-colors"
-              >
-                {showStaffPassword ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-              </button>
-            }
-          />
-          {staffEditingUser && (
-            <div className="flex items-center justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => openResetPasswordModal(staffEditingUser)}
-              >
-                Reset Password
-              </Button>
+          {/* Row 1: Name + Email */}
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Full Name"
+              value={staffForm.name}
+              onChange={(e) =>
+                setStaffForm((prev) => ({ ...prev, name: e.target.value }))
+              }
+            />
+            <Input
+              label="Email"
+              type="email"
+              value={staffForm.email}
+              onChange={(e) =>
+                setStaffForm((prev) => ({ ...prev, email: e.target.value }))
+              }
+            />
+          </div>
+
+          {/* Row 2: Phone + Password */}
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Phone"
+              value={staffForm.phone}
+              autoComplete="off"
+              onChange={(e) =>
+                setStaffForm((prev) => ({ ...prev, phone: e.target.value }))
+              }
+            />
+            <div>
+              <Input
+                label={staffEditingUser ? "Password (optional)" : "Password"}
+                type={showStaffPassword ? "text" : "password"}
+                value={staffForm.password}
+                autoComplete="new-password"
+                onChange={(e) =>
+                  setStaffForm((prev) => ({ ...prev, password: e.target.value }))
+                }
+                rightIcon={
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffPassword((prev) => !prev)}
+                    className="text-slate-500 hover:text-primary transition-colors"
+                  >
+                    {showStaffPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                }
+              />
+              {staffEditingUser && (
+                <div className="flex items-center justify-end mt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => openResetPasswordModal(staffEditingUser)}
+                  >
+                    Reset Password
+                  </Button>
+                </div>
+              )}
             </div>
-          )}
+          </div>
 
           <Select
             label="Role"
@@ -1227,83 +1236,95 @@ const EmployeeList = () => {
 
           {staffRole === "EMPLOYEE" && (
             <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-4">
-              <Select
-                label="Department"
-                options={departmentOptions}
-                placeholder="Select department"
-                value={staffForm.department}
-                onChange={(e) =>
-                  setStaffForm((prev) => ({
-                    ...prev,
-                    department: e.target.value,
-                  }))
-                }
-              />
-              <Select
-                label="Designation"
-                options={designationOptions}
-                placeholder="Select designation"
-                value={staffForm.designation}
-                onChange={(e) =>
-                  setStaffForm((prev) => ({
-                    ...prev,
-                    designation: e.target.value,
-                  }))
-                }
-              />
-              <Input
-                label="Joining Date"
-                type="date"
-                value={staffForm.joiningDate}
-                onChange={(e) =>
-                  setStaffForm((prev) => ({
-                    ...prev,
-                    joiningDate: e.target.value,
-                  }))
-                }
-              />
-              <Select
-                label="Employment Type"
-                options={EMPLOYMENT_TYPES.map((value) => ({
-                  value,
-                  label: EMPLOYMENT_TYPE_LABELS[value],
-                }))}
-                value={staffForm.employmentType}
-                onChange={(e) =>
-                  setStaffForm((prev) => ({
-                    ...prev,
-                    employmentType: e.target.value as EmploymentType,
-                  }))
-                }
-              />
-              <Select
-                label="Gender"
-                options={[
-                  { value: "Male", label: "Male" },
-                  { value: "Female", label: "Female" },
-                  { value: "Others", label: "Others" },
-                ]}
-                placeholder="Select gender"
-                value={staffForm.gender}
-                onChange={(e) =>
-                  setStaffForm((prev) => ({
-                    ...prev,
-                    gender: e.target.value,
-                  }))
-                }
-              />
-              <Input
-                label="CTC (Annual)"
-                type="number"
-                placeholder="e.g. 500000"
-                value={staffForm.ctc}
-                onChange={(e) =>
-                  setStaffForm((prev) => ({
-                    ...prev,
-                    ctc: e.target.value,
-                  }))
-                }
-              />
+              {/* Department + Designation */}
+              <div className="grid grid-cols-2 gap-4">
+                <Select
+                  label="Department"
+                  options={departmentOptions}
+                  placeholder="Select department"
+                  value={staffForm.department}
+                  onChange={(e) =>
+                    setStaffForm((prev) => ({
+                      ...prev,
+                      department: e.target.value,
+                    }))
+                  }
+                />
+                <Select
+                  label="Designation"
+                  options={designationOptions}
+                  placeholder="Select designation"
+                  value={staffForm.designation}
+                  onChange={(e) =>
+                    setStaffForm((prev) => ({
+                      ...prev,
+                      designation: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              {/* Joining Date + Employment Type */}
+              <div className="grid grid-cols-2 gap-4">
+                <Input
+                  label="Joining Date"
+                  type="date"
+                  value={staffForm.joiningDate}
+                  onChange={(e) =>
+                    setStaffForm((prev) => ({
+                      ...prev,
+                      joiningDate: e.target.value,
+                    }))
+                  }
+                />
+                <Select
+                  label="Employment Type"
+                  options={EMPLOYMENT_TYPES.map((value) => ({
+                    value,
+                    label: EMPLOYMENT_TYPE_LABELS[value],
+                  }))}
+                  value={staffForm.employmentType}
+                  onChange={(e) =>
+                    setStaffForm((prev) => ({
+                      ...prev,
+                      employmentType: e.target.value as EmploymentType,
+                    }))
+                  }
+                />
+              </div>
+
+              {/* Gender + CTC */}
+              <div className="grid grid-cols-2 gap-4">
+                <Select
+                  label="Gender"
+                  options={[
+                    { value: "Male", label: "Male" },
+                    { value: "Female", label: "Female" },
+                    { value: "Others", label: "Others" },
+                  ]}
+                  placeholder="Select gender"
+                  value={staffForm.gender}
+                  onChange={(e) =>
+                    setStaffForm((prev) => ({
+                      ...prev,
+                      gender: e.target.value,
+                    }))
+                  }
+                />
+                <Input
+                  label="CTC (Annual)"
+                  type="number"
+                  placeholder="e.g. 500000"
+                  value={staffForm.ctc}
+                  onChange={(e) =>
+                    setStaffForm((prev) => ({
+                      ...prev,
+                      ctc: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
               <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
                 <div className="flex-1">
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -1327,6 +1348,7 @@ const EmployeeList = () => {
               </div>
             </div>
           )}
+
 
           {/* ── + Address Details (collapsible) ─────────────────────────── */}
           <div>
