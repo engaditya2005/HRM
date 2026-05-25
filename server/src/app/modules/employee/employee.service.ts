@@ -26,7 +26,7 @@ export class EmployeeService {
   constructor(
     private readonly employeeRepo: EmployeeRepository,
     private readonly cache: CacheService
-  ) {}
+  ) { }
 
   async createEmployee(
     ctx: ITenantContext,
@@ -267,6 +267,11 @@ export class EmployeeService {
       "gender",
       "employmentType",
       "isActive",
+      "geofenceEnabled",
+      "ctc",
+      "joiningDate",
+      "dateOfJoining",
+      "permanentAddressSameAsCurrent"
     ] as const;
     for (const field of flatFields) {
       if (input[field] !== undefined) {
@@ -333,6 +338,14 @@ export class EmployeeService {
       for (const [key, value] of Object.entries(input.address)) {
         if (value !== undefined) {
           updateData[`address.${key}`] = value;
+        }
+      }
+    }
+
+    if (input.permanentAddress) {
+      for (const [key, value] of Object.entries(input.permanentAddress)) {
+        if (value !== undefined) {
+          updateData[`permanentAddress.${key}`] = value;
         }
       }
     }

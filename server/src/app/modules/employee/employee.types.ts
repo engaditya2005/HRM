@@ -165,6 +165,8 @@ export interface IUpdateEmployeeInput {
   reportingManager?: string;
   employmentType?: "full-time" | "part-time" | "contract" | "intern";
   geofenceEnabled?: boolean;
+  joiningDate?: string;
+  dateOfJoining?: string;
   salary?: Partial<ICreateEmployeeInput["salary"]>;
   basicSalary?: number;
   ctc?: number;

@@ -23,6 +23,7 @@ import breakShiftRoutes from "../modules/breakshift/breakShift.routes";
 import { createAdminRoleRoutes } from "../modules/admin-access/adminRole.routes";
 import { createBiometricAdminRoutes } from "../modules/biometric/biometric.admin.routes";
 import { createReportsRoutes } from "../modules/reports/reports.routes";
+import documentRoutes from "../modules/document/document.routes";
 
 export function createAppRoutes(cache: CacheService): Router {
   const router = Router();
@@ -70,6 +71,7 @@ export function createAppRoutes(cache: CacheService): Router {
   router.use("/break-attendance", breakShiftRoutes);
   router.use("/biometric", createBiometricAdminRoutes());
   router.use("/reports", createReportsRoutes());
+  router.use("/documents", documentRoutes);
 
   return router;
 }

@@ -13,7 +13,8 @@ interface HrmModalProps {
     onClose: () => void;
     title?: string;
     description?: string;
-    size?: 'sm' | 'md' | 'lg' | 'xl';
+    // size?: 'sm' | 'md' | 'lg' | 'xl';
+    size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
     children: React.ReactNode;
 }
 
@@ -22,6 +23,8 @@ const sizeClasses: Record<string, string> = {
     md: 'max-w-lg',
     lg: 'max-w-2xl',
     xl: 'max-w-4xl',
+    '2xl': 'max-w-5xl',
+    '3xl': 'max-w-7xl',
 };
 
 export const HrmModal = ({ isOpen, onClose, title, description, size = 'md', children }: HrmModalProps) => (

@@ -1,6 +1,7 @@
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import path from "path";
 import { CacheService } from "./core/cache/cache.service";
 import { createAppRoutes } from "./app/routes";
 import AppError from "./app/errors/AppError";
@@ -65,6 +66,18 @@ app.get("/", (_req: Request, res: Response) => {
     version: "1.0.0",
   });
 });
+
+// ── Serve uploaded documents (static) ──────────────────────────────────────────
+// Uploaded files are accessible at: /uploads/<companyId>/<employeeId>/<filename>
+app.use(
+  "/uploads",
+  express.static(path.join(process.cwd(), "uploads"), {
+    dotfiles: "deny",
+    index: false,
+    // Cache uploaded files for 1 day
+    maxAge: "1d",
+  })
+);
 
 const cache = new CacheService(process.env.REDIS_URL ?? "redis://localhost:6379", 300);
 app.use("/api", createAppRoutes(cache));

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import type { Employee } from "../../types";
 import { Modal } from "../../components/ui";
 import { Printer } from "lucide-react";
@@ -9,16 +9,27 @@ interface OfferLetterModalProps {
   onClose: () => void;
   employee: Employee | null;
   companyName?: string;
+  autoPrint?: boolean;
 }
 //export offer latter 
+
 export const OfferLetterModal = ({
   isOpen,
   onClose,
   employee,
   companyName: propCompanyName,
+  autoPrint = false,
 }: OfferLetterModalProps) => {
   const printRef = useRef<HTMLDivElement>(null);
   const [editableCompany, setEditableCompany] = useState("");
+
+  // Auto-trigger print when autoPrint=true and modal opens
+  useEffect(() => {
+    if (isOpen && autoPrint) {
+      const timer = setTimeout(() => handlePrint(), 800);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, autoPrint]);
 
   if (!employee) return null;
 

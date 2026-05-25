@@ -27,8 +27,10 @@ import { format } from "date-fns";
 import { useEmployeeApi } from "../../hooks/employee/useEmployeeApi";
 import { LeaveBalanceModal } from "./LeaveBalanceModal";
 import { OfferLetterModal } from "./OfferLetterModal";
+import { CreateStaffStepper } from "./CreateStaffStepper";
 import { useApiClient } from "../../hooks/useApiClient";
 import { API_ROUTES } from "../../constants/routes";
+import { EmployeeDocumentsView, EmployeeDocumentsEdit } from "./EmployeeDocumentsSection";
 
 const EMPLOYMENT_TYPES = [
   "full-time",
@@ -48,17 +50,7 @@ const normalizeEmploymentType = (value: string | undefined): EmploymentType | ""
   const normalized = value.toLowerCase() as EmploymentType;
   return EMPLOYMENT_TYPES.includes(normalized) ? normalized : "";
 };
-const STAFF_PERMISSION_OPTIONS = [
-  { value: "EMPLOYEE_CREATE", label: "Employee Create" },
-  { value: "EMPLOYEE_VIEW", label: "Employee View" },
-  { value: "EMPLOYEE_UPDATE", label: "Employee Update" },
-  { value: "ATTENDANCE_VIEW", label: "Attendance View" },
-  { value: "ATTENDANCE_MARK", label: "Attendance Mark" },
-  { value: "LEAVE_VIEW", label: "Leave View" },
-  { value: "LEAVE_APPROVE", label: "Leave Approve" },
-  { value: "PAYROLL_VIEW", label: "Payroll View" },
-  { value: "REPORTS_VIEW", label: "Reports View" },
-] as const;
+
 
 const EmployeeList = () => {
   const { hasRole, hasPermission, user: authUser } = useAuthStore();
@@ -665,6 +657,15 @@ const EmployeeList = () => {
                 joiningDate: staffForm.joiningDate || undefined,
                 employmentType: staffForm.employmentType,
                 geofenceEnabled: staffForm.geofenceEnabled,
+                gender: staffForm.gender || undefined,
+                ctc: staffForm.ctc ? Number(staffForm.ctc) : undefined,
+                address: (staffForm.address.street || staffForm.address.city) ? staffForm.address : undefined,
+                permanentAddressSameAsCurrent: staffForm.permanentAddress.sameAsCurrent,
+                permanentAddress: staffForm.permanentAddress.sameAsCurrent
+                  ? undefined
+                  : (staffForm.permanentAddress.street || staffForm.permanentAddress.city)
+                  ? { street: staffForm.permanentAddress.street, addressLine2: staffForm.permanentAddress.addressLine2, city: staffForm.permanentAddress.city, state: staffForm.permanentAddress.state, zipCode: staffForm.permanentAddress.zipCode, country: staffForm.permanentAddress.country }
+                  : undefined,
               },
             });
           }
@@ -1156,6 +1157,21 @@ const EmployeeList = () => {
         </div>
       </Modal>
 
+      {/* Create Staff Stepper Modal (new staff only) */}
+      {!staffEditingUser && (
+        <CreateStaffStepper
+          isOpen={showCreateStaffModal && !staffEditingUser}
+          onClose={() => { setShowCreateStaffModal(false); resetStaffForm(); }}
+          onSuccess={() => { setShowCreateStaffModal(false); resetStaffForm(); void employeesQuery.refetch(); }}
+          createStaffMutation={createStaffMutation}
+          departmentOptions={departmentOptions}
+          designationOptions={designationOptions}
+          companyName={companyName}
+        />
+      )}
+
+      {/* Edit Staff Modal (existing inline form, unchanged) */}
+      {staffEditingUser && (
       <Modal
         isOpen={showCreateStaffModal}
         onClose={() => {
@@ -1163,7 +1179,7 @@ const EmployeeList = () => {
           setStaffEditingUser(null);
           resetStaffForm();
         }}
-        title={staffEditingUser ? "Update Staff" : "Create Staff"}
+        title="Update Staff"
         size="xl"
       >
         <div className="space-y-4">
@@ -1198,7 +1214,7 @@ const EmployeeList = () => {
             />
             <div>
               <Input
-                label={staffEditingUser ? "Password (optional)" : "Password"}
+                label="Password (optional)"
                 type={showStaffPassword ? "text" : "password"}
                 value={staffForm.password}
                 autoComplete="new-password"
@@ -1219,17 +1235,15 @@ const EmployeeList = () => {
                   </button>
                 }
               />
-              {staffEditingUser && (
-                <div className="flex items-center justify-end mt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => openResetPasswordModal(staffEditingUser)}
-                  >
-                    Reset Password
-                  </Button>
-                </div>
-              )}
+              <div className="flex items-center justify-end mt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => openResetPasswordModal(staffEditingUser)}
+                >
+                  Reset Password
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -1242,349 +1256,101 @@ const EmployeeList = () => {
             }
           />
 
-          {staffRole === "HR" && (
-            <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4">
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-                Access Permissions
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {STAFF_PERMISSION_OPTIONS.map((permission) => (
-                  <label
-                    key={permission.value}
-                    className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"
-                  >
-                    <input
-                      type="checkbox"
-                      value={permission.value}
-                      checked={staffForm.permissions.includes(permission.value)}
-                      className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
-                      onChange={(e) =>
-                        setStaffForm((prev) => ({
-                          ...prev,
-                          permissions: e.target.checked
-                            ? [...prev.permissions, permission.value]
-                            : prev.permissions.filter(
-                                (p) => p !== permission.value,
-                              ),
-                        }))
-                      }
-                    />
-                    {permission.label}
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-
           {staffRole === "EMPLOYEE" && (
             <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-4">
-              {/* Department + Designation */}
               <div className="grid grid-cols-2 gap-4">
-                <Select
-                  label="Department"
-                  options={departmentOptions}
-                  placeholder="Select department"
-                  value={staffForm.department}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({
-                      ...prev,
-                      department: e.target.value,
-                    }))
-                  }
-                />
-                <Select
-                  label="Designation"
-                  options={designationOptions}
-                  placeholder="Select designation"
-                  value={staffForm.designation}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({
-                      ...prev,
-                      designation: e.target.value,
-                    }))
-                  }
-                />
+                <Select label="Department" options={departmentOptions} placeholder="Select department" value={staffForm.department}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, department: e.target.value }))} />
+                <Select label="Designation" options={designationOptions} placeholder="Select designation" value={staffForm.designation}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, designation: e.target.value }))} />
               </div>
-
-              {/* Joining Date + Employment Type */}
               <div className="grid grid-cols-2 gap-4">
-                <Input
-                  label="Joining Date"
-                  type="date"
-                  value={staffForm.joiningDate}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({
-                      ...prev,
-                      joiningDate: e.target.value,
-                    }))
-                  }
-                />
-                <Select
-                  label="Employment Type"
-                  options={EMPLOYMENT_TYPES.map((value) => ({
-                    value,
-                    label: EMPLOYMENT_TYPE_LABELS[value],
-                  }))}
+                <Input label="Joining Date" type="date" value={staffForm.joiningDate}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, joiningDate: e.target.value }))} />
+                <Select label="Employment Type"
+                  options={EMPLOYMENT_TYPES.map((value) => ({ value, label: EMPLOYMENT_TYPE_LABELS[value] }))}
                   value={staffForm.employmentType}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({
-                      ...prev,
-                      employmentType: e.target.value as EmploymentType,
-                    }))
-                  }
-                />
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, employmentType: e.target.value as EmploymentType }))} />
               </div>
-
-              {/* Gender + CTC */}
               <div className="grid grid-cols-2 gap-4">
-                <Select
-                  label="Gender"
-                  options={[
-                    { value: "Male", label: "Male" },
-                    { value: "Female", label: "Female" },
-                    { value: "Others", label: "Others" },
-                  ]}
-                  placeholder="Select gender"
-                  value={staffForm.gender}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({
-                      ...prev,
-                      gender: e.target.value,
-                    }))
-                  }
-                />
-                <Input
-                  label="CTC (Annual)"
-                  type="number"
-                  placeholder="e.g. 500000"
-                  value={staffForm.ctc}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({
-                      ...prev,
-                      ctc: e.target.value,
-                    }))
-                  }
-                />
+                <Select label="Gender"
+                  options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }, { value: "Others", label: "Others" }]}
+                  placeholder="Select gender" value={staffForm.gender}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, gender: e.target.value }))} />
+                <Input label="CTC (Annual)" type="number" placeholder="e.g. 500000" value={staffForm.ctc}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, ctc: e.target.value }))} />
               </div>
-
               <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Location Binded Attendance
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Radius check for check-in/out
-                  </p>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Location Binded Attendance</p>
+                  <p className="text-xs text-slate-500">Radius check for check-in/out</p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={staffForm.geofenceEnabled}
-                  onChange={(e) =>
-                    setStaffForm((prev) => ({
-                      ...prev,
-                      geofenceEnabled: e.target.checked,
-                    }))
-                  }
-                  className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
-                />
+                <input type="checkbox" checked={staffForm.geofenceEnabled}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, geofenceEnabled: e.target.checked }))}
+                  className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" />
               </div>
             </div>
           )}
 
-
-          {/* ── + Address Details (collapsible) ─────────────────────────── */}
+          {/* Address Details collapsible */}
           <div>
-            <button
-              type="button"
-              onClick={() => setShowAddressSection((v) => !v)}
-              className="flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
-            >
-              <span
-                className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary text-primary font-bold text-base leading-none"
-                style={{ lineHeight: 1 }}
-              >
+            <button type="button" onClick={() => setShowAddressSection((v) => !v)}
+              className="flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80 transition-colors">
+              <span className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary text-primary font-bold text-base leading-none" style={{ lineHeight: 1 }}>
                 {showAddressSection ? "−" : "+"}
               </span>
               Address Details
             </button>
-
             {showAddressSection && (
               <div className="mt-4 space-y-5 p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-700">
-                {/* Current Address */}
                 <div>
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-3">
-                    Current Address
-                  </p>
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-3">Current Address</p>
                   <div className="grid grid-cols-1 gap-3">
-                    <Input
-                      label="Address Line 1"
-                      placeholder="House / Flat / Street"
-                      value={staffForm.address.street}
-                      onChange={(e) =>
-                        setStaffForm((prev) => ({
-                          ...prev,
-                          address: { ...prev.address, street: e.target.value },
-                        }))
-                      }
-                    />
-                    <Input
-                      label="Address Line 2"
-                      placeholder="Landmark / Area (optional)"
-                      value={staffForm.address.addressLine2}
-                      onChange={(e) =>
-                        setStaffForm((prev) => ({
-                          ...prev,
-                          address: { ...prev.address, addressLine2: e.target.value },
-                        }))
-                      }
-                    />
+                    <Input label="Address Line 1" placeholder="House / Flat / Street" value={staffForm.address.street}
+                      onChange={(e) => setStaffForm((prev) => ({ ...prev, address: { ...prev.address, street: e.target.value } }))} />
+                    <Input label="Address Line 2" placeholder="Landmark / Area (optional)" value={staffForm.address.addressLine2}
+                      onChange={(e) => setStaffForm((prev) => ({ ...prev, address: { ...prev.address, addressLine2: e.target.value } }))} />
                     <div className="grid grid-cols-2 gap-3">
-                      <Input
-                        label="City"
-                        placeholder="City"
-                        value={staffForm.address.city}
-                        onChange={(e) =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            address: { ...prev.address, city: e.target.value },
-                          }))
-                        }
-                      />
-                      <Input
-                        label="State"
-                        placeholder="State"
-                        value={staffForm.address.state}
-                        onChange={(e) =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            address: { ...prev.address, state: e.target.value },
-                          }))
-                        }
-                      />
+                      <Input label="City" placeholder="City" value={staffForm.address.city}
+                        onChange={(e) => setStaffForm((prev) => ({ ...prev, address: { ...prev.address, city: e.target.value } }))} />
+                      <Input label="State" placeholder="State" value={staffForm.address.state}
+                        onChange={(e) => setStaffForm((prev) => ({ ...prev, address: { ...prev.address, state: e.target.value } }))} />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
-                      <Input
-                        label="PIN Code"
-                        placeholder="e.g. 110001"
-                        value={staffForm.address.zipCode}
-                        onChange={(e) =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            address: { ...prev.address, zipCode: e.target.value },
-                          }))
-                        }
-                      />
-                      <Input
-                        label="Country"
-                        placeholder="Country"
-                        value={staffForm.address.country}
-                        onChange={(e) =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            address: { ...prev.address, country: e.target.value },
-                          }))
-                        }
-                      />
+                      <Input label="PIN Code" placeholder="e.g. 110001" value={staffForm.address.zipCode}
+                        onChange={(e) => setStaffForm((prev) => ({ ...prev, address: { ...prev.address, zipCode: e.target.value } }))} />
+                      <Input label="Country" placeholder="Country" value={staffForm.address.country}
+                        onChange={(e) => setStaffForm((prev) => ({ ...prev, address: { ...prev.address, country: e.target.value } }))} />
                     </div>
                   </div>
                 </div>
-
-                {/* Permanent Address */}
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                      Permanent Address
-                    </p>
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Permanent Address</p>
                     <label className="flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={staffForm.permanentAddress.sameAsCurrent}
-                        onChange={(e) =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            permanentAddress: {
-                              ...prev.permanentAddress,
-                              sameAsCurrent: e.target.checked,
-                            },
-                          }))
-                        }
-                        className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
-                      />
+                      <input type="checkbox" checked={staffForm.permanentAddress.sameAsCurrent}
+                        onChange={(e) => setStaffForm((prev) => ({ ...prev, permanentAddress: { ...prev.permanentAddress, sameAsCurrent: e.target.checked } }))}
+                        className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" />
                       Same as current address
                     </label>
                   </div>
-
                   {!staffForm.permanentAddress.sameAsCurrent && (
                     <div className="grid grid-cols-1 gap-3">
-                      <Input
-                        label="Address Line 1"
-                        placeholder="House / Flat / Street"
-                        value={staffForm.permanentAddress.street}
-                        onChange={(e) =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            permanentAddress: { ...prev.permanentAddress, street: e.target.value },
-                          }))
-                        }
-                      />
-                      <Input
-                        label="Address Line 2"
-                        placeholder="Landmark / Area (optional)"
-                        value={staffForm.permanentAddress.addressLine2}
-                        onChange={(e) =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            permanentAddress: { ...prev.permanentAddress, addressLine2: e.target.value },
-                          }))
-                        }
-                      />
+                      <Input label="Address Line 1" placeholder="House / Flat / Street" value={staffForm.permanentAddress.street}
+                        onChange={(e) => setStaffForm((prev) => ({ ...prev, permanentAddress: { ...prev.permanentAddress, street: e.target.value } }))} />
+                      <Input label="Address Line 2" placeholder="Landmark / Area (optional)" value={staffForm.permanentAddress.addressLine2}
+                        onChange={(e) => setStaffForm((prev) => ({ ...prev, permanentAddress: { ...prev.permanentAddress, addressLine2: e.target.value } }))} />
                       <div className="grid grid-cols-2 gap-3">
-                        <Input
-                          label="City"
-                          placeholder="City"
-                          value={staffForm.permanentAddress.city}
-                          onChange={(e) =>
-                            setStaffForm((prev) => ({
-                              ...prev,
-                              permanentAddress: { ...prev.permanentAddress, city: e.target.value },
-                            }))
-                          }
-                        />
-                        <Input
-                          label="State"
-                          placeholder="State"
-                          value={staffForm.permanentAddress.state}
-                          onChange={(e) =>
-                            setStaffForm((prev) => ({
-                              ...prev,
-                              permanentAddress: { ...prev.permanentAddress, state: e.target.value },
-                            }))
-                          }
-                        />
+                        <Input label="City" value={staffForm.permanentAddress.city}
+                          onChange={(e) => setStaffForm((prev) => ({ ...prev, permanentAddress: { ...prev.permanentAddress, city: e.target.value } }))} />
+                        <Input label="State" value={staffForm.permanentAddress.state}
+                          onChange={(e) => setStaffForm((prev) => ({ ...prev, permanentAddress: { ...prev.permanentAddress, state: e.target.value } }))} />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
-                        <Input
-                          label="PIN Code"
-                          placeholder="e.g. 110001"
-                          value={staffForm.permanentAddress.zipCode}
-                          onChange={(e) =>
-                            setStaffForm((prev) => ({
-                              ...prev,
-                              permanentAddress: { ...prev.permanentAddress, zipCode: e.target.value },
-                            }))
-                          }
-                        />
-                        <Input
-                          label="Country"
-                          placeholder="Country"
-                          value={staffForm.permanentAddress.country}
-                          onChange={(e) =>
-                            setStaffForm((prev) => ({
-                              ...prev,
-                              permanentAddress: { ...prev.permanentAddress, country: e.target.value },
-                            }))
-                          }
-                        />
+                        <Input label="PIN Code" value={staffForm.permanentAddress.zipCode}
+                          onChange={(e) => setStaffForm((prev) => ({ ...prev, permanentAddress: { ...prev.permanentAddress, zipCode: e.target.value } }))} />
+                        <Input label="Country" value={staffForm.permanentAddress.country}
+                          onChange={(e) => setStaffForm((prev) => ({ ...prev, permanentAddress: { ...prev.permanentAddress, country: e.target.value } }))} />
                       </div>
                     </div>
                   )}
@@ -1592,25 +1358,24 @@ const EmployeeList = () => {
               </div>
             )}
           </div>
+          
+          {/* Documents Edit Section */}
+          {staffRole === "EMPLOYEE" && staffEditingUser?.employee && (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2">Documents</p>
+              <EmployeeDocumentsEdit employeeId={typeof staffEditingUser.employee === "object" ? (staffEditingUser.employee as any)._id : staffEditingUser.employee} />
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-3 pt-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setShowCreateStaffModal(false);
-                setStaffEditingUser(null);
-                resetStaffForm();
-              }}
-            >
-              Cancel
-            </Button>
-            <Button type="button" onClick={submitCreateStaff}>
-              {staffEditingUser ? "Update Staff" : "Create Staff"}
-            </Button>
+            <Button type="button" variant="ghost" onClick={() => { setShowCreateStaffModal(false); setStaffEditingUser(null); resetStaffForm(); }}>Cancel</Button>
+            <Button type="button" onClick={submitCreateStaff}>Update Staff</Button>
           </div>
         </div>
       </Modal>
+      )}
+
+
 
       <Modal
         isOpen={resetPasswordModal.open}
@@ -1755,6 +1520,14 @@ const EmployeeList = () => {
                 : "-"}
             </p>
           </div>
+          
+          {/* Documents View Section */}
+          {staffEmployeeObj?._id && (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+              <p className="text-xs uppercase tracking-wide text-slate-500 mb-2">Documents</p>
+              <EmployeeDocumentsView employeeId={staffEmployeeObj._id} />
+            </div>
+          )}
           {/* <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">Basic Salary</p>
               <p className="text-sm text-slate-700 dark:text-slate-300">

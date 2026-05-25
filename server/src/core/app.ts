@@ -1,8 +1,8 @@
 import express, { Express, Request, Response, NextFunction } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import helmet from "helmet";
-import compression from "compression";
+// import helmet from "helmet";
+// import compression from "compression";
 
 import { corsConfig } from "./config/cors.config";
 import { CacheService } from "./cache/cache.service";
@@ -17,11 +17,11 @@ import { logger } from "./utils/logger.util";
 export function createApp(cache: CacheService): Express {
   const app = express();
 
-  app.use(helmet());
+  // app.use(helmet());
   app.use(cors(corsConfig));
   app.options("*", cors(corsConfig));
 
-  app.use(compression());
+  // app.use(compression());
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(cookieParser());

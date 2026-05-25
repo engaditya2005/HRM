@@ -31,9 +31,10 @@ const bankDetailsSchema = z
 const addressSchema = z
   .object({
     street: z.string().min(1).max(255),
+    addressLine2: z.string().max(255).optional(),
     city: z.string().min(1).max(100),
     state: z.string().min(1).max(100),
-    zipCode: z.string().min(4).max(10),
+    zipCode: z.string().min(4).max(10).optional(),
     country: z.string().min(1).max(100).default("India"),
   })
   .optional();
@@ -47,7 +48,7 @@ export const createEmployeeSchema = z.object({
     .regex(/^\+?[\d\s-]{7,15}$/, "Invalid phone number")
     .trim(),
   dateOfBirth: z.string().datetime().optional(),
-  gender: z.enum(["male", "female", "other"]).optional(),
+  gender: z.enum(["Male", "Female", "Others", "male", "female", "other"]).optional(),
   branch: objectId.optional(),
   department: objectId,
   designation: objectId,
@@ -80,17 +81,23 @@ export const updateEmployeeSchema = z.object({
     .trim()
     .optional(),
   dateOfBirth: z.string().datetime().optional(),
-  gender: z.enum(["male", "female", "other"]).optional(),
+  gender: z.enum(["Male", "Female", "Others", "male", "female", "other"]).optional(),
   department: objectId.optional(),
   designation: objectId.optional(),
   shift: objectId.optional(),
   reportingManager: objectId.optional(),
   employmentType: z
-    .enum(["full-time", "part-time", "contract", "intern"])
+    .enum(["full-time", "part-time", "contract", "intern", "Full-Time", "Part-Time", "Contract", "Intern"])
     .optional(),
+  joiningDate: z.string().optional(),
+  dateOfJoining: z.string().optional(),
+  geofenceEnabled: z.boolean().optional(),
+  ctc: z.number().optional(),
   salary: salarySchema.partial().optional(),
-  bankDetails: bankDetailsSchema,
-  address: addressSchema,
+  bankDetails: bankDetailsSchema.optional(),
+  address: addressSchema.optional(),
+  permanentAddress: addressSchema.optional(),
+  permanentAddressSameAsCurrent: z.boolean().optional(),
   isActive: z.boolean().optional(),
   biometricId: z.string().trim().min(1).max(64).nullable().optional(),
   biometricDeviceSN: z.string().trim().min(1).max(64).nullable().optional(),
