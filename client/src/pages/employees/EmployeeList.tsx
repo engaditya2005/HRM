@@ -143,6 +143,7 @@ const EmployeeList = () => {
     geofenceEnabled: boolean;
     gender: string;
     ctc: string;
+    isOfferAccepted: boolean;
     address: { street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
     permanentAddress: { sameAsCurrent: boolean; street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
   }>({
@@ -158,6 +159,7 @@ const EmployeeList = () => {
     geofenceEnabled: true,
     gender: "",
     ctc: "",
+    isOfferAccepted: false,
     address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
     permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
   });
@@ -272,6 +274,7 @@ const EmployeeList = () => {
       geofenceEnabled: true,
       gender: "",
       ctc: "",
+      isOfferAccepted: false,
       address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
       permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
     });
@@ -519,6 +522,7 @@ const EmployeeList = () => {
             .geofenceEnabled ?? true,
         gender: (employee as unknown as { gender?: string }).gender || "",
         ctc: (employee as unknown as { ctc?: number }).ctc?.toString() || "",
+        isOfferAccepted: (employee as any).isOfferAccepted || false,
         address: {
           street: (employee as any).address?.street || "",
           addressLine2: (employee as any).address?.addressLine2 || "",
@@ -659,6 +663,7 @@ const EmployeeList = () => {
                 geofenceEnabled: staffForm.geofenceEnabled,
                 gender: staffForm.gender || undefined,
                 ctc: staffForm.ctc ? Number(staffForm.ctc) : undefined,
+                isOfferAccepted: staffForm.isOfferAccepted,
                 address: (staffForm.address.street || staffForm.address.city) ? staffForm.address : undefined,
                 permanentAddressSameAsCurrent: staffForm.permanentAddress.sameAsCurrent,
                 permanentAddress: staffForm.permanentAddress.sameAsCurrent
@@ -774,11 +779,21 @@ const EmployeeList = () => {
     {
       key: "status",
       header: "Status",
-      render: (employee: Employee) => (
-        <Badge variant={employee.isActive ? "success" : "danger"} size="sm">
-          {employee.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
+      render: (employee: Employee) => {
+        if (!(employee as any).isOfferAccepted) {
+          return (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse inline-block" />
+              Onboarding
+            </span>
+          );
+        }
+        return (
+          <Badge variant={employee.isActive ? "success" : "danger"} size="sm">
+            {employee.isActive ? "Active" : "Inactive"}
+          </Badge>
+        );
+      },
     },
     {
       key: "actions",
@@ -819,7 +834,7 @@ const EmployeeList = () => {
               <Edit className="w-4 h-4" />
             </button>
           )}
-          {canManageStaff && (
+          {canManageStaff && (employee as any).isOfferAccepted && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -1163,6 +1178,7 @@ const EmployeeList = () => {
           isOpen={showCreateStaffModal && !staffEditingUser}
           onClose={() => { setShowCreateStaffModal(false); resetStaffForm(); }}
           onSuccess={() => { setShowCreateStaffModal(false); resetStaffForm(); void employeesQuery.refetch(); }}
+          onRefresh={() => void employeesQuery.refetch()}
           createStaffMutation={createStaffMutation}
           departmentOptions={departmentOptions}
           designationOptions={designationOptions}
@@ -1292,9 +1308,22 @@ const EmployeeList = () => {
             </div>
           )}
 
-          {/* Address Details collapsible */}
-          <div>
-            <button type="button" onClick={() => setShowAddressSection((v) => !v)}
+          {/* Conditional Offer Acceptance Block */}
+          {staffRole === "EMPLOYEE" && staffEditingUser?.employee && !staffForm.isOfferAccepted ? (
+            <div className="mt-4 p-5 bg-amber-50 border border-amber-200 dark:bg-amber-900/10 dark:border-amber-900/30 rounded-xl flex flex-col items-center justify-center text-center">
+              <p className="text-sm text-amber-800 dark:text-amber-200 mb-3">
+                Offer Letter has not been accepted by the candidate yet. Accept the offer to proceed with Address and Document upload.
+              </p>
+              <Button type="button" onClick={() => setStaffForm(p => ({ ...p, isOfferAccepted: true }))}
+                className="bg-amber-500 hover:bg-amber-600 text-white">
+                Accept & Approve Offer
+              </Button>
+            </div>
+          ) : (
+            <>
+              {/* Address Details collapsible */}
+              <div>
+                <button type="button" onClick={() => setShowAddressSection((v) => !v)}
               className="flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80 transition-colors">
               <span className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary text-primary font-bold text-base leading-none" style={{ lineHeight: 1 }}>
                 {showAddressSection ? "−" : "+"}
@@ -1365,6 +1394,8 @@ const EmployeeList = () => {
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2">Documents</p>
               <EmployeeDocumentsEdit employeeId={typeof staffEditingUser.employee === "object" ? (staffEditingUser.employee as any)._id : staffEditingUser.employee} />
             </div>
+          )}
+          </>
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2">

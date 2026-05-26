@@ -139,6 +139,10 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       type: Boolean,
       default: false,
     },
+    isOfferAccepted: {
+      type: Boolean,
+      default: false,
+    },
     joiningDate: {
       type: Date,
     },

@@ -33,6 +33,7 @@ export interface IEmployeeDocument extends Document {
   biometricEnrollmentSource?: BiometricEnrollmentSource | null;
   biometricEnrollmentNotes?: string | null;
   geofenceEnabled: boolean;
+  isOfferAccepted: boolean;
   joiningDate: Date;
   dateOfJoining: Date;    
   dateOfLeaving?: Date;
@@ -163,8 +164,9 @@ export interface IUpdateEmployeeInput {
   shift?: string;
   workShift?: string;
   reportingManager?: string;
-  employmentType?: "full-time" | "part-time" | "contract" | "intern";
+  employmentType?: "full-time" | "part-time" | "contract" | "intern" | "Full-Time" | "Part-Time" | "Contract" | "Intern";
   geofenceEnabled?: boolean;
+  isOfferAccepted?: boolean;
   joiningDate?: string;
   dateOfJoining?: string;
   salary?: Partial<ICreateEmployeeInput["salary"]>;

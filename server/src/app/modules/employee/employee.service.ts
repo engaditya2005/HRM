@@ -268,6 +268,7 @@ export class EmployeeService {
       "employmentType",
       "isActive",
       "geofenceEnabled",
+      "isOfferAccepted",
       "ctc",
       "joiningDate",
       "dateOfJoining",

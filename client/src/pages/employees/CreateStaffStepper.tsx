@@ -41,13 +41,14 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  onRefresh?: () => void;
   createStaffMutation: { mutateAsync: (payload: any) => Promise<any> };
   departmentOptions: { value: string; label: string }[];
   designationOptions: { value: string; label: string }[];
   companyName?: string;
 }
 
-export function CreateStaffStepper({ isOpen, onClose, onSuccess, createStaffMutation, departmentOptions, designationOptions, companyName }: Props) {
+export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, createStaffMutation, departmentOptions, designationOptions, companyName }: Props) {
   const [staffRole, setStaffRole] = useState<"HR" | "EMPLOYEE">("EMPLOYEE");
   const [form, setForm] = useState<StaffFormState>(defaultForm);
   const [showPassword, setShowPassword] = useState(false);
@@ -56,6 +57,7 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, createStaffMuta
   // For Offer Letter
   const [showOfferLetter, setShowOfferLetter] = useState(false);
   const [triggerPrint, setTriggerPrint] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
 
   const reset = () => {
     setForm(defaultForm);
@@ -80,14 +82,57 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, createStaffMuta
     return true;
   };
 
+  const nameParts = form.name.trim().split(/\s+/);
   const offerLetterEmployee = {
-    name: form.name, email: form.email, phone: form.phone,
+    name: form.name,
+    firstName: nameParts[0] || "",
+    lastName: nameParts.slice(1).join(" ") || "NA",
+    email: form.email,
+    phone: form.phone,
     designation: designationOptions.find(d => d.value === form.designation)?.label || "N/A",
     department: departmentOptions.find(d => d.value === form.department)?.label || "N/A",
-    joiningDate: form.joiningDate, ctc: form.ctc ? Number(form.ctc) : undefined,
+    joiningDate: form.joiningDate,
+    ctc: form.ctc ? Number(form.ctc) : undefined,
+    employmentType: form.employmentType,
   };
 
-  const handleCreate = async () => {
+  // Save Only handler - commented out for now (Save Only button is hidden)
+  // const handleCreate = async () => {
+  //   if (!validateForm()) return;
+  //   setIsSubmitting(true);
+  //   try {
+  //     const nameParts = form.name.trim().split(/\s+/);
+  //     const firstName = nameParts[0];
+  //     const rawLast = nameParts.slice(1).join(" ");
+  //     const lastName = rawLast.length >= 2 ? rawLast : "NA";
+  //     const payload: Record<string, unknown> = {
+  //       name: form.name, email: form.email, phone: form.phone,
+  //       password: form.password, role: staffRole,
+  //     };
+  //     if (staffRole === "HR") payload.permissions = form.permissions;
+  //     if (staffRole === "EMPLOYEE") {
+  //       payload.employee = {
+  //         firstName, lastName, email: form.email, phone: form.phone,
+  //         department: form.department || undefined, designation: form.designation || undefined,
+  //         joiningDate: form.joiningDate || undefined, basicSalary: 0,
+  //         employmentType: EMPLOYMENT_TYPE_LABELS[form.employmentType],
+  //         geofenceEnabled: form.geofenceEnabled,
+  //         gender: form.gender || undefined,
+  //         ctc: form.ctc ? Number(form.ctc) : undefined,
+  //       };
+  //     }
+  //     await createStaffMutation.mutateAsync(payload);
+  //     toast.success("Staff created successfully!");
+  //     reset();
+  //     onSuccess();
+  //   } catch (err: any) {
+  //     toast.error(err?.response?.data?.message || "Failed to create staff");
+  //   } finally {
+  //     setIsSubmitting(false);
+  //   }
+  // };
+
+  const handleCreateAndPrint = async () => {
     if (!validateForm()) return;
 
     setIsSubmitting(true);
@@ -116,8 +161,12 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, createStaffMuta
 
       await createStaffMutation.mutateAsync(payload);
       toast.success("Staff created successfully!");
-      reset();
-      onSuccess();
+      setIsSaved(true);
+      if (onRefresh) onRefresh();
+      
+      // Don't close parent modal, just trigger print
+      setTriggerPrint(true);
+      setShowOfferLetter(true);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Failed to create staff");
     } finally {
@@ -186,19 +235,24 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, createStaffMuta
             {/* Offer Letter Action Buttons */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
               <p className="text-xs text-slate-400 shrink-0">Offer Letter:</p>
+              {/* Print Preview button - commented out for now
               <Button type="button" variant="outline" size="sm" className="flex-1"
                 leftIcon={<Printer className="w-3.5 h-3.5" />}
                 onClick={() => { setTriggerPrint(true); setShowOfferLetter(true); }}>
-                Print / PDF
+                Print Preview
               </Button>
+              */}
               <Button type="button" variant="outline" size="sm" className="flex-1 border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
-                onClick={handleCreate} disabled={isSubmitting}>
-                Accept & Approve
+                leftIcon={<Printer className="w-3.5 h-3.5" />}
+                onClick={handleCreateAndPrint} disabled={isSubmitting}>
+                {isSubmitting ? "Saving..." : "Print & Save"}
               </Button>
+              {/* Save Only button - commented out for now
               <Button type="button" size="sm" className="flex-1 bg-primary hover:bg-primary/90"
                 onClick={handleCreate} disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save"}
+                {isSubmitting ? "Saving..." : "Save Only"}
               </Button>
+              */}
             </div>
           </div>
         </div>
@@ -207,7 +261,14 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, createStaffMuta
       {/* Offer Letter Preview Modal */}
       <OfferLetterModal
         isOpen={showOfferLetter}
-        onClose={() => { setShowOfferLetter(false); setTriggerPrint(false); }}
+        onClose={() => { 
+          setShowOfferLetter(false); 
+          setTriggerPrint(false); 
+          if (isSaved) {
+            reset();
+            onSuccess();
+          }
+        }}
         employee={offerLetterEmployee as any}
         companyName={companyName}
         autoPrint={triggerPrint}

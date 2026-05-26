@@ -9,7 +9,7 @@ import Employee from "../employee/employee.model";
 export class DocumentService {
   // ─── Upload / Replace Documents ──────────────────────────────────────────────
   async uploadDocuments(req: Request, employeeId: string): Promise<IDocumentFile[]> {
-    const files = req.files as any[] | undefined;
+    const files = (req as any).files as any[] | undefined;
 
     if (!files || files.length === 0) {
       throw new AppError(400, "No files uploaded.", "No files uploaded.");

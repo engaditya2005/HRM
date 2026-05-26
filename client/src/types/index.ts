@@ -339,6 +339,7 @@ export interface Employee {
   basicSalary?: number;
   employmentType?: 'full-time' | 'part-time' | 'contract' | 'intern' | 'Full-Time' | 'Part-Time' | 'Contract' | 'Intern' | 'Probation';
   employmentStatus?: 'Active' | 'Resigned' | 'Terminated' | 'On-Notice' | 'Absconding';
+  isOfferAccepted?: boolean;
   currentAddress?: {
     street?: string;
     city?: string;
