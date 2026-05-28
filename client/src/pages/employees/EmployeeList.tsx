@@ -141,6 +141,8 @@ const EmployeeList = () => {
     joiningDate: string;
     employmentType: EmploymentType;
     geofenceEnabled: boolean;
+    webAttendanceEnabled: boolean;
+    biometricAttendanceEnabled: boolean;
     gender: string;
     ctc: string;
     isOfferAccepted: boolean;
@@ -157,6 +159,8 @@ const EmployeeList = () => {
     joiningDate: "",
     employmentType: EMPLOYMENT_TYPES[0],
     geofenceEnabled: true,
+    webAttendanceEnabled: true,
+    biometricAttendanceEnabled: true,
     gender: "",
     ctc: "",
     isOfferAccepted: false,
@@ -272,6 +276,8 @@ const EmployeeList = () => {
       joiningDate: "",
       employmentType: EMPLOYMENT_TYPES[0],
       geofenceEnabled: true,
+      webAttendanceEnabled: true,
+      biometricAttendanceEnabled: true,
       gender: "",
       ctc: "",
       isOfferAccepted: false,
@@ -520,6 +526,10 @@ const EmployeeList = () => {
         geofenceEnabled:
           (employee as unknown as { geofenceEnabled?: boolean })
             .geofenceEnabled ?? true,
+        webAttendanceEnabled:
+          (employee as any).webAttendanceEnabled !== false,
+        biometricAttendanceEnabled:
+          (employee as any).biometricAttendanceEnabled !== false,
         gender: (employee as unknown as { gender?: string }).gender || "",
         ctc: (employee as unknown as { ctc?: number }).ctc?.toString() || "",
         isOfferAccepted: (employee as any).isOfferAccepted || false,
@@ -618,6 +628,8 @@ const EmployeeList = () => {
           basicSalary: 0,
           employmentType: EMPLOYMENT_TYPE_LABELS[staffForm.employmentType],
           geofenceEnabled: staffForm.geofenceEnabled,
+          webAttendanceEnabled: staffForm.webAttendanceEnabled,
+          biometricAttendanceEnabled: staffForm.biometricAttendanceEnabled,
           gender: staffForm.gender || undefined,
           ctc: staffForm.ctc ? Number(staffForm.ctc) : undefined,
           address: (staffForm.address.street || staffForm.address.city) ? staffForm.address : undefined,
@@ -661,6 +673,8 @@ const EmployeeList = () => {
                 joiningDate: staffForm.joiningDate || undefined,
                 employmentType: staffForm.employmentType,
                 geofenceEnabled: staffForm.geofenceEnabled,
+                webAttendanceEnabled: staffForm.webAttendanceEnabled,
+                biometricAttendanceEnabled: staffForm.biometricAttendanceEnabled,
                 gender: staffForm.gender || undefined,
                 ctc: staffForm.ctc ? Number(staffForm.ctc) : undefined,
                 isOfferAccepted: staffForm.isOfferAccepted,
@@ -1296,14 +1310,42 @@ const EmployeeList = () => {
                 <Input label="CTC (Annual)" type="number" placeholder="e.g. 500000" value={staffForm.ctc}
                   onChange={(e) => setStaffForm((prev) => ({ ...prev, ctc: e.target.value }))} />
               </div>
-              <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Location Binded Attendance</p>
-                  <p className="text-xs text-slate-500">Radius check for check-in/out</p>
+              {/* ── Attendance Settings ── */}
+              <div className="space-y-2">
+                {/* 1. Enable Geo-Tag (parent toggle) */}
+                <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Enable Geo-Tag</p>
+                    <p className="text-xs text-slate-500">Allow location-based attendance (Web / Mobile)</p>
+                  </div>
+                  <input type="checkbox" checked={staffForm.webAttendanceEnabled}
+                    onChange={(e) => setStaffForm((prev) => ({ ...prev, webAttendanceEnabled: e.target.checked }))}
+                    className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" />
                 </div>
-                <input type="checkbox" checked={staffForm.geofenceEnabled}
-                  onChange={(e) => setStaffForm((prev) => ({ ...prev, geofenceEnabled: e.target.checked }))}
-                  className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" />
+
+                {/* 1a. Geo-Fencing (sub-option, only visible when Geo-Tag is ON) */}
+                {staffForm.webAttendanceEnabled && (
+                  <div className="flex items-center justify-between p-3 ml-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800/50">
+                    <div>
+                      <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">↳ Geo-Fencing</p>
+                      <p className="text-xs text-blue-600 dark:text-blue-400">Restrict check-in to branch radius only</p>
+                    </div>
+                    <input type="checkbox" checked={staffForm.geofenceEnabled}
+                      onChange={(e) => setStaffForm((prev) => ({ ...prev, geofenceEnabled: e.target.checked }))}
+                      className="h-5 w-5 rounded border-blue-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                  </div>
+                )}
+
+                {/* 2. Biometric Attendance (separate toggle) */}
+                <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Biometric Attendance</p>
+                    <p className="text-xs text-slate-500">Process biometric punch-in/out for this employee</p>
+                  </div>
+                  <input type="checkbox" checked={staffForm.biometricAttendanceEnabled}
+                    onChange={(e) => setStaffForm((prev) => ({ ...prev, biometricAttendanceEnabled: e.target.checked }))}
+                    className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" />
+                </div>
               </div>
             </div>
           )}

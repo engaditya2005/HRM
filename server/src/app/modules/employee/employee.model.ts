@@ -139,6 +139,14 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       type: Boolean,
       default: false,
     },
+    webAttendanceEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    biometricAttendanceEnabled: {
+      type: Boolean,
+      default: true,
+    },
     isOfferAccepted: {
       type: Boolean,
       default: false,

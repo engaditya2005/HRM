@@ -169,6 +169,18 @@ export async function processBiometricPunch(
     console.warn(`[Biometric] ❌ ${errMsg}`);
     return { skipped: true, reason: "employee_not_found", enrollNo };
   }
+
+  // ── Biometric Attendance Guard ────────────────────────────────────────────
+  if ((employee as any).biometricAttendanceEnabled === false) {
+    const errMsg = `Biometric attendance is disabled for employee "${employee.employeeId}"`;
+    await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
+      processingStatus: "BLOCKED",
+      blockReason: "biometric_disabled",
+      processingError: errMsg,
+    });
+    console.log(`[Biometric] 🚫 ${errMsg}`);
+    return { skipped: true, reason: "biometric_disabled", enrollNo };
+  }
   const employeeRecord: any = employee;
 
   const normalizedEnrollNo = String(enrollNo).trim();

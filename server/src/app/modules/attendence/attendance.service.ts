@@ -46,6 +46,11 @@ export class AttendanceService {
       throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
     }
 
+    // ── Web Attendance Guard ──────────────────────────────────────────────────
+    if ((employee as any).webAttendanceEnabled === false) {
+      throw new AppError(HttpStatusCode.Forbidden, "Request Failed", "Web/Mobile attendance is disabled for this employee.");
+    }
+
     // 1. Determine Shift for today
     const rosterForToday = await Roster.findOne({
       employee: employeeId,
@@ -254,6 +259,12 @@ export class AttendanceService {
 
     // Get shift details for calculation
     const employee = await Employee.findById(employeeId).populate('workShift').lean();
+
+    // ── Web Attendance Guard ──────────────────────────────────────────────────
+    if ((employee as any)?.webAttendanceEnabled === false) {
+      throw new AppError(HttpStatusCode.Forbidden, "Request Failed", "Web/Mobile attendance is disabled for this employee.");
+    }
+
     const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
 
     let shift: any = null;

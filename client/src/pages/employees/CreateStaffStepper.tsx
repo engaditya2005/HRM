@@ -25,16 +25,16 @@ const STAFF_PERMISSION_OPTIONS = [
 ] as const;
 
 interface StaffFormState {
-  name: string; email: string; phone: string; password: string;
+  firstName: string; lastName: string; email: string; phone: string; password: string;
   permissions: string[]; department: string; designation: string;
   joiningDate: string; employmentType: EmploymentType;
-  geofenceEnabled: boolean; gender: string; ctc: string;
+  geofenceEnabled: boolean; webAttendanceEnabled: boolean; biometricAttendanceEnabled: boolean; gender: string; ctc: string;
 }
 
 const defaultForm: StaffFormState = {
-  name: "", email: "", phone: "", password: "", permissions: [],
+  firstName: "", lastName: "", email: "", phone: "", password: "", permissions: [],
   department: "", designation: "", joiningDate: "", employmentType: "full-time",
-  geofenceEnabled: true, gender: "", ctc: "",
+  geofenceEnabled: true, webAttendanceEnabled: true, biometricAttendanceEnabled: true, gender: "", ctc: "",
 };
 
 interface Props {
@@ -70,8 +70,8 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
   const handleClose = () => { reset(); onClose(); };
 
   const validateForm = () => {
-    if (!form.name.trim() || !form.email.trim() || !form.phone.trim() || !form.password) {
-      toast.error("Please fill in all required fields (Name, Email, Phone, Password)");
+    if (!form.firstName.trim() || !form.email.trim() || !form.phone.trim() || !form.password) {
+      toast.error("Please fill in all required fields (First Name, Email, Phone, Password)");
       return false;
     }
     if (staffRole === "EMPLOYEE") {
@@ -82,11 +82,10 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
     return true;
   };
 
-  const nameParts = form.name.trim().split(/\s+/);
   const offerLetterEmployee = {
-    name: form.name,
-    firstName: nameParts[0] || "",
-    lastName: nameParts.slice(1).join(" ") || "NA",
+    name: `${form.firstName} ${form.lastName}`.trim(),
+    firstName: form.firstName,
+    lastName: form.lastName,
     email: form.email,
     phone: form.phone,
     designation: designationOptions.find(d => d.value === form.designation)?.label || "N/A",
@@ -137,13 +136,12 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
 
     setIsSubmitting(true);
     try {
-      const nameParts = form.name.trim().split(/\s+/);
-      const firstName = nameParts[0];
-      const rawLast = nameParts.slice(1).join(" ");
-      const lastName = rawLast.length >= 2 ? rawLast : "NA";
+      const firstName = form.firstName.trim();
+      const lastName = form.lastName.trim() || "NA";
+      const fullName = lastName !== "NA" ? `${firstName} ${lastName}` : firstName;
 
       const payload: Record<string, unknown> = {
-        name: form.name, email: form.email, phone: form.phone,
+        name: fullName, email: form.email, phone: form.phone,
         password: form.password, role: staffRole,
       };
       if (staffRole === "HR") payload.permissions = form.permissions;
@@ -154,6 +152,8 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
           joiningDate: form.joiningDate || undefined, basicSalary: 0,
           employmentType: EMPLOYMENT_TYPE_LABELS[form.employmentType],
           geofenceEnabled: form.geofenceEnabled,
+          webAttendanceEnabled: form.webAttendanceEnabled,
+          biometricAttendanceEnabled: form.biometricAttendanceEnabled,
           gender: form.gender || undefined,
           ctc: form.ctc ? Number(form.ctc) : undefined,
         };
@@ -181,11 +181,14 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
 
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <Input label="Full Name *" value={form.name} onChange={(e: any) => setForm(p => ({ ...p, name: e.target.value }))} />
-              <Input label="Email *" type="email" value={form.email} onChange={(e: any) => setForm(p => ({ ...p, email: e.target.value }))} />
+              <Input label="First Name *" value={form.firstName} onChange={(e: any) => setForm(p => ({ ...p, firstName: e.target.value }))} />
+              <Input label="Last Name" value={form.lastName} onChange={(e: any) => setForm(p => ({ ...p, lastName: e.target.value }))} />
             </div>
             <div className="grid grid-cols-2 gap-4">
+              <Input label="Email *" type="email" value={form.email} onChange={(e: any) => setForm(p => ({ ...p, email: e.target.value }))} />
               <Input label="Phone *" value={form.phone} autoComplete="off" onChange={(e: any) => setForm(p => ({ ...p, phone: e.target.value }))} />
+            </div>
+            <div className="grid grid-cols-1">
               <Input label="Password *" type={showPassword ? "text" : "password"} value={form.password}
                 autoComplete="new-password" onChange={(e: any) => setForm(p => ({ ...p, password: e.target.value }))}
                 rightIcon={<button type="button" onClick={() => setShowPassword(p => !p)} className="text-slate-500 hover:text-primary transition-colors">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>} />
@@ -228,6 +231,44 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
                     placeholder="Select gender" value={form.gender} onChange={(e: any) => setForm(p => ({ ...p, gender: e.target.value }))} />
                   <Input label="CTC (Annual)" type="number" placeholder="e.g. 500000" value={form.ctc}
                     onChange={(e: any) => setForm(p => ({ ...p, ctc: e.target.value }))} />
+                </div>
+
+                {/* ── Attendance Settings ── */}
+                <div className="space-y-2">
+                  {/* 1. Enable Geo-Tag */}
+                  <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Enable Geo-Tag</p>
+                      <p className="text-xs text-slate-500">Allow location-based attendance (Web / Mobile)</p>
+                    </div>
+                    <input type="checkbox" checked={form.webAttendanceEnabled}
+                      onChange={(e: any) => setForm(p => ({ ...p, webAttendanceEnabled: e.target.checked }))}
+                      className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" />
+                  </div>
+
+                  {/* 1a. Geo-Fencing (sub-option, visible only when Geo-Tag is ON) */}
+                  {form.webAttendanceEnabled && (
+                    <div className="flex items-center justify-between p-3 ml-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800/50">
+                      <div>
+                        <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">↳ Geo-Fencing</p>
+                        <p className="text-xs text-blue-600 dark:text-blue-400">Restrict check-in to branch radius only</p>
+                      </div>
+                      <input type="checkbox" checked={form.geofenceEnabled}
+                        onChange={(e: any) => setForm(p => ({ ...p, geofenceEnabled: e.target.checked }))}
+                        className="h-5 w-5 rounded border-blue-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                    </div>
+                  )}
+
+                  {/* 2. Biometric Attendance */}
+                  <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Biometric Attendance</p>
+                      <p className="text-xs text-slate-500">Process biometric punch-in/out for this employee</p>
+                    </div>
+                    <input type="checkbox" checked={form.biometricAttendanceEnabled}
+                      onChange={(e: any) => setForm(p => ({ ...p, biometricAttendanceEnabled: e.target.checked }))}
+                      className="h-5 w-5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer" />
+                  </div>
                 </div>
               </div>
             )}

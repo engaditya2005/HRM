@@ -92,6 +92,8 @@ export const updateEmployeeSchema = z.object({
   joiningDate: z.string().optional(),
   dateOfJoining: z.string().optional(),
   geofenceEnabled: z.boolean().optional(),
+  webAttendanceEnabled: z.boolean().optional(),
+  biometricAttendanceEnabled: z.boolean().optional(),
   isOfferAccepted: z.boolean().optional(),
   ctc: z.number().optional(),
   salary: salarySchema.partial().optional(),

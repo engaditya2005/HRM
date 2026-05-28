@@ -38,6 +38,8 @@ interface IEmployeePayload {
   basicSalary: number;
   employmentType: string;
   geofenceEnabled?: boolean;
+  webAttendanceEnabled?: boolean;
+  biometricAttendanceEnabled?: boolean;
   gender?: "Male" | "Female" | "Others";
   ctc?: number;
   address?: {
@@ -176,6 +178,8 @@ export class BranchAdminService {
           dateOfJoining: joinDate,
           joiningDate: joinDate,
           geofenceEnabled: payload.employee.geofenceEnabled ?? false,
+          webAttendanceEnabled: payload.employee.webAttendanceEnabled ?? true,
+          biometricAttendanceEnabled: payload.employee.biometricAttendanceEnabled ?? true,
           employmentType: mapEmploymentType(payload.employee.employmentType),
           salary: {
             basic: payload.employee.basicSalary,

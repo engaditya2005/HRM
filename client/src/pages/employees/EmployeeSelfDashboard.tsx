@@ -113,6 +113,7 @@ const normalizeGender = (
 
 const EmployeeSelfDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
+  const [webAttendanceEnabled, setWebAttendanceEnabled] = useState(true);
   const [isCheckInLoading, setIsCheckInLoading] = useState(false);
   const [isCheckOutLoading, setIsCheckOutLoading] = useState(false);
   const [isBreakInLoading, setIsBreakInLoading] = useState(false);
@@ -194,6 +195,9 @@ const EmployeeSelfDashboard = () => {
 
     const result = dashboardDataQuery.data;
     const profile: Employee = result.profile;
+
+    // ── Attendance flags from profile ────────────────────────────────────────
+    setWebAttendanceEnabled((profile as any).webAttendanceEnabled !== false);
 
     const att = (result.todayAttendance as any) || null;
     setTodayAttendance(att);
@@ -619,8 +623,18 @@ const EmployeeSelfDashboard = () => {
             </p>
           </div>
           <div className="flex flex-col gap-3 mt-3 w-full">
-            {/* Main Check-In/Out Buttons */}
-            {(() => {
+            {/* ── Web Attendance Disabled / Enabled ── */}
+            {!webAttendanceEnabled ? (
+              <div className="flex flex-col items-center gap-2 py-3 px-4 bg-slate-100 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 text-center">
+                  🚫 Web/Mobile attendance is disabled for your account.
+                </p>
+                <p className="text-xs text-slate-400 text-center">Contact your admin for assistance.</p>
+              </div>
+            ) : (
+              <>
+                {/* Main Check-In/Out Buttons */}
+                {(() => {
               const isBreakShift = todayShift?.type === "Break";
               const punches = todayAttendance?.punches || [];
               const lastPunch =
@@ -905,6 +919,8 @@ const EmployeeSelfDashboard = () => {
                   getStatusBadge(todayAttendance.status)
                 )}
               </div>
+            )}
+              </>
             )}
           </div>
         </Card>
