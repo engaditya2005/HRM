@@ -1,10 +1,10 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
   UserCheck,
   CalendarOff,
-  // Wallet,
+  Wallet,
   Building2,
   GitBranch,
   Briefcase,
@@ -16,7 +16,15 @@ import {
   Tag,
   Fingerprint,
   FileText,
+  LayoutDashboardIcon,
+  Layers,
+  Zap,
+  History,
+  Receipt,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
+import { useState } from "react";
 import { useAuthStore } from "../../store/authStore";
 import { APP_ROUTES } from "../../constants/routes";
 import { ROLES } from "../../constants/roles";
@@ -33,8 +41,12 @@ import {
 } from "../ui/sidebar";
 
 const AppSidebar = () => {
+  const location = useLocation();
   const { hasRole, hasPermission } = useAuthStore();
   const isSuperAdmin = hasRole(ROLES.SUPER_ADMIN);
+  const [payrollOpen, setPayrollOpen] = useState(
+    location.pathname.startsWith('/payroll')
+  );
 
   const menuSections = isSuperAdmin
     ? [
@@ -114,9 +126,12 @@ const AppSidebar = () => {
           ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
             ? [{ icon: Tag, label: "Leave Types", path: "/leave-types" }]
             : []),
-          // { icon: Wallet, label: 'Payroll', path: '/payroll' },
         ],
       },
+      ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN) ? [{
+        title: "__PAYROLL__",
+        items: [] as any[],
+      }] : []),
       {
         title: "Scheduling",
         items: [
@@ -205,8 +220,56 @@ const AppSidebar = () => {
       </SidebarHeader>
 
       <SidebarContent>
-        {menuSections.map((section, idx) =>
-          section.items.length > 0 ? (
+        {menuSections.map((section, idx) => {
+          // Payroll collapsible section
+          if (section.title === "__PAYROLL__") {
+            const payrollSubItems = [
+              { icon: LayoutDashboardIcon, label: "Payroll Dashboard", path: "/payroll/dashboard" },
+              { icon: Layers, label: "Salary Structure", path: "/payroll/salary-structure" },
+              { icon: Zap, label: "Generate Payroll", path: "/payroll/generate" },
+              { icon: History, label: "Payroll History", path: "/payroll/history" },
+              { icon: Receipt, label: "Payslips", path: "/payroll/payslips" },
+            ];
+            return (
+              <SidebarGroup key={idx}>
+                <SidebarGroupLabel>Payroll</SidebarGroupLabel>
+                <SidebarMenu>
+                  {/* Collapsible Payroll Parent */}
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => setPayrollOpen(o => !o)}
+                      tooltip="Payroll"
+                      className="cursor-pointer"
+                    >
+                      <Wallet className="w-4 h-4" />
+                      <span>Payroll</span>
+                      <span className="ml-auto">
+                        {payrollOpen
+                          ? <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+                          : <ChevronRight className="w-3.5 h-3.5 opacity-60" />}
+                      </span>
+                    </SidebarMenuButton>
+                    {payrollOpen && (
+                      <div className="ml-4 mt-1 border-l border-sidebar-border/40 pl-3 space-y-0.5">
+                        {payrollSubItems.map(item => (
+                          <NavLink to={item.path} key={item.path}>
+                            {({ isActive }) => (
+                              <SidebarMenuButton isActive={isActive} tooltip={item.label} className="text-sm">
+                                <item.icon className="w-3.5 h-3.5" />
+                                <span>{item.label}</span>
+                              </SidebarMenuButton>
+                            )}
+                          </NavLink>
+                        ))}
+                      </div>
+                    )}
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroup>
+            );
+          }
+
+          return section.items.length > 0 ? (
             <SidebarGroup key={idx}>
               <SidebarGroupLabel>{section.title}</SidebarGroupLabel>
               <SidebarMenu>
@@ -227,8 +290,8 @@ const AppSidebar = () => {
                 ))}
               </SidebarMenu>
             </SidebarGroup>
-          ) : null,
-        )}
+          ) : null;
+        })}
       </SidebarContent>
 
       <SidebarFooter />

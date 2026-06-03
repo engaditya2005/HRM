@@ -13,7 +13,7 @@ export interface IAttendance extends Document {
   branch?: mongoose.Types.ObjectId;
   department?: mongoose.Types.ObjectId;
   date: Date;
-  
+
   // Check In Details
   checkIn?: Date;
   checkInLocation?: {
@@ -24,7 +24,7 @@ export interface IAttendance extends Document {
   checkInImage?: string;
   checkInDevice?: string;
   checkInMethod: "Mobile" | "Biometric" | "Web" | "Manual";
-  
+
   // Check Out Details
   checkOut?: Date;
   checkOutLocation?: {
@@ -35,12 +35,12 @@ export interface IAttendance extends Document {
   checkOutImage?: string;
   checkOutDevice?: string;
   checkOutMethod?: "Mobile" | "Biometric" | "Web" | "Manual";
-  
+
   // Working Hours
   totalHours?: number;
   overtimeHours?: number;
   breakDuration?: number;   // allowed break from shift (minutes)
-  
+
   // Break Sessions (for Regular shift break-in/break-out)
   breaks?: {
     breakIn: Date;
@@ -49,26 +49,26 @@ export interface IAttendance extends Document {
   }[];
   totalBreakUsed?: number;  // cumulative break minutes used today
   shiftBreakAllowance?: number; // allowed break from shift (minutes)
-  
+
   // Status
   status: "Present" | "Absent" | "Half-Day" | "Late" | "On-Leave" | "Holiday" | "Week-Off" | "MCO";
   isLate: boolean;
   lateMinutes?: number;
   isEarlyLeave: boolean;
   earlyLeaveMinutes?: number;
-  
+
   // Regularization
   isRegularized: boolean;
   regularizationReason?: string;
   regularizedBy?: mongoose.Types.ObjectId;
   regularizedAt?: Date;
   manualStatusOverride?: boolean;
-  
+
   // Notes
   notes?: string;
-  
+
   createdBy: mongoose.Types.ObjectId;
-  
+
   // Multi-punch support (Break Shifts)
   punches?: {
     punchType: "IN" | "OUT";
@@ -120,7 +120,7 @@ const attendanceSchema = new Schema<IAttendance>(
       type: Date,
       required: [true, "Date is required"],
     },
-    
+
     // Check In
     checkIn: {
       type: Date,
@@ -137,7 +137,7 @@ const attendanceSchema = new Schema<IAttendance>(
       enum: ["Mobile", "Biometric", "Web", "Manual"],
       default: "Mobile",
     },
-    
+
     // Check Out
     checkOut: {
       type: Date,
@@ -153,7 +153,7 @@ const attendanceSchema = new Schema<IAttendance>(
       type: String,
       enum: ["Mobile", "Biometric", "Web", "Manual"],
     },
-    
+
     // Working Hours
     totalHours: {
       type: Number,
@@ -183,7 +183,7 @@ const attendanceSchema = new Schema<IAttendance>(
       type: Number,
       default: 0,
     },
-    
+
     // Status
     status: {
       type: String,
@@ -206,7 +206,7 @@ const attendanceSchema = new Schema<IAttendance>(
       type: Number,
       default: 0,
     },
-    
+
     // Regularization
     isRegularized: {
       type: Boolean,
@@ -218,10 +218,14 @@ const attendanceSchema = new Schema<IAttendance>(
       ref: "User",
     },
     regularizedAt: Date,
-    
+    manualStatusOverride: {
+      type: Boolean,
+      default: false,
+    },
+
     // Notes
     notes: String,
-    
+
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: "User",

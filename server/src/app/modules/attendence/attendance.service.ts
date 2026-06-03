@@ -1014,6 +1014,14 @@ export class AttendanceService {
     });
 
     if (existingAttendance) {
+      if (existingAttendance.manualStatusOverride === true) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          "This attendance record has already been manually modified once and cannot be updated again."
+        );
+      }
+
       // Update existing — preserve snapshot if already set
       const updateData: any = {
         ...payload,
@@ -1039,6 +1047,7 @@ export class AttendanceService {
       ...snapshotFields,
       date: dateObj,
       checkInMethod: "Manual",
+      manualStatusOverride: true,
       createdBy,
     });
 

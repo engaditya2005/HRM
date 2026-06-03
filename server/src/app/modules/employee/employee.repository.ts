@@ -55,6 +55,9 @@ export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
     if (filters.isActive !== undefined) {
       query.isActive = filters.isActive;
     }
+    if (filters.isOfferAccepted !== undefined) {
+      query.isOfferAccepted = filters.isOfferAccepted;
+    }
 
     return this.findPaginated(
       ctx,

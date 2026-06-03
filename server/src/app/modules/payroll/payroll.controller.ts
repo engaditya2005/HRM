@@ -12,7 +12,7 @@ export class PayrollController {
           GENERATE PAYROLL
      ============================= */
   static generatePayroll = catchAsync(async (req, res) => {
-    const { employee, month, year } = req.body;
+    const { employee, month, year, salaryStructureId } = req.body;
     const loggedInUser = res.locals.user;
 
     const emp = await Employee.findById(employee);
@@ -21,6 +21,14 @@ export class PayrollController {
         HttpStatusCode.NotFound,
         "Request Failed",
         "Employee not found!"
+      );
+    }
+
+    if (!emp.isOfferAccepted) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Payroll cannot be generated for an employee whose offer is not accepted and approved."
       );
     }
 
@@ -40,7 +48,8 @@ export class PayrollController {
       employee,
       month,
       year,
-      loggedInUser._id
+      loggedInUser._id,
+      salaryStructureId
     );
 
     sendResponse(res, {
@@ -55,7 +64,7 @@ export class PayrollController {
           BULK GENERATE PAYROLL
      ============================= */
   static bulkGeneratePayroll = catchAsync(async (req, res) => {
-    const { month, year } = req.body;
+    const { month, year, salaryStructureId, employeeIds } = req.body;
     const loggedInUser = res.locals.user;
 
     const companyId =
@@ -80,7 +89,9 @@ export class PayrollController {
         loggedInUser.role === "BRANCH_ADMIN" ||
         (loggedInUser.role === "HR" && loggedInUser.branch)
         ? loggedInUser.branch
-        : undefined
+        : undefined,
+      salaryStructureId,
+      employeeIds
     );
 
     sendResponse(res, {
@@ -367,5 +378,35 @@ export class PayrollController {
     }
 
     generatePayslipPDF(payroll, res);
+  });
+
+  /* =============================
+          DELETE PAYROLL
+     ============================= */
+  static deletePayroll = catchAsync(async (req, res) => {
+    const { id } = req.params;
+    const loggedInUser = res.locals.user;
+
+    const companyId =
+      loggedInUser.role === "SUPER_ADMIN"
+        ? req.body.company
+        : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Company context is required"
+      );
+    }
+
+    const result = await PayrollService.deletePayroll(id as string, companyId as any);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Payroll deleted successfully",
+      data: result,
+    });
   });
 }

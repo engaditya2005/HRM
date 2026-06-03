@@ -272,9 +272,23 @@ export class EmployeeService {
       "biometricAttendanceEnabled",
       "isOfferAccepted",
       "ctc",
+      "salaryType",
+      "employerPF",
+      "employerPFIncluded",
+      "employerESI",
+      "employerESIIncluded",
+      "employerEDLI",
+      "employerLWF",
+      "employeePF",
+      "employeeESI",
+      "employeePT",
+      "employeeLWF",
+      "employeeTDS",
       "joiningDate",
       "dateOfJoining",
-      "permanentAddressSameAsCurrent"
+      "permanentAddressSameAsCurrent",
+      "customDeductions",
+      "salaryEffectiveDate"
     ] as const;
     for (const field of flatFields) {
       if (input[field] !== undefined) {
@@ -286,6 +300,13 @@ export class EmployeeService {
       updateData.department = new Types.ObjectId(input.department);
     if (input.designation)
       updateData.designation = new Types.ObjectId(input.designation);
+    if (input.salaryStructureId !== undefined) {
+      if (input.salaryStructureId === 'custom' || !input.salaryStructureId) {
+        updateData.salaryStructureId = null as any;
+      } else {
+        updateData.salaryStructureId = new Types.ObjectId(input.salaryStructureId);
+      }
+    }
     if (input.shift) updateData.shift = new Types.ObjectId(input.shift);
     if (input.reportingManager)
       updateData.reportingManager = new Types.ObjectId(input.reportingManager);

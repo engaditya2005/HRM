@@ -1,0 +1,15 @@
+=== DETAILED BIOMETRIC DIAGNOSTIC LOG ===
+Connected DB: HRM2
+DB Host: localhost
+DB Port: 27017
+
+--- Registered Biometric Devices ---
+SN: NFZ8250200179 | Name: South Branch Gate | Active: true | Last Seen: 2026-05-02T17:42:03.452Z | Last Punch: 2026-05-02T17:42:03.452Z | Today Punches: 3
+
+--- Biometric Punch Logs (Last 100 of All Time) ---
+Time: 2026-05-02T13:00:00.000Z | CreatedAt: 2026-05-02T17:42:03.459Z | Enroll: EMP260015 | State: 1 | Processed: true | Status: undefined | Error: undefined
+Time: 2026-05-02T03:45:00.000Z | CreatedAt: 2026-05-02T17:03:09.015Z | Enroll: EMP260014 | State: 0 | Processed: false | Status: undefined | Error: No active employee found with biometricId="EMP260014" in company "69e3c78867ea86309e18f077" branch "69e3c78867ea86309e18f07a"
+Time: 2026-05-02T03:45:00.000Z | CreatedAt: 2026-05-02T17:10:29.364Z | Enroll: EMP002 | State: 0 | Processed: true | Status: undefined | Error: undefined
+Time: 2026-05-02T03:45:00.000Z | CreatedAt: 2026-05-02T17:38:09.407Z | Enroll: EMP260015 | State: 0 | Processed: true | Status: undefined | Error: undefined
+
+--- Biometric Inbound Events (Last 100 of All Time) ---

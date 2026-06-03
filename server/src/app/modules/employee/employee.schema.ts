@@ -96,6 +96,25 @@ export const updateEmployeeSchema = z.object({
   biometricAttendanceEnabled: z.boolean().optional(),
   isOfferAccepted: z.boolean().optional(),
   ctc: z.number().optional(),
+  salaryType: z.string().optional(),
+  salaryStructureId: z.string().optional(),
+  employerPF: z.string().optional(),
+  employerPFIncluded: z.boolean().optional(),
+  employerESI: z.string().optional(),
+  employerESIIncluded: z.boolean().optional(),
+  employerEDLI: z.string().optional(),
+  employerLWF: z.string().optional(),
+  employeePF: z.string().optional(),
+  employeeESI: z.string().optional(),
+  employeePT: z.string().optional(),
+  employeeLWF: z.string().optional(),
+  employeeTDS: z.string().optional(),
+  customDeductions: z.array(z.object({
+    name: z.string(),
+    calculation: z.string().optional(),
+    amount: z.number().optional()
+  })).optional(),
+  salaryEffectiveDate: z.string().optional(),
   salary: salarySchema.partial().optional(),
   bankDetails: bankDetailsSchema.optional(),
   address: addressSchema.optional(),
@@ -123,6 +142,10 @@ export const listEmployeesQuerySchema = z.object({
     .enum(["full-time", "part-time", "contract", "intern"])
     .optional(),
   isActive: z
+    .string()
+    .transform((v) => v === "true")
+    .optional(),
+  isOfferAccepted: z
     .string()
     .transform((v) => v === "true")
     .optional(),

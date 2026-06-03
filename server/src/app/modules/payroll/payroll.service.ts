@@ -5,6 +5,8 @@ import Leave from "../leave/leave.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
+import SalaryStructure from "./salaryStructure.model";
+import { SalaryStructureService } from "./salaryStructure.service";
 
 export class PayrollService {
   /* =============================
@@ -14,7 +16,8 @@ export class PayrollService {
     employeeId: Types.ObjectId,
     month: number,
     year: number,
-    generatedBy: Types.ObjectId
+    generatedBy: Types.ObjectId,
+    salaryStructureId?: string
   ) {
     const employee = await Employee.findById(employeeId);
     if (!employee) {
@@ -98,28 +101,53 @@ export class PayrollService {
 
     const totalWorkingDays = payPeriodEnd.getDate();
 
-    // Calculate salary components
-    const basicSalary = employee.basicSalary || 0;
-    const hra = Math.round(basicSalary * 0.4); // 40% of basic
-    const da = Math.round(basicSalary * 0.1); // 10% of basic
-    const conveyanceAllowance = 1600;
-    const medicalAllowance = 1250;
-    const specialAllowance = Math.round(basicSalary * 0.15);
+    // --- Fetch Salary Structure ---
+    let structure = null;
+    if (salaryStructureId) {
+      structure = await SalaryStructure.findById(salaryStructureId).lean();
+    }
+    if (!structure) {
+      structure = await SalaryStructureService.getDefaultForCompany(employee.company as Types.ObjectId);
+    }
 
-    const grossEarnings =
-      basicSalary +
-      hra +
-      da +
-      conveyanceAllowance +
-      medicalAllowance +
-      specialAllowance;
+    // Calculate salary components using structure (or fallback defaults)
+    let basicSalary = employee.basicSalary || employee.salary?.basic || 0;
 
-    // Deductions
-    const pf = Math.round(basicSalary * 0.12); // 12% of basic
-    const esi = basicSalary <= 21000 ? Math.round(grossEarnings * 0.0075) : 0; // ESI only for salary <= 21000
-    const professionalTax = grossEarnings > 15000 ? 200 : 0;
+    // If Annual CTC is defined, calculate basicSalary from CTC dynamically
+    if (employee.ctc && employee.ctc > 0) {
+      const monthlyCTC = employee.ctc / 12;
 
-    const totalDeductions = pf + esi + professionalTax;
+      // Extract structure values (HRA, DA, Special treated as fixed Rupees)
+      const hraFixed        = structure?.hraPercent             ?? 6000;
+      const daFixed         = structure?.daPercent              ?? 1500;
+      const specialFixed    = structure?.specialAllowancePercent ?? 2250;
+      const conveyance      = structure?.conveyanceAllowance     ?? 1600;
+      const medical         = structure?.medicalAllowance        ?? 1250;
+      const otherAllowances = structure?.otherAllowances         ?? 0;
+
+      const totalFixed = conveyance + medical + otherAllowances + hraFixed + daFixed + specialFixed;
+
+      // Deduce basicSalary so that Gross Earnings matches monthlyCTC
+      basicSalary = Math.max(0, Math.round(monthlyCTC - totalFixed));
+    }
+
+    const components = SalaryStructureService.calculateComponents(basicSalary, structure);
+
+    const {
+      hra,
+      da,
+      conveyanceAllowance,
+      medicalAllowance,
+      specialAllowance,
+      otherAllowances,
+      grossEarnings,
+      pf,
+      esi,
+      professionalTax,
+      tds,
+    } = components;
+
+    const totalDeductions = pf + esi + professionalTax + tds;
 
     // Calculate per day salary and apply LOP
     const perDaySalary = grossEarnings / totalWorkingDays;
@@ -149,7 +177,7 @@ export class PayrollService {
       pf,
       esi,
       professionalTax,
-      tds: 0,
+      tds,
       loanDeduction: 0,
       advanceDeduction: 0,
       otherDeductions: lopDeduction,
@@ -181,7 +209,14 @@ export class PayrollService {
 
     const payrolls = await Payroll.find(filter)
       .select("-__v")
-      .populate("employee", "employeeId firstName lastName email")
+      .populate({
+        path: "employee",
+        select: "employeeId firstName lastName email department designation",
+        populate: [
+          { path: "department", select: "name code" },
+          { path: "designation", select: "title code" }
+        ]
+      })
       .populate("company", "name code")
       .populate("generatedBy", "name email")
       .limit(limit)
@@ -205,7 +240,14 @@ export class PayrollService {
   static async getPayrollById(_id: string | Types.ObjectId) {
     const payroll = await Payroll.findById(_id)
       .select("-__v")
-      .populate("employee", "employeeId firstName lastName email phone bankName accountNumber ifscCode")
+      .populate({
+        path: "employee",
+        select: "employeeId firstName lastName email phone bankName accountNumber ifscCode department designation",
+        populate: [
+          { path: "department", select: "name code" },
+          { path: "designation", select: "title code" }
+        ]
+      })
       .populate("company", "name code address")
       .populate("generatedBy", "name email")
       .populate("approvedBy", "name email")
@@ -334,6 +376,27 @@ export class PayrollService {
   }
 
   /* =============================
+          DELETE PAYROLL
+     ============================= */
+  static async deletePayroll(_id: string | Types.ObjectId, companyId: Types.ObjectId) {
+    const payroll = await Payroll.findOne({
+      _id: new Types.ObjectId(_id.toString()),
+      company: companyId,
+    });
+
+    if (!payroll) {
+      throw new AppError(
+        HttpStatusCode.NotFound,
+        "Request Failed",
+        "Payroll not found!"
+      );
+    }
+
+    await Payroll.findByIdAndDelete(payroll._id);
+    return { deleted: true };
+  }
+
+  /* =============================
           GET EMPLOYEE PAYSLIPS
      ============================= */
   static async getEmployeePayslips(
@@ -408,15 +471,20 @@ export class PayrollService {
     month: number,
     year: number,
     generatedBy: Types.ObjectId,
-    branchId?: Types.ObjectId
+    branchId?: Types.ObjectId,
+    salaryStructureId?: string,
+    employeeIds?: string[]
   ) {
     const filter: Record<string, any> = {
       company: companyId,
       isActive: true,
       isDeleted: false,
-      employmentStatus: "Active",
+      isOfferAccepted: true,
     };
     if (branchId) filter.branch = branchId;
+    if (employeeIds && employeeIds.length > 0) {
+      filter._id = { $in: employeeIds.map(id => new Types.ObjectId(id)) };
+    }
 
     const employees = await Employee.find(filter).lean();
 
@@ -441,7 +509,7 @@ export class PayrollService {
           continue;
         }
 
-        await this.generatePayroll(employee._id, month, year, generatedBy);
+        await this.generatePayroll(employee._id, month, year, generatedBy, salaryStructureId);
         results.success++;
       } catch (error: any) {
         results.failed++;

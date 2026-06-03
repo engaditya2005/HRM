@@ -381,6 +381,22 @@ export interface Employee {
     country?: string;
   };
   isActive: boolean;
+  ctc?: number;
+  salaryType?: string;
+  salaryStructureId?: string;
+  employerPF?: string;
+  employerPFIncluded?: boolean;
+  employerESI?: string;
+  employerESIIncluded?: boolean;
+  employerEDLI?: string;
+  employerLWF?: string;
+  employeePF?: string;
+  employeeESI?: string;
+  employeePT?: string;
+  employeeLWF?: string;
+  employeeTDS?: string;
+  customDeductions?: { name: string; calculation: string; amount: number }[];
+  salaryEffectiveDate?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -604,6 +620,31 @@ export interface Payroll {
   paymentDate?: string;
   transactionId?: string;
   createdAt: string;
+}
+
+// SalaryStructure type
+export interface SalaryStructure {
+  _id: string;
+  name: string;
+  company: EntityRef<Company>;
+  branch?: EntityRef<Branch>;
+  hraPercent: number;
+  daPercent: number;
+  specialAllowancePercent: number;
+  conveyanceAllowance: number;
+  medicalAllowance: number;
+  otherAllowances: number;
+  pfPercent: number;
+  esiPercent: number;
+  esiThreshold: number;
+  professionalTax: number;
+  tds: number;
+  isDefault: boolean;
+  isActive: boolean;
+  description?: string;
+  createdBy?: EntityRef<User>;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // User types

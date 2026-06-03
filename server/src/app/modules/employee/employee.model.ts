@@ -180,6 +180,69 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       default: 0,
       min: 0,
     },
+    salaryType: {
+      type: String,
+      default: "Per Month",
+    },
+    salaryStructureId: {
+      type: Schema.Types.ObjectId,
+      ref: "SalaryStructure",
+    },
+    employerPF: {
+      type: String,
+      default: "12% Variable",
+    },
+    employerPFIncluded: {
+      type: Boolean,
+      default: true,
+    },
+    employerESI: {
+      type: String,
+      default: "3.25% Variable",
+    },
+    employerESIIncluded: {
+      type: Boolean,
+      default: true,
+    },
+    employerEDLI: {
+      type: String,
+      default: "None",
+    },
+    employerLWF: {
+      type: String,
+      default: "None",
+    },
+    employeePF: {
+      type: String,
+      default: "12% Variable",
+    },
+    employeeESI: {
+      type: String,
+      default: "0.75% Variable",
+    },
+    employeePT: {
+      type: String,
+      default: "None",
+    },
+    employeeLWF: {
+      type: String,
+      default: "None",
+    },
+    employeeTDS: {
+      type: String,
+      default: "None",
+    },
+    customDeductions: [
+      {
+        name: { type: String, required: true },
+        calculation: { type: String, default: "Fixed Amount" },
+        amount: { type: Number, default: 0 }
+      }
+    ],
+    salaryEffectiveDate: {
+      type: String,
+      default: "",
+    },
     bankDetails: { type: bankDetailsSubSchema },
     bankName: { type: String, trim: true },
     accountNumber: { type: String, trim: true },

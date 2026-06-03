@@ -1,0 +1,2273 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Plus, Pencil, Trash2, Star, Check, ChevronDown, ChevronUp, IndianRupee,
+  Users, Search, ShieldAlert, FileText
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Button, Card, Modal, Input } from '../../components/ui';
+import type { SalaryStructure, Employee } from '../../types';
+import { useApiClient } from '../../hooks/useApiClient';
+import { useAuthStore } from '../../store/authStore';
+
+const DEFAULT_FORM = {
+  name: '', description: '',
+  hraPercent: 6000, daPercent: 1500, specialAllowancePercent: 2250,
+  conveyanceAllowance: 1600, medicalAllowance: 1250, otherAllowances: 0,
+  pfPercent: 12, esiPercent: 0.75, esiThreshold: 21000,
+  professionalTax: 200, tds: 0,
+  isDefault: false, isActive: true,
+};
+
+const INDIAN_STATES = [
+  'None',
+  'Andhra Pradesh',
+  'Assam',
+  'Bihar',
+  'Chandigarh',
+  'Chhattisgarh',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'West Bengal'
+];
+
+const LWF_STATE_RULES: Record<string, { employee: number; employer: number }> = {
+  'None': { employee: 0, employer: 0 },
+  'Andhra Pradesh': { employee: 2.50, employer: 5.83 },
+  'Telangana': { employee: 0.17, employer: 0.42 },
+  'Maharashtra': { employee: 4.17, employer: 12.50 },
+  'Karnataka': { employee: 4.17, employer: 8.33 },
+  'Delhi': { employee: 0.75, employer: 2.25 },
+  'Haryana': { employee: 25.00, employer: 50.00 },
+  'Gujarat': { employee: 1.00, employer: 2.00 },
+  'Tamil Nadu': { employee: 1.67, employer: 3.33 },
+  'Madhya Pradesh': { employee: 0.83, employer: 2.50 },
+  'West Bengal': { employee: 0.50, employer: 1.50 },
+  'Kerala': { employee: 1.67, employer: 1.67 },
+  'Goa': { employee: 10.00, employer: 30.00 },
+  'Odisha': { employee: 10.00, employer: 20.00 },
+  'Punjab': { employee: 5.00, employer: 20.00 },
+  'Chandigarh': { employee: 5.00, employer: 20.00 },
+};
+
+const PT_STATES = [
+  'Andhra Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Gujarat',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Odisha',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'West Bengal'
+];
+
+type FormState = typeof DEFAULT_FORM;
+
+export default function SalaryStructurePage() {
+  const api = useApiClient();
+  const { hasRole } = useAuthStore();
+  const canEdit = hasRole('SUPER_ADMIN', 'ADMIN');
+
+  // Routing hooks
+  const { employeeId } = useParams<{ employeeId?: string }>();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') as 'structures' | 'assignments') || 'structures';
+
+  // Tabs
+  const [activeTab, setActiveTab] = useState<'structures' | 'assignments'>(initialTab);
+
+  const handleTabChange = (tab: 'structures' | 'assignments') => {
+    setActiveTab(tab);
+    setSearchParams({ tab });
+  };
+
+  // Structures State
+  const [structures, setStructures] = useState<SalaryStructure[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [modal, setModal] = useState<'create' | 'edit' | null>(null);
+  const [selected, setSelected] = useState<SalaryStructure | null>(null);
+  const [form, setForm] = useState<FormState>(DEFAULT_FORM);
+  const [saving, setSaving] = useState(false);
+  const [deleteModal, setDeleteModal] = useState<SalaryStructure | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Employee Assignment State
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [showDeductionsDropdown, setShowDeductionsDropdown] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [pickerYear, setPickerYear] = useState(new Date().getFullYear());
+
+  // Assignment Form State
+  const [assignForm, setAssignForm] = useState({
+    salaryType: 'Per Month',
+    salaryStructureId: '',
+    ctc: 0,
+    employerPF: '12% Variable',
+    employerPFIncluded: true,
+    employerESI: '3.25% Variable',
+    employerESIIncluded: true,
+    employerEDLI: 'None',
+    employerLWF: 'None',
+    employeePF: '12% Variable',
+    employeeESI: '0.75% Variable',
+    employeePT: 'None',
+    employeeLWF: 'None',
+    employeeTDS: 'None',
+    customDeductions: [] as { name: string; calculation: string; amount: number }[],
+    salaryEffectiveDate: new Date().toISOString().slice(0, 7), // e.g. "2026-06"
+    customSalary: {
+      basic: 0,
+      hra: 0,
+      conveyance: 0,
+      medical: 0,
+      special: 0,
+      other: 0
+    }
+  });
+
+  const fetchStructures = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await api.get('/payroll/salary-structure');
+      const data = res.data?.data ?? [];
+      setStructures(Array.isArray(data) ? data : []);
+    } catch { toast.error('Failed to fetch salary structures'); }
+    finally { setIsLoading(false); }
+  }, [api]);
+
+  const fetchEmployees = useCallback(async () => {
+    setEmployeesLoading(true);
+    try {
+      const res = await api.get('/employees?isOfferAccepted=true&limit=100');
+      const data = res.data?.data?.data ?? res.data?.data ?? [];
+      setEmployees(Array.isArray(data) ? data : []);
+    } catch {
+      toast.error('Failed to fetch employees list');
+    } finally {
+      setEmployeesLoading(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    fetchStructures();
+  }, [fetchStructures]);
+
+  // Handle URL parameter based assignment initialization
+  useEffect(() => {
+    if (employeeId) {
+      const loadEmployeeForAssignment = async () => {
+        try {
+          // If structures are not loaded, fetch them first
+          let currentStructures = structures;
+          if (structures.length === 0) {
+            const structRes = await api.get('/payroll/salary-structure');
+            const structData = structRes.data?.data ?? [];
+            setStructures(Array.isArray(structData) ? structData : []);
+            currentStructures = structData;
+          }
+
+          const res = await api.get(`/employees/${employeeId}`);
+          const emp = res.data?.data;
+          if (emp) {
+            setSelectedEmployee(emp);
+            const effDate = emp.salaryEffectiveDate || new Date().toISOString().slice(0, 7);
+            const effYear = parseInt(effDate.split('-')[0]) || new Date().getFullYear();
+            setPickerYear(effYear);
+
+            const structId = emp.salaryStructureId || 'custom';
+            
+            // Calculate mock values
+            const mockCalc = calc(
+              Math.round((emp.ctc || 0) / 12),
+              emp.salaryStructureId || currentStructures[0]?._id || '',
+              emp.employerPF || '12% Variable',
+              emp.employeePF || '12% Variable',
+              emp.employerESI || '3.25% Variable',
+              emp.employeeESI || '0.75% Variable',
+              emp.employerEDLI || 'None',
+              emp.employerPFIncluded !== false,
+              emp.employerESIIncluded !== false,
+              emp.employerLWF || 'None',
+              emp.employeeLWF || 'None',
+              emp.employeePT || 'None'
+            );
+
+            const customSalary = {
+              basic: emp.salary?.basic || mockCalc.basic || 0,
+              hra: emp.salary?.hra || mockCalc.hra || 0,
+              conveyance: emp.salary?.conveyance || mockCalc.conveyance || 0,
+              medical: emp.salary?.medical || mockCalc.medical || 0,
+              special: emp.salary?.special || mockCalc.special || 0,
+              other: (emp.salary as any)?.other || (mockCalc as any).other || 0
+            };
+
+            setAssignForm({
+              salaryType: emp.salaryType || 'Per Month',
+              salaryStructureId: structId,
+              ctc: Math.round((emp.ctc || 0) / 12),
+              employerPF: emp.employerPF || '12% Variable',
+              employerPFIncluded: emp.employerPFIncluded !== false,
+              employerESI: emp.employerESI || '3.25% Variable',
+              employerESIIncluded: emp.employerESIIncluded !== false,
+              employerEDLI: emp.employerEDLI || 'None',
+              employerLWF: emp.employerLWF || 'None',
+              employeePF: emp.employeePF || '12% Variable',
+              employeeESI: emp.employeeESI || '0.75% Variable',
+              employeePT: emp.employeePT || 'None',
+              employeeLWF: emp.employeeLWF || 'None',
+              employeeTDS: emp.employeeTDS || 'None',
+              customDeductions: emp.customDeductions || [],
+              salaryEffectiveDate: effDate,
+              customSalary
+            });
+          } else {
+            toast.error('Employee not found');
+            navigate('/payroll/salary-structure?tab=assignments');
+          }
+        } catch (err) {
+          toast.error('Failed to load employee details');
+          navigate('/payroll/salary-structure?tab=assignments');
+        }
+      };
+      loadEmployeeForAssignment();
+    } else {
+      setSelectedEmployee(null);
+    }
+  }, [employeeId, api, navigate]);
+
+  useEffect(() => {
+    if (activeTab === 'assignments') {
+      fetchEmployees();
+    }
+  }, [activeTab, fetchEmployees]);
+
+  const openCreate = () => {
+    setForm(DEFAULT_FORM);
+    setSelected(null);
+    setModal('create');
+  };
+
+  const openEdit = (s: SalaryStructure) => {
+    setSelected(s);
+    setForm({
+      name: s.name,
+      description: s.description || '',
+      hraPercent: s.hraPercent,
+      daPercent: s.daPercent,
+      specialAllowancePercent: s.specialAllowancePercent,
+      conveyanceAllowance: s.conveyanceAllowance,
+      medicalAllowance: s.medicalAllowance,
+      otherAllowances: s.otherAllowances,
+      pfPercent: s.pfPercent,
+      esiPercent: s.esiPercent,
+      esiThreshold: s.esiThreshold,
+      professionalTax: s.professionalTax,
+      tds: s.tds,
+      isDefault: s.isDefault,
+      isActive: s.isActive,
+    });
+    setModal('edit');
+  };
+
+  const handleSave = async () => {
+    if (!form.name.trim()) { toast.error('Name is required'); return; }
+    setSaving(true);
+    try {
+      if (modal === 'create') {
+        await api.post('/payroll/salary-structure', form);
+        toast.success('Salary structure created!');
+      } else {
+        await api.put(`/payroll/salary-structure/${selected?._id}`, form);
+        toast.success('Updated successfully!');
+      }
+      setModal(null);
+      fetchStructures();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'Failed to save');
+    } finally { setSaving(false); }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteModal) return;
+    try {
+      await api.delete(`/payroll/salary-structure/${deleteModal._id}`);
+      toast.success('Deleted!');
+      setDeleteModal(null);
+      fetchStructures();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'Cannot delete');
+    }
+  };
+
+  // Live calculation utility for a custom CTC configuration
+  const calc = (
+    ctcVal: number,
+    structId: string,
+    employerPF: string,
+    employeePF: string,
+    employerESI: string,
+    employeeESI: string,
+    employerEDLI: string,
+    pfInc: boolean,
+    esiInc: boolean,
+    employerLWFState: string = 'None',
+    employeeLWFState: string = 'None',
+    employeePTState: string = 'None',
+    customDeductions: { name: string; calculation: string; amount: number }[] = []
+  ) => {
+    const monthlyCTC = Math.round(ctcVal) || 0;
+    const s = structures.find(x => x._id === structId) || structures[0] || DEFAULT_FORM;
+
+    // Fixed values (HRA, DA, Special treated as fixed Rupees)
+    const hra = s.hraPercent || 0;
+    const da = s.daPercent || 0;
+    const special = s.specialAllowancePercent || 0;
+    const conveyance = s.conveyanceAllowance || 1600;
+    const medical = s.medicalAllowance || 1250;
+    const other = s.otherAllowances || 0;
+
+    // Lookup dynamic state-wise LWF rates
+    const empLwf = LWF_STATE_RULES[employeeLWFState] || { employee: 0, employer: 0 };
+    const employeeLWFVal = empLwf.employee;
+    const employerLWFVal = LWF_STATE_RULES[employerLWFState]?.employer || 0;
+    const ptVal = (employeePTState && PT_STATES.includes(employeePTState)) ? 200 : 0;
+
+    const totalFixed = conveyance + medical + other + hra + da + special;
+    
+    // Incorporate ESI inclusion logic to utilize esiInc variable safely
+    let estimatedESI = 0;
+    if (employerESI === '3.25% Variable' && esiInc && monthlyCTC <= 21000) {
+      estimatedESI = Math.round(monthlyCTC * 0.0325);
+    }
+
+    // Estimate basic salary factoring in employer PF and EDLI
+    let basic = 0;
+    // Assume basic limit is 15000 for under-cap check
+    const basic_under = Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / (pfInc && employerPF === '12% Variable' ? 1.12 : (pfInc && employerPF === '₹1800 Limit' ? 1.12 : 1)));
+    
+    if (pfInc && employerPF === '₹1800 Limit' && basic_under > 15000) {
+      let capPF = 1800;
+      let capEDLI = 0;
+      if (employerEDLI === '1% Variable') capEDLI = 150;
+      else if (employerEDLI === '0.5% Variable') capEDLI = 75;
+      basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal - capPF - capEDLI)));
+    } else {
+      let factor = 1;
+      if (pfInc) {
+        if (employerPF === '12% Variable' || employerPF === '₹1800 Limit') {
+          factor += 0.12;
+        }
+      }
+      if (employerEDLI === '1% Variable') {
+        factor += 0.01;
+      } else if (employerEDLI === '0.5% Variable') {
+        factor += 0.005;
+      }
+      basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / factor));
+    }
+
+    const employerPFVal = employerPF === '12% Variable'
+      ? Math.round(basic * 0.12)
+      : employerPF === '₹1800 Limit'
+        ? Math.min(1800, Math.round(basic * 0.12))
+        : 0;
+
+    const employeePFVal = employeePF === '12% Variable'
+      ? Math.round(basic * 0.12)
+      : employeePF === '₹1800 Limit'
+        ? Math.min(1800, Math.round(basic * 0.12))
+        : 0;
+
+    const gross = basic + hra + da + conveyance + medical + other + special;
+    
+    const employerESIVal = (employerESI === '3.25% Variable' && gross <= 21000) ? Math.round(gross * 0.0325) : 0;
+    const employeeESIVal = (employeeESI === '0.75% Variable' && gross <= 21000) ? Math.round(gross * 0.0075) : 0;
+
+    const employerEDLIVal = employerEDLI === '1% Variable'
+      ? Math.min(150, Math.round(basic * 0.01))
+      : employerEDLI === '0.5% Variable'
+        ? Math.min(75, Math.round(basic * 0.005))
+        : 0;
+
+    const customDeductionsSum = customDeductions.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+    const totalDeductions = employeePFVal + employeeESIVal + employeeLWFVal + ptVal + customDeductionsSum;
+    const net = gross - totalDeductions;
+
+    return {
+      basic, hra, da, conveyance, medical, other, special, gross,
+      employerPFVal, employeePFVal, employerESIVal, employeeESIVal,
+      employerLWFVal, employeeLWFVal, employerEDLIVal, ptVal, net, ctc: monthlyCTC
+    };
+  };
+
+
+
+  const handleSaveAssignment = async () => {
+    if (!selectedEmployee) return;
+
+    // Validate custom deductions
+    for (let i = 0; i < assignForm.customDeductions.length; i++) {
+      if (!assignForm.customDeductions[i].name.trim()) {
+        toast.error(`Please enter a name for deduction #${i + 1}`);
+        return;
+      }
+    }
+
+    setSaving(true);
+    try {
+      const computed = getLiveCalc();
+
+      const payload = {
+        ...assignForm,
+        ctc: (assignForm.salaryStructureId === 'custom' ? (computed.ctc || 0) : assignForm.ctc) * 12,
+        salaryStructureId: assignForm.salaryStructureId,
+        basicSalary: computed.basic,
+        salary: {
+          basic: computed.basic,
+          hra: computed.hra,
+          conveyance: computed.conveyance,
+          medical: computed.medical,
+          special: computed.special,
+          gross: computed.gross
+        }
+      };
+
+      await api.patch(`/employees/${selectedEmployee._id}`, payload);
+      toast.success('Employee salary & compliance configurations updated!');
+      if (employeeId) {
+        navigate('/payroll/salary-structure?tab=assignments');
+      } else {
+        setSelectedEmployee(null);
+        fetchEmployees();
+      }
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'Failed to update employee salary details');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Preview calculation
+  const previewBasic = 30000;
+  const preview = {
+    hra: form.hraPercent || 0,
+    da: form.daPercent || 0,
+    special: form.specialAllowancePercent || 0,
+    gross: 0, pf: 0, esi: 0,
+  };
+  preview.gross = previewBasic + preview.hra + preview.da + form.conveyanceAllowance + form.medicalAllowance + preview.special + form.otherAllowances;
+  preview.pf = Math.round(previewBasic * form.pfPercent / 100);
+  preview.esi = preview.gross <= form.esiThreshold ? Math.round(preview.gross * form.esiPercent / 100) : 0;
+  const previewNet = preview.gross - preview.pf - preview.esi - form.professionalTax - form.tds;
+
+  const F = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+
+  const formatMonthDisplay = (dateStr: string) => {
+    if (!dateStr) return '';
+    const [year, month] = dateStr.split('-');
+    const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const mIndex = parseInt(month) - 1;
+    return `${monthsShort[mIndex] || month} ${year}`;
+  };
+
+  const filteredEmployees = employees.filter(emp => {
+    const fullName = `${emp.firstName} ${emp.lastName}`.toLowerCase();
+    const dept = typeof emp.department === 'object' ? (emp.department as any)?.name?.toLowerCase() || '' : '';
+    return fullName.includes(searchQuery.toLowerCase()) || dept.includes(searchQuery.toLowerCase());
+  });
+
+  const getLiveCalc = () => {
+    if (assignForm.salaryStructureId === 'custom') {
+      const basic = assignForm.customSalary?.basic || 0;
+      const hra = assignForm.customSalary?.hra || 0;
+      const conveyance = assignForm.customSalary?.conveyance || 0;
+      const medical = assignForm.customSalary?.medical || 0;
+      const other = assignForm.customSalary?.other || 0;
+      const special = assignForm.customSalary?.special || 0;
+      const gross = basic + hra + conveyance + medical + other + special;
+
+      const employerPFVal = assignForm.employerPF === '12% Variable'
+        ? Math.round(basic * 0.12)
+        : assignForm.employerPF === '₹1800 Limit'
+          ? Math.min(1800, Math.round(basic * 0.12))
+          : 0;
+
+      const employeePFVal = assignForm.employeePF === '12% Variable'
+        ? Math.round(basic * 0.12)
+        : assignForm.employeePF === '₹1800 Limit'
+          ? Math.min(1800, Math.round(basic * 0.12))
+          : 0;
+
+      const employerESIVal = (assignForm.employerESI === '3.25% Variable' && gross <= 21000) ? Math.round(gross * 0.0325) : 0;
+      const employeeESIVal = (assignForm.employeeESI === '0.75% Variable' && gross <= 21000) ? Math.round(gross * 0.0075) : 0;
+
+      const employerEDLIVal = assignForm.employerEDLI === '1% Variable'
+        ? Math.min(150, Math.round(basic * 0.01))
+        : assignForm.employerEDLI === '0.5% Variable'
+          ? Math.min(75, Math.round(basic * 0.005))
+          : 0;
+
+      const employeeLWFVal = LWF_STATE_RULES[assignForm.employeeLWF]?.employee || 0;
+      const employerLWFVal = LWF_STATE_RULES[assignForm.employerLWF]?.employer || 0;
+      const ptVal = (assignForm.employeePT && PT_STATES.includes(assignForm.employeePT)) ? 200 : 0;
+
+      const customDeductionsSum = assignForm.customDeductions.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+      const totalDeductions = employeePFVal + employeeESIVal + employeeLWFVal + ptVal + customDeductionsSum;
+      const net = gross - totalDeductions;
+
+      const ctc = gross + (assignForm.employerPFIncluded ? employerPFVal : 0) + (assignForm.employerESIIncluded ? employerESIVal : 0) + employerLWFVal + employerEDLIVal;
+
+      return {
+        basic, hra, da: 0, conveyance, medical, other, special, gross,
+        employerPFVal, employeePFVal, employerESIVal, employeeESIVal,
+        employerLWFVal, employeeLWFVal, employerEDLIVal, ptVal, net, ctc
+      };
+    } else {
+      return calc(
+        assignForm.ctc,
+        assignForm.salaryStructureId,
+        assignForm.employerPF,
+        assignForm.employeePF,
+        assignForm.employerESI,
+        assignForm.employeeESI,
+        assignForm.employerEDLI,
+        assignForm.employerPFIncluded,
+        assignForm.employerESIIncluded,
+        assignForm.employerLWF,
+      );
+    }
+  };
+
+  const liveCalc = getLiveCalc();
+
+  if (employeeId) {
+    if (!selectedEmployee) {
+      return (
+        <div className="flex items-center justify-center min-h-[50vh]">
+          <div className="text-center space-y-3">
+            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-sm text-muted-foreground font-medium">Loading employee details...</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-6 max-w-[1500px] mx-auto animate-fadeIn pb-12">
+        {/* Header Bar */}
+        <div className="flex items-center justify-between pb-4 border-b border-border/40">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate('/payroll/salary-structure?tab=assignments')}
+              className="p-2 hover:bg-muted rounded-xl transition-all border border-border/80 text-muted-foreground hover:text-foreground flex items-center justify-center"
+            >
+              <ChevronDown className="w-5 h-5 rotate-90" />
+            </button>
+            <div>
+              <h1 className="text-xl font-bold text-foreground">Salary Details</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {(selectedEmployee?.designation as any)?.title || 'Staff'} • {(selectedEmployee?.department as any)?.name || 'HR'}
+              </p>
+            </div>
+          </div>
+          <div>
+            <Button onClick={handleSaveAssignment} isLoading={saving} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 font-semibold py-2">
+              Update Details
+            </Button>
+          </div>
+        </div>
+
+        {/* Flat Single Page Layout Box */}
+        <Card className="p-6 border border-border/70 bg-card shadow-sm rounded-2xl space-y-6">
+          {/* Parameters Row */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pb-6 border-b border-border/40">
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1.5">Effective Date of Change</label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDatePicker(!showDatePicker);
+                    const curYear = parseInt(assignForm.salaryEffectiveDate.split('-')[0]) || new Date().getFullYear();
+                    setPickerYear(curYear);
+                  }}
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 flex justify-between items-center text-foreground font-medium transition-all hover:border-primary/40"
+                >
+                  <span>{formatMonthDisplay(assignForm.salaryEffectiveDate)}</span>
+                  <span className="text-muted-foreground text-xs">📅</span>
+                </button>
+
+                {showDatePicker && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setShowDatePicker(false)} />
+                    <div className="absolute left-0 mt-1.5 w-64 bg-background border border-border rounded-xl shadow-xl z-50 p-3">
+                      <div className="flex justify-between items-center pb-2 border-b border-border/40 mb-2">
+                        <button
+                          type="button"
+                          onClick={() => setPickerYear(y => y - 1)}
+                          className="p-1 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground font-bold transition-all text-xs"
+                        >
+                          &lt;&lt;
+                        </button>
+                        <span className="text-sm font-bold text-foreground">{pickerYear}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPickerYear(y => y + 1)}
+                          className="p-1 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground font-bold transition-all text-xs"
+                        >
+                          &gt;&gt;
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { name: 'Jan', val: '01' },
+                          { name: 'Feb', val: '02' },
+                          { name: 'Mar', val: '03' },
+                          { name: 'Apr', val: '04' },
+                          { name: 'May', val: '05' },
+                          { name: 'Jun', val: '06' },
+                          { name: 'Jul', val: '07' },
+                          { name: 'Aug', val: '08' },
+                          { name: 'Sep', val: '09' },
+                          { name: 'Oct', val: '10' },
+                          { name: 'Nov', val: '11' },
+                          { name: 'Dec', val: '12' }
+                        ].map((m) => {
+                          const isSelected = assignForm.salaryEffectiveDate === `${pickerYear}-${m.val}`;
+                          return (
+                            <button
+                              key={m.val}
+                              type="button"
+                              onClick={() => {
+                                setAssignForm(f => ({ ...f, salaryEffectiveDate: `${pickerYear}-${m.val}` }));
+                                setShowDatePicker(false);
+                              }}
+                              className={`py-2 text-xs font-semibold rounded-lg transition-all ${
+                                isSelected
+                                  ? 'bg-primary text-primary-foreground shadow-sm'
+                                  : 'hover:bg-muted text-foreground'
+                              }`}
+                            >
+                              {m.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1.5">Salary type</label>
+              <select
+                value={assignForm.salaryType}
+                onChange={(e) => setAssignForm(f => ({ ...f, salaryType: e.target.value }))}
+                className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                <option value="Per Month">Per Month</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1.5">Salary structure</label>
+              <select
+                value={assignForm.salaryStructureId}
+                onChange={(e) => setAssignForm(f => ({ ...f, salaryStructureId: e.target.value }))}
+                className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 font-medium"
+              >
+                {structures.map(s => (
+                  <option key={s._id} value={s._id}>{s.name}</option>
+                ))}
+                <option value="custom">Custom Structure</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1.5">CTC Amount</label>
+              <div className="relative">
+                <span className="absolute left-3 top-2 text-sm text-muted-foreground font-semibold">₹</span>
+                <input
+                  type="number"
+                  placeholder="e.g. 51975"
+                  value={assignForm.salaryStructureId === 'custom' ? Math.round(liveCalc.ctc) : assignForm.ctc}
+                  onChange={(e) => setAssignForm(f => ({ ...f, ctc: +e.target.value }))}
+                  disabled={assignForm.salaryStructureId === 'custom'}
+                  className="w-full pl-7 pr-3 py-2 border border-border bg-background rounded-xl text-sm font-bold text-foreground focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:bg-muted/30 disabled:cursor-not-allowed"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Earnings Table Header Banner */}
+          <div className="space-y-3">
+            <div className="bg-muted/40 border-y border-border/30 px-4 py-2 flex items-center">
+              <span className="text-xs font-bold text-foreground tracking-wider uppercase">Earnings</span>
+            </div>
+            
+            {/* Headers row */}
+            <div className="grid grid-cols-12 gap-4 px-4 py-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+              <div className="col-span-5">Heads</div>
+              <div className="col-span-4 text-center">Calculation</div>
+              <div className="col-span-3 text-right">Amount</div>
+            </div>
+
+            {/* Earnings Component Rows */}
+            <div className="space-y-1">
+              {[
+                { label: 'Basic', key: 'basic', value: liveCalc.basic, customKey: 'basic' },
+                { label: 'HRA', key: 'hra', value: liveCalc.hra, customKey: 'hra' },
+                { label: 'Travel Allowance', key: 'conveyance', value: liveCalc.conveyance, customKey: 'conveyance' },
+                { label: 'Medical Allowance', key: 'medical', value: liveCalc.medical, customKey: 'medical' },
+                { label: 'Special Allowance', key: 'special', value: liveCalc.special, customKey: 'special' },
+                { label: 'Other Allowance', key: 'other', value: liveCalc.other, customKey: 'other' }
+              ].map((item) => (
+                <div key={item.label} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-5 text-sm font-medium text-foreground">{item.label}</div>
+                  <div className="col-span-4 flex justify-center">
+                    <select disabled className="w-48 px-3 py-1.5 border border-border/50 bg-muted/20 rounded-lg text-xs cursor-not-allowed text-muted-foreground text-center">
+                      <option>On Attendance</option>
+                    </select>
+                  </div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      {assignForm.salaryStructureId === 'custom' ? (
+                        <input
+                          type="number"
+                          value={(assignForm.customSalary as any)[item.customKey] || ''}
+                          onChange={(e) => {
+                            const val = +e.target.value;
+                            setAssignForm(f => ({
+                              ...f,
+                              customSalary: { ...f.customSalary, [item.customKey]: val }
+                            }));
+                          }}
+                          className="w-full pl-7 pr-3 py-1.5 border border-border bg-background rounded-lg text-sm text-right font-semibold focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                        />
+                      ) : (
+                        <input type="text" disabled value={item.value} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              
+              {/* Dummy Add Allowance Link matching second screenshot */}
+              <div className="px-4 py-2">
+                <button type="button" className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors flex items-center gap-1">
+                  + Add Allowance
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Compliances Section Banner */}
+          <div className="space-y-4 pt-4">
+            <div className="bg-muted/40 border-y border-border/30 px-4 py-2 flex items-center">
+              <span className="text-xs font-bold text-foreground tracking-wider uppercase">Compliances</span>
+            </div>
+
+            {/* Unified Compliances layout stacked vertically */}
+            <div className="space-y-8 px-4">
+              
+              {/* Employer Contributions Table */}
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-4 text-xs font-bold text-muted-foreground uppercase tracking-wider pb-2 border-b border-border/20">
+                  <div className="col-span-4">Employer Contributions</div>
+                  <div className="col-span-3 text-center">Calculation</div>
+                  <div className="col-span-2 text-center">Included in CTC</div>
+                  <div className="col-span-3 text-right">Amount</div>
+                </div>
+
+                {/* Employer PF Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">Employer PF</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employerPF}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employerPF: e.target.value }))}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                    >
+                      <option value="None">None</option>
+                      <option value="12% Variable">12% Variable</option>
+                      <option value="₹1800 Limit">₹1800 Limit</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={assignForm.employerPFIncluded}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employerPFIncluded: e.target.checked }))}
+                      className="w-4 h-4 text-primary border-border focus:ring-primary rounded cursor-pointer"
+                    />
+                  </div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.employerPFVal} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* PF EDLI & Admin Charges Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">PF EDLI & Admin Charges</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employerEDLI}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employerEDLI: e.target.value }))}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                    >
+                      <option value="None">None</option>
+                      <option value="1% Variable">1% Variable</option>
+                      <option value="0.5% Variable">0.5% Variable</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2 flex justify-center text-xs text-muted-foreground font-semibold">
+                    Yes
+                  </div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.employerEDLIVal || 0} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Employer ESI Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">Employer ESI</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employerESI}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employerESI: e.target.value }))}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                    >
+                      <option value="None">None</option>
+                      <option value="3.25% Variable">3.25% Variable</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={assignForm.employerESIIncluded}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employerESIIncluded: e.target.checked }))}
+                      className="w-4 h-4 text-primary border-border focus:ring-primary rounded cursor-pointer"
+                    />
+                  </div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.employerESIVal} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Employer LWF Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">Employer LWF</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employerLWF}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setAssignForm(f => ({ ...f, employerLWF: val }));
+                        if (val !== 'None') {
+                          toast.success('Success! LWF Retrieved');
+                        }
+                      }}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                    >
+                      {INDIAN_STATES.map(st => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={true}
+                      disabled
+                      className="w-4 h-4 text-primary border-border focus:ring-primary rounded cursor-not-allowed opacity-70"
+                    />
+                  </div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.employerLWFVal || 0} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Employee Contributions Table */}
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-4 text-xs font-bold text-muted-foreground uppercase tracking-wider pb-2 border-b border-border/20">
+                  <div className="col-span-4">Employee Contributions</div>
+                  <div className="col-span-3 text-center">Calculation</div>
+                  <div className="col-span-2 text-center"></div>
+                  <div className="col-span-3 text-right">Amount</div>
+                </div>
+
+                {/* Employee PF Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">Employee PF</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employeePF}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employeePF: e.target.value }))}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                    >
+                      <option value="None">None</option>
+                      <option value="12% Variable">12% Variable</option>
+                      <option value="₹1800 Limit">₹1800 Limit</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2"></div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.employeePFVal} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Employee ESI Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">Employee ESI</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employeeESI}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employeeESI: e.target.value }))}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                    >
+                      <option value="None">None</option>
+                      <option value="0.75% Variable">0.75% Variable</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2"></div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.employeeESIVal} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Professional Tax Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">Professional Tax</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employeePT}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setAssignForm(f => ({
+                          ...f,
+                          employeePT: val,
+                          employeeLWF: val,
+                          employerLWF: val
+                        }));
+                        if (val !== 'None') {
+                          toast.success('Success! LWF Retrieved');
+                        }
+                      }}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                    >
+                      {INDIAN_STATES.map(st => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2"></div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.ptVal || 0} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Employee LWF Row */}
+                <div className="grid grid-cols-12 gap-4 items-center py-1.5 border-b border-border/10 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-4 text-sm font-medium text-foreground">Employee LWF</div>
+                  <div className="col-span-3 flex justify-center">
+                    <select
+                      value={assignForm.employeeLWF}
+                      onChange={(e) => setAssignForm(f => ({ ...f, employeeLWF: e.target.value }))}
+                      className="w-48 px-3 py-1.5 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                      disabled
+                    >
+                      {INDIAN_STATES.map(st => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2"></div>
+                  <div className="col-span-3 flex justify-end">
+                    <div className="relative w-48">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input type="text" disabled value={liveCalc.employeeLWFVal || 0} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Deductions Section Banner */}
+          <div className="space-y-4 pt-4">
+            <div className="bg-muted/40 border-y border-border/30 px-4 py-2 flex items-center">
+              <span className="text-xs font-bold text-foreground tracking-wider uppercase">Deductions</span>
+            </div>
+
+            {/* Table headers */}
+            <div className="grid grid-cols-12 gap-4 px-4 py-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+              <div className="col-span-5">Heads</div>
+              <div className="col-span-4 text-center">Calculation</div>
+              <div className="col-span-3 text-right">Amount</div>
+            </div>
+
+            {/* Custom Deductions list */}
+            <div className="space-y-2">
+              {assignForm.customDeductions.length === 0 ? (
+                <div className="px-4 py-2 text-sm text-muted-foreground italic">
+                  No Deductions Added
+                </div>
+              ) : (
+                assignForm.customDeductions.map((ded, index) => (
+                  <div key={index} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/10 last:border-0 hover:bg-muted/5 transition-colors animate-fadeIn">
+                    <div className="col-span-5">
+                      <input
+                        type="text"
+                        placeholder="e.g. Transport Charges"
+                        value={ded.name}
+                        onChange={(e) => {
+                          const updated = [...assignForm.customDeductions];
+                          updated[index].name = e.target.value;
+                          setAssignForm(f => ({ ...f, customDeductions: updated }));
+                        }}
+                        className="w-full px-3 py-1.5 border border-border bg-background rounded-lg text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      />
+                    </div>
+                    <div className="col-span-4 flex justify-center">
+                      <select
+                        value={ded.calculation}
+                        onChange={(e) => {
+                          const updated = [...assignForm.customDeductions];
+                          updated[index].calculation = e.target.value;
+                          setAssignForm(f => ({ ...f, customDeductions: updated }));
+                        }}
+                        className="w-48 px-3 py-1.5 border border-border bg-background rounded-lg text-xs font-semibold focus:outline-none"
+                      >
+                        <option value="Flat Rate">Flat Rate</option>
+                        <option value="On Attendance">On Attendance</option>
+                      </select>
+                    </div>
+                    <div className="col-span-3 flex justify-end items-center gap-3">
+                      <div className="relative w-40">
+                        <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                        <input
+                          type="number"
+                          placeholder="0"
+                          value={ded.amount || ''}
+                          onChange={(e) => {
+                            const updated = [...assignForm.customDeductions];
+                            updated[index].amount = +e.target.value;
+                            setAssignForm(f => ({ ...f, customDeductions: updated }));
+                          }}
+                          className="w-full pl-7 pr-3 py-1.5 border border-border bg-background rounded-lg text-sm text-right font-semibold focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = assignForm.customDeductions.filter((_, i) => i !== index);
+                          setAssignForm(f => ({ ...f, customDeductions: updated }));
+                        }}
+                        className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg text-red-500 hover:text-red-600 transition-colors animate-pulse"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {/* Add Deduction Link */}
+              <div className="px-4 py-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssignForm(f => ({
+                      ...f,
+                      customDeductions: [
+                        ...f.customDeductions,
+                        { name: '', calculation: 'Flat Rate', amount: 0 }
+                      ]
+                    }));
+                  }}
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors flex items-center gap-1"
+                >
+                  + Add Deduction
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Bar: Total CTC Display */}
+          <div className="pt-6 border-t border-border/40 flex justify-end items-center px-4">
+            <div className="text-right">
+              <span className="text-sm font-bold text-muted-foreground">Total CTC: -</span>
+              <span className="text-xl font-black text-foreground ml-2">
+                {F(Math.round(liveCalc.ctc))}/Month
+              </span>
+            </div>
+          </div>
+
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-fadeIn">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Salary Configuration</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">Manage master salary structures and customize individual staff packages</p>
+        </div>
+        {activeTab === 'structures' && canEdit && (
+          <Button onClick={openCreate}>
+            <Plus className="w-4 h-4 mr-2" /> New Structure
+          </Button>
+        )}
+      </div>
+
+      {/* Modern Tabs */}
+      <div className="flex border-b border-border/60 animate-fadeIn">
+        <button
+          onClick={() => handleTabChange('structures')}
+          className={`px-5 py-3 text-sm font-semibold transition-all border-b-2 -mb-[2px] flex items-center gap-2 ${
+            activeTab === 'structures'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          Salary Structures
+        </button>
+        <button
+          onClick={() => handleTabChange('assignments')}
+          className={`px-5 py-3 text-sm font-semibold transition-all border-b-2 -mb-[2px] flex items-center gap-2 ${
+            activeTab === 'assignments'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          Staff Salary Details
+        </button>
+      </div>
+
+      {activeTab === 'structures' ? (
+        /* STRUCTURES TAB */
+        isLoading ? (
+          <div className="grid md:grid-cols-2 gap-4">
+            {[1, 2].map(i => (
+              <div key={i} className="h-48 rounded-2xl bg-muted animate-pulse" />
+            ))}
+          </div>
+        ) : structures.length === 0 ? (
+          <Card className="p-16 text-center animate-fadeIn">
+            <IndianRupee className="w-12 h-12 mx-auto mb-4 text-muted-foreground/40" />
+            <h3 className="font-semibold text-foreground">No Salary Structures Yet</h3>
+            <p className="text-sm text-muted-foreground mt-1">Create a structure to define how payroll is calculated.</p>
+            {canEdit && <Button className="mt-4" onClick={openCreate}><Plus className="w-4 h-4 mr-2" />Create First Structure</Button>}
+          </Card>
+        ) : (
+          <div className="grid md:grid-cols-2 gap-4 animate-fadeIn">
+            {structures.map((s, i) => {
+              const isExpanded = expandedId === s._id;
+              return (
+                <Card
+                  key={s._id}
+                  className="overflow-hidden border border-border/60 hover:border-primary/40 transition-colors"
+                  style={{ animationDelay: `${i * 80}ms` }}
+                >
+                  {/* Card Header */}
+                  <div className="px-5 py-4 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${s.isDefault ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'}`}>
+                        {s.isDefault ? <Star className="w-5 h-5 fill-current" /> : <IndianRupee className="w-5 h-5" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-bold text-foreground">{s.name}</h3>
+                          {s.isDefault && (
+                            <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary text-xs font-semibold border border-primary/30">
+                              Default
+                            </span>
+                          )}
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${s.isActive ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground'}`}>
+                            {s.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                        </div>
+                        {s.description && <p className="text-sm text-muted-foreground mt-0.5 truncate">{s.description}</p>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {canEdit && (
+                        <>
+                          <button onClick={() => openEdit(s)} className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => setDeleteModal(s)} className="p-1.5 rounded-lg hover:bg-red-500/10 transition-colors text-muted-foreground hover:text-red-500">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                      <button onClick={() => setExpandedId(isExpanded ? null : s._id)}
+                        className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground">
+                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick Stats */}
+                  <div className="px-5 pb-4 grid grid-cols-3 gap-3">
+                    {[
+                      { label: 'HRA', value: `₹${s.hraPercent}` },
+                      { label: 'PF', value: `${s.pfPercent}%` },
+                      { label: 'Prof. Tax', value: `₹${s.professionalTax}` },
+                    ].map(item => (
+                      <div key={item.label} className="bg-muted/50 rounded-lg p-2.5 text-center">
+                        <p className="text-sm font-bold text-foreground">{item.value}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{item.label}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Expanded Details */}
+                  {isExpanded && (
+                    <div className="border-t border-border/40 px-5 py-4 space-y-4 animate-fadeIn">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Earnings</p>
+                          <div className="space-y-1.5 text-sm">
+                            {[
+                              ['HRA', `₹${s.hraPercent} fixed`],
+                              ['DA', `₹${s.daPercent} fixed`],
+                              ['Special', `₹${s.specialAllowancePercent} fixed`],
+                              ['Conveyance', `₹${s.conveyanceAllowance} fixed`],
+                              ['Medical', `₹${s.medicalAllowance} fixed`],
+                            ].map(([k, v]) => (
+                              <div key={k} className="flex justify-between">
+                                <span className="text-muted-foreground">{k}</span>
+                                <span className="font-medium text-foreground">{v}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Deductions</p>
+                          <div className="space-y-1.5 text-sm">
+                            {[
+                              ['PF', `${s.pfPercent}% of Basic`],
+                              ['ESI', `${s.esiPercent}% (if ≤ ₹${s.esiThreshold})`],
+                              ['Prof. Tax', `₹${s.professionalTax}/mo`],
+                              ['TDS', `₹${s.tds}/mo`],
+                            ].map(([k, v]) => (
+                              <div key={k} className="flex justify-between">
+                                <span className="text-muted-foreground">{k}</span>
+                                <span className="font-medium text-foreground">{v}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        /* STAFF ASSIGNMENTS TAB */
+        <div className="space-y-4 animate-fadeIn">
+          {/* Filters Bar */}
+          <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+            <div className="relative w-full md:w-80">
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search staff name or department..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 border border-border/80 bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              />
+            </div>
+            <div className="text-sm font-medium text-muted-foreground">
+              Total Count: <span className="text-foreground font-semibold">{filteredEmployees.length}</span>
+            </div>
+          </div>
+
+          {/* Table Container */}
+          <div className="bg-card border border-border/50 rounded-2xl overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-muted/50 border-b border-border/40 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    <th className="px-5 py-3">Name</th>
+                    <th className="px-5 py-3">Job Title / Dept</th>
+                    <th className="px-5 py-3">CTC (Annual)</th>
+                    <th className="px-5 py-3 text-right">Basic</th>
+                    <th className="px-5 py-3 text-right">Employer PF</th>
+                    <th className="px-5 py-3 text-right">Employer ESI</th>
+                    <th className="px-5 py-3 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/30 text-sm">
+                  {employeesLoading ? (
+                    [1, 2, 3].map(i => (
+                      <tr key={i} className="animate-pulse">
+                        <td colSpan={7} className="px-5 py-4"><div className="h-4 bg-muted rounded w-2/3 mx-auto" /></td>
+                      </tr>
+                    ))
+                  ) : filteredEmployees.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-5 py-8 text-center text-muted-foreground">No employees found.</td>
+                    </tr>
+                  ) : (
+                    filteredEmployees.map(emp => {
+                      const deptName = typeof emp.department === 'object' ? (emp.department as any)?.name || 'N/A' : 'N/A';
+                      const desigName = typeof emp.designation === 'object' ? (emp.designation as any)?.title || 'N/A' : 'N/A';
+                      const formattedCTC = emp.ctc && emp.ctc > 0 ? F(emp.ctc) : null;
+                      const basicAmount = emp.salary?.basic || emp.basicSalary || 0;
+
+                      // Derive approx monthly employer PF/ESI
+                      const mockCalc = calc(
+                        Math.round((emp.ctc || 0) / 12),
+                        emp.salaryStructureId || structures[0]?._id || '',
+                        emp.employerPF || '12% Variable',
+                        emp.employeePF || '12% Variable',
+                        emp.employerESI || '3.25% Variable',
+                        emp.employeeESI || '0.75% Variable',
+                        emp.employerEDLI || 'None',
+                        emp.employerPFIncluded !== false,
+                        emp.employerESIIncluded !== false,
+                        emp.employerLWF || 'None',
+                        emp.employeeLWF || 'None',
+                        emp.employeePT || 'None'
+                      );
+
+                      return (
+                        <tr key={emp._id} className="hover:bg-muted/30 transition-colors">
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                {emp.firstName[0]}{emp.lastName?.[0] || ''}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-foreground">{emp.firstName} {emp.lastName}</p>
+                                <p className="text-xs text-muted-foreground">ID: {emp.employeeId}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <p className="font-medium text-foreground">{desigName}</p>
+                            <p className="text-xs text-muted-foreground">{deptName}</p>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {formattedCTC ? (
+                              <span className="font-semibold text-foreground">{formattedCTC}</span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20 text-xs font-medium flex items-center gap-1 w-fit">
+                                <ShieldAlert className="w-3 h-3" /> Not Set
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-medium text-foreground">
+                            {F(basicAmount)}
+                          </td>
+                          <td className="px-5 py-3.5 text-right text-muted-foreground">
+                            {F(mockCalc.employerPFVal)}
+                          </td>
+                          <td className="px-5 py-3.5 text-right text-muted-foreground">
+                            {F(mockCalc.employerESIVal)}
+                          </td>
+                          <td className="px-5 py-3.5 text-center">
+                            <button
+                              onClick={() => navigate(`/payroll/salary-structure/assign/${emp._id}`)}
+                              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary/15 text-primary hover:bg-primary hover:text-white transition-all"
+                            >
+                              Update Staff Salary
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Structure Create / Edit Modal */}
+      <Modal
+        isOpen={modal !== null}
+        onClose={() => setModal(null)}
+        title={modal === 'create' ? 'New Salary Structure' : 'Edit Salary Structure'}
+        size="lg"
+      >
+        <div className="space-y-5 max-h-[70vh] overflow-y-auto pr-1">
+          {/* Basic Info */}
+          <div className="grid grid-cols-1 gap-4">
+            <Input
+              label="Structure Name *"
+              placeholder="e.g. Developer Grade A"
+              value={form.name}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, name: e.target.value }))}
+            />
+            <Input
+              label="Description"
+              placeholder="Optional description"
+              value={form.description}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, description: e.target.value }))}
+            />
+          </div>
+
+          {/* Earnings */}
+          <div>
+            <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+              <span className="w-2 h-2 bg-emerald-500 rounded-full" /> Earnings
+            </p>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {[
+                { key: 'hraPercent', label: 'HRA ₹', hint: 'Fixed amount' },
+                { key: 'daPercent', label: 'DA ₹', hint: 'Fixed amount' },
+                { key: 'specialAllowancePercent', label: 'Special ₹', hint: 'Fixed amount' },
+                { key: 'conveyanceAllowance', label: 'Conveyance ₹', hint: 'Fixed amount' },
+                { key: 'medicalAllowance', label: 'Medical ₹', hint: 'Fixed amount' },
+                { key: 'otherAllowances', label: 'Other ₹', hint: 'Fixed amount' },
+              ].map(({ key, label, hint }) => (
+                <div key={key}>
+                  <Input
+                    type="number"
+                    label={label}
+                    value={(form as any)[key]}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setForm(f => ({ ...f, [key]: +e.target.value }))}
+                  />
+                  <p className="text-xs text-muted-foreground mt-0.5 ml-1">{hint}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Deductions */}
+          <div>
+            <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+              <span className="w-2 h-2 bg-red-500 rounded-full" /> Deductions
+            </p>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {[
+                { key: 'pfPercent', label: 'PF %', hint: '% of Basic' },
+                { key: 'esiPercent', label: 'ESI %', hint: '% of Gross' },
+                { key: 'esiThreshold', label: 'ESI Threshold ₹', hint: 'Max gross for ESI' },
+                { key: 'professionalTax', label: 'Prof. Tax ₹', hint: 'Fixed/month' },
+                { key: 'tds', label: 'TDS ₹', hint: 'Fixed/month' },
+              ].map(({ key, label, hint }) => (
+                <div key={key}>
+                  <Input
+                    type="number"
+                    label={label}
+                    value={(form as any)[key]}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setForm(f => ({ ...f, [key]: +e.target.value }))}
+                  />
+                  <p className="text-xs text-muted-foreground mt-0.5 ml-1">{hint}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Preview */}
+          <div className="rounded-xl bg-muted/50 border border-border/60 p-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Preview (₹30,000 Basic)
+            </p>
+            <div className="grid grid-cols-3 gap-3 text-sm">
+              {[
+                { label: 'Gross', value: F(preview.gross), color: 'text-emerald-500' },
+                { label: 'Deductions', value: F(preview.pf + preview.esi + form.professionalTax + form.tds), color: 'text-red-500' },
+                { label: 'Net Salary', value: F(previewNet), color: 'text-primary font-bold' },
+              ].map(item => (
+                <div key={item.label} className="text-center bg-background rounded-lg p-2.5 border border-border/40">
+                  <p className={`font-bold ${item.color}`}>{item.value}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{item.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Options */}
+          <div className="flex items-center gap-6 pt-2">
+            <label className="flex items-center gap-2.5 cursor-pointer group">
+              <div
+                onClick={() => setForm(f => ({ ...f, isDefault: !f.isDefault }))}
+                className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${form.isDefault ? 'bg-primary border-primary' : 'border-border group-hover:border-primary/60'}`}
+              >
+                {form.isDefault && <Check className="w-3 h-3 text-primary-foreground" />}
+              </div>
+              <span className="text-sm text-foreground">Set as Default</span>
+            </label>
+            <label className="flex items-center gap-2.5 cursor-pointer group">
+              <div
+                onClick={() => setForm(f => ({ ...f, isActive: !f.isActive }))}
+                className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${form.isActive ? 'bg-emerald-500 border-emerald-500' : 'border-border group-hover:border-emerald-500/60'}`}
+              >
+                {form.isActive && <Check className="w-3 h-3 text-white" />}
+              </div>
+              <span className="text-sm text-foreground">Active</span>
+            </label>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 pt-4 border-t border-border mt-4">
+          <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+          <Button onClick={handleSave} isLoading={saving}>
+            {modal === 'create' ? 'Create Structure' : 'Save Changes'}
+          </Button>
+        </div>
+      </Modal>
+
+      {/* EMPLOYEE ASSIGNMENT MODAL (Exact match to requested layout screenshot) */}
+      <Modal
+        isOpen={!employeeId && !!selectedEmployee}
+        onClose={() => setSelectedEmployee(null)}
+        title="Salary & Compliance Details"
+        size="3xl"
+      >
+        <div className="space-y-6 max-h-[78vh] overflow-y-auto pr-1">
+          {/* Selected Employee Info */}
+          <div className="p-4 bg-muted/40 border border-border/50 rounded-2xl flex justify-between items-center gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold">
+                {selectedEmployee?.firstName[0]}{selectedEmployee?.lastName?.[0] || ''}
+              </div>
+              <div>
+                <h4 className="font-bold text-foreground">{selectedEmployee?.firstName} {selectedEmployee?.lastName}</h4>
+                <p className="text-xs text-muted-foreground">
+                  {(selectedEmployee?.designation as any)?.title || 'Staff'} • {(selectedEmployee?.department as any)?.name || 'HR'}
+                </p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground uppercase font-semibold">Offered CTC / Month</p>
+                <p className="font-bold text-foreground text-sm">{F(Math.round(assignForm.ctc))}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Core Configuration Parameters */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pb-4 border-b border-border/40">
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1">Effective Date of Change</label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDatePicker(!showDatePicker);
+                    const curYear = parseInt(assignForm.salaryEffectiveDate.split('-')[0]) || new Date().getFullYear();
+                    setPickerYear(curYear);
+                  }}
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 flex justify-between items-center text-foreground font-medium transition-all hover:border-primary/40"
+                >
+                  <span>{formatMonthDisplay(assignForm.salaryEffectiveDate)}</span>
+                  <span className="text-muted-foreground text-xs">📅</span>
+                </button>
+
+                {showDatePicker && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setShowDatePicker(false)} />
+                    <div className="absolute left-0 mt-1.5 w-64 bg-background border border-border rounded-xl shadow-xl z-50 p-3">
+                      <div className="flex justify-between items-center pb-2 border-b border-border/40 mb-2">
+                        <button
+                          type="button"
+                          onClick={() => setPickerYear(y => y - 1)}
+                          className="p-1 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground font-bold transition-all text-xs"
+                        >
+                          &lt;&lt;
+                        </button>
+                        <span className="text-sm font-bold text-foreground">{pickerYear}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPickerYear(y => y + 1)}
+                          className="p-1 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground font-bold transition-all text-xs"
+                        >
+                          &gt;&gt;
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { name: 'Jan', val: '01' },
+                          { name: 'Feb', val: '02' },
+                          { name: 'Mar', val: '03' },
+                          { name: 'Apr', val: '04' },
+                          { name: 'May', val: '05' },
+                          { name: 'Jun', val: '06' },
+                          { name: 'Jul', val: '07' },
+                          { name: 'Aug', val: '08' },
+                          { name: 'Sep', val: '09' },
+                          { name: 'Oct', val: '10' },
+                          { name: 'Nov', val: '11' },
+                          { name: 'Dec', val: '12' }
+                        ].map((m) => {
+                          const isSelected = assignForm.salaryEffectiveDate === `${pickerYear}-${m.val}`;
+                          return (
+                            <button
+                              key={m.val}
+                              type="button"
+                              onClick={() => {
+                                setAssignForm(f => ({ ...f, salaryEffectiveDate: `${pickerYear}-${m.val}` }));
+                                setShowDatePicker(false);
+                              }}
+                              className={`py-2 text-xs font-semibold rounded-lg transition-all ${
+                                isSelected
+                                  ? 'bg-primary text-primary-foreground shadow-sm'
+                                  : 'hover:bg-muted text-foreground'
+                              }`}
+                            >
+                              {m.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1">Salary Type</label>
+              <select
+                value={assignForm.salaryType}
+                onChange={(e) => setAssignForm(f => ({ ...f, salaryType: e.target.value }))}
+                className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                <option value="Per Month">Per Month</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1">Salary Structure</label>
+              <select
+                value={assignForm.salaryStructureId}
+                onChange={(e) => setAssignForm(f => ({ ...f, salaryStructureId: e.target.value }))}
+                className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                {structures.map(s => (
+                  <option key={s._id} value={s._id}>{s.name}</option>
+                ))}
+                <option value="custom">Custom Structure</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1">CTC (Monthly) *</label>
+              <Input
+                type="number"
+                placeholder="e.g. 41667"
+                value={assignForm.salaryStructureId === 'custom' ? liveCalc.ctc : assignForm.ctc}
+                onChange={(e) => setAssignForm(f => ({ ...f, ctc: +e.target.value }))}
+                disabled={assignForm.salaryStructureId === 'custom'}
+              />
+            </div>
+          </div>
+
+          {/* TABLE SECTION 1: SALARY DETAILS */}
+          <div className="space-y-3">
+            <div className="flex justify-between items-center pb-1">
+              <h3 className="text-sm font-bold text-foreground">Salary Details</h3>
+            </div>
+            
+            <div className="space-y-2 border-t border-border/30 pt-2">
+              {/* Basic Row */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Basic</span>
+                <div className="w-48">
+                  <select disabled className="w-full px-3 py-1.5 border border-border/80 bg-muted/20 rounded-lg text-xs cursor-not-allowed">
+                    <option>On Attendance</option>
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-40">
+                    <span className="absolute left-3 top-1 text-xs text-muted-foreground">₹</span>
+                    {assignForm.salaryStructureId === 'custom' ? (
+                      <input
+                        type="number"
+                        value={assignForm.customSalary.basic || ''}
+                        onChange={(e) => {
+                          const val = +e.target.value;
+                          setAssignForm(f => ({
+                            ...f,
+                            customSalary: { ...f.customSalary, basic: val }
+                          }));
+                        }}
+                        className="w-full pl-7 pr-3 py-0.5 border border-border bg-background rounded-lg text-xs text-right font-medium focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      />
+                    ) : (
+                      <input type="text" disabled value={liveCalc.basic} className="w-full pl-7 pr-3 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* HRA Row */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">HRA</span>
+                <div className="w-48">
+                  <select disabled className="w-full px-3 py-1.5 border border-border/80 bg-muted/20 rounded-lg text-xs cursor-not-allowed">
+                    <option>On Attendance</option>
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-40">
+                    <span className="absolute left-3 top-1 text-xs text-muted-foreground">₹</span>
+                    {assignForm.salaryStructureId === 'custom' ? (
+                      <input
+                        type="number"
+                        value={assignForm.customSalary.hra || ''}
+                        onChange={(e) => {
+                          const val = +e.target.value;
+                          setAssignForm(f => ({
+                            ...f,
+                            customSalary: { ...f.customSalary, hra: val }
+                          }));
+                        }}
+                        className="w-full pl-7 pr-3 py-0.5 border border-border bg-background rounded-lg text-xs text-right font-medium focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      />
+                    ) : (
+                      <input type="text" disabled value={liveCalc.hra} className="w-full pl-7 pr-3 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Travel Allowance Row */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Travel Allowance</span>
+                <div className="w-48">
+                  <select disabled className="w-full px-3 py-1.5 border border-border/80 bg-muted/20 rounded-lg text-xs cursor-not-allowed">
+                    <option>On Attendance</option>
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-40">
+                    <span className="absolute left-3 top-1 text-xs text-muted-foreground">₹</span>
+                    {assignForm.salaryStructureId === 'custom' ? (
+                      <input
+                        type="number"
+                        value={assignForm.customSalary.conveyance || ''}
+                        onChange={(e) => {
+                          const val = +e.target.value;
+                          setAssignForm(f => ({
+                            ...f,
+                            customSalary: { ...f.customSalary, conveyance: val }
+                          }));
+                        }}
+                        className="w-full pl-7 pr-3 py-0.5 border border-border bg-background rounded-lg text-xs text-right font-medium focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      />
+                    ) : (
+                      <input type="text" disabled value={liveCalc.conveyance} className="w-full pl-7 pr-3 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Special Allowance Row */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Special Allowance</span>
+                <div className="w-48">
+                  <select disabled className="w-full px-3 py-1.5 border border-border/80 bg-muted/20 rounded-lg text-xs cursor-not-allowed">
+                    <option>On Attendance</option>
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-40">
+                    <span className="absolute left-3 top-1 text-xs text-muted-foreground">₹</span>
+                    {assignForm.salaryStructureId === 'custom' ? (
+                      <input
+                        type="number"
+                        value={assignForm.customSalary.special || ''}
+                        onChange={(e) => {
+                          const val = +e.target.value;
+                          setAssignForm(f => ({
+                            ...f,
+                            customSalary: { ...f.customSalary, special: val }
+                          }));
+                        }}
+                        className="w-full pl-7 pr-3 py-0.5 border border-border bg-background rounded-lg text-xs text-right font-medium focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      />
+                    ) : (
+                      <input type="text" disabled value={liveCalc.special} className="w-full pl-7 pr-3 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* TABLE SECTION 2: COMPLIANCES */}
+          <div className="space-y-4">
+            <div className="bg-muted/50 px-4 py-2 border-y border-border/40 -mx-6">
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Compliances</h3>
+            </div>
+
+            {/* Employer Contributions */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-4 text-[10px] font-bold text-muted-foreground border-b border-border/40 pb-2 uppercase tracking-wider">
+                <span>Employer Contributions</span>
+                <span>Calculation</span>
+                <span className="text-center">Included in CTC</span>
+                <span className="text-right">Amount</span>
+              </div>
+
+              {/* Employer PF */}
+              <div className="grid grid-cols-4 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Employer PF</span>
+                <div>
+                  <select
+                    value={assignForm.employerPF}
+                    onChange={(e) => setAssignForm(f => ({ ...f, employerPF: e.target.value }))}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    <option value="None">None</option>
+                    <option value="12% Variable">12% Variable</option>
+                    <option value="₹1800 Limit">₹1800 Limit</option>
+                  </select>
+                </div>
+                <div className="flex justify-center">
+                  <input
+                    type="checkbox"
+                    checked={assignForm.employerPFIncluded}
+                    onChange={(e) => setAssignForm(f => ({ ...f, employerPFIncluded: e.target.checked }))}
+                    className="w-4 h-4 text-primary border-border focus:ring-primary cursor-pointer rounded"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.employerPFVal} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+
+              {/* PF EDLI & Admin Charges */}
+              <div className="grid grid-cols-4 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">PF EDLI & Admin Charges</span>
+                <div>
+                  <select
+                    value={assignForm.employerEDLI}
+                    onChange={(e) => setAssignForm(f => ({ ...f, employerEDLI: e.target.value }))}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    <option value="None">None</option>
+                    <option value="1% Variable">1% Variable</option>
+                    <option value="0.5% Variable">0.5% Variable</option>
+                  </select>
+                </div>
+                <div className="text-center text-xs text-muted-foreground">N/A</div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.employerEDLIVal || 0} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Employer ESI */}
+              <div className="grid grid-cols-4 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Employer ESI</span>
+                <div>
+                  <select
+                    value={assignForm.employerESI}
+                    onChange={(e) => setAssignForm(f => ({ ...f, employerESI: e.target.value }))}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    <option value="None">None</option>
+                    <option value="3.25% Variable">3.25% Variable</option>
+                  </select>
+                </div>
+                <div className="flex justify-center">
+                  <input
+                    type="checkbox"
+                    checked={assignForm.employerESIIncluded}
+                    onChange={(e) => setAssignForm(f => ({ ...f, employerESIIncluded: e.target.checked }))}
+                    className="w-4 h-4 text-primary border-border focus:ring-primary cursor-pointer rounded"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.employerESIVal} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Employer LWF */}
+              <div className="grid grid-cols-4 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Employer LWF</span>
+                <div>
+                  <select
+                    value={assignForm.employerLWF}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAssignForm(f => ({ ...f, employerLWF: val }));
+                      if (val !== 'None') {
+                        toast.success('Success! LWF Retrieved');
+                      }
+                    }}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    {INDIAN_STATES.map(st => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex justify-center">
+                  <input
+                    type="checkbox"
+                    checked
+                    disabled
+                    className="w-4 h-4 text-primary border-border focus:ring-primary cursor-not-allowed opacity-60 rounded"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.employerLWFVal || 0} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Employee Contributions */}
+            <div className="space-y-3 pt-3 border-t border-border/30">
+              <div className="grid grid-cols-3 text-[10px] font-bold text-muted-foreground border-b border-border/40 pb-2 uppercase tracking-wider">
+                <span>Employee Contributions</span>
+                <span>Calculation</span>
+                <span className="text-right">Amount</span>
+              </div>
+
+              {/* Employee PF */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Employee PF</span>
+                <div>
+                  <select
+                    value={assignForm.employeePF}
+                    onChange={(e) => setAssignForm(f => ({ ...f, employeePF: e.target.value }))}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    <option value="None">None</option>
+                    <option value="12% Variable">12% Variable</option>
+                    <option value="₹1800 Limit">₹1800 Limit</option>
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.employeePFVal} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Employee ESI */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Employee ESI</span>
+                <div>
+                  <select
+                    value={assignForm.employeeESI}
+                    onChange={(e) => setAssignForm(f => ({ ...f, employeeESI: e.target.value }))}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    <option value="None">None</option>
+                    <option value="0.75% Variable">0.75% Variable</option>
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.employeeESIVal} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Professional Tax */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Professional Tax</span>
+                <div>
+                  <select
+                    value={assignForm.employeePT}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAssignForm(f => ({
+                        ...f,
+                        employeePT: val,
+                        employeeLWF: val,
+                        employerLWF: val
+                      }));
+                      if (val !== 'None') {
+                        toast.success('Success! LWF Retrieved');
+                      }
+                    }}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    {INDIAN_STATES.map(st => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.ptVal || 0} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Employee LWF */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">Employee LWF</span>
+                <div>
+                  <select
+                    value={assignForm.employeeLWF}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAssignForm(f => ({ ...f, employeeLWF: val }));
+                      if (val !== 'None') {
+                        toast.success('Success! LWF Retrieved');
+                      }
+                    }}
+                    className="w-36 px-2.5 py-1 border border-border/80 bg-background rounded-lg text-xs focus:outline-none"
+                  >
+                    {INDIAN_STATES.map(st => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex justify-end">
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                    <input type="text" disabled value={liveCalc.employeeLWFVal || 0} className="w-full pl-6 pr-2 py-0.5 border border-border/60 bg-muted/40 rounded-lg text-xs text-right cursor-not-allowed font-medium" />
+                  </div>
+                </div>
+              </div>
+
+              {/* TDS */}
+              <div className="grid grid-cols-3 items-center py-1">
+                <span className="text-xs font-semibold text-foreground">TDS</span>
+                <div>
+                  <span className="text-xs text-muted-foreground font-medium">System Calculated</span>
+                </div>
+                <div className="flex justify-end text-xs text-muted-foreground items-center gap-1 font-medium">
+                  System Calculated <span className="w-4 h-4 rounded-full border border-muted-foreground/60 flex items-center justify-center text-[9px] cursor-help shrink-0" title="Automatically projected based on income slab rules.">i</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* TABLE SECTION 3: DEDUCTIONS */}
+          <div className="space-y-4">
+            <div className="bg-muted/50 px-4 py-2 border-y border-border/40 -mx-6">
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Deductions</h3>
+            </div>
+
+            <div className="space-y-3 relative">
+              <div className="grid grid-cols-3 text-[10px] font-bold text-muted-foreground border-b border-border/40 pb-2 uppercase tracking-wider">
+                <span>Heads</span>
+                <span>Calculation</span>
+                <span className="text-right">Amount</span>
+              </div>
+              
+              {assignForm.customDeductions.length === 0 ? (
+                <div className="text-xs text-muted-foreground py-2 italic text-center">
+                  No Deductions Added
+                </div>
+              ) : (
+                assignForm.customDeductions.map((ded, index) => (
+                  <div key={index} className="grid grid-cols-3 items-center py-1">
+                    <span className="text-xs font-semibold text-foreground">{ded.name}</span>
+                    <div>
+                      <select disabled className="w-36 px-2.5 py-1 border border-border/80 bg-muted/20 rounded-lg text-xs cursor-not-allowed">
+                        <option>{ded.calculation || 'Fixed Amount'}</option>
+                      </select>
+                    </div>
+                    <div className="flex justify-end items-center gap-2">
+                      <div className="relative w-32">
+                        <span className="absolute left-2.5 top-1 text-xs text-muted-foreground">₹</span>
+                        <input
+                          type="number"
+                          value={ded.amount || ''}
+                          onChange={(e) => {
+                            const newDeds = [...assignForm.customDeductions];
+                            newDeds[index].amount = +e.target.value;
+                            setAssignForm(f => ({ ...f, customDeductions: newDeds }));
+                          }}
+                          className="w-full pl-6 pr-2 py-0.5 border border-border bg-background rounded-lg text-xs text-right font-medium"
+                          placeholder="0"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newDeds = assignForm.customDeductions.filter((_, i) => i !== index);
+                          setAssignForm(f => ({ ...f, customDeductions: newDeds }));
+                        }}
+                        className="text-red-500 hover:text-red-600 transition-colors p-1"
+                        title="Remove Deduction"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+              
+              <div className="pt-1 relative">
+                <button
+                  type="button"
+                  onClick={() => setShowDeductionsDropdown(!showDeductionsDropdown)}
+                  className="text-xs text-sky-500 hover:text-sky-600 font-semibold transition-colors flex items-center gap-1"
+                >
+                  + Add Deduction
+                </button>
+
+                {showDeductionsDropdown && (
+                  <div className="absolute left-0 bottom-full mb-1 w-64 bg-background border border-border rounded-xl shadow-xl z-50 py-1.5 overflow-hidden">
+                    {[
+                      'Statutory Bonus Deduction',
+                      'Security Deposit',
+                      'Uniform Deduction',
+                      'Transport Charges',
+                      'Miscellaneous Deduction'
+                    ].map(opt => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          const exists = assignForm.customDeductions.some(d => d.name === opt);
+                          if (exists) {
+                            toast.error(`${opt} already added`);
+                          } else {
+                            setAssignForm(f => ({
+                              ...f,
+                              customDeductions: [...f.customDeductions, { name: opt, calculation: 'Fixed Amount', amount: 0 }]
+                            }));
+                          }
+                          setShowDeductionsDropdown(false);
+                        }}
+                        className="w-full text-left px-4 py-2 text-xs hover:bg-muted text-foreground transition-colors font-medium"
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                    
+                    <div className="border-t border-border/60 my-1" />
+                    
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeductionsDropdown(false);
+                        setTimeout(() => {
+                          const customName = window.prompt("Enter Custom Deduction Name:");
+                          if (customName && customName.trim()) {
+                            const exists = assignForm.customDeductions.some(d => d.name.toLowerCase() === customName.toLowerCase().trim());
+                            if (exists) {
+                              toast.error(`"${customName.trim()}" already added`);
+                            } else {
+                              setAssignForm(f => ({
+                                ...f,
+                                customDeductions: [...f.customDeductions, { name: customName.trim(), calculation: 'Fixed Amount', amount: 0 }]
+                              }));
+                            }
+                          }
+                        }, 50);
+                      }}
+                      className="w-full text-left px-4 py-2 text-xs hover:bg-muted text-sky-500 font-bold transition-colors"
+                    >
+                      + Add Custom Deduction
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Bar: Take-Home Highlight summary */}
+          <div className="bg-primary/10 border border-primary/20 rounded-2xl p-4 flex justify-between items-center">
+            <div>
+              <p className="text-xs font-semibold text-primary/80 uppercase">Calculated Take-Home Salary</p>
+              <h3 className="text-2xl font-black text-primary mt-0.5">{F(liveCalc.net)}<span className="text-xs font-normal text-muted-foreground"> / month</span></h3>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-semibold text-muted-foreground uppercase">Gross Monthly Earnings</p>
+              <h3 className="text-xl font-bold text-foreground mt-0.5">{F(liveCalc.gross)}</h3>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 pt-4 border-t border-border mt-4">
+          <Button variant="ghost" onClick={() => setSelectedEmployee(null)}>Cancel</Button>
+          <Button onClick={handleSaveAssignment} isLoading={saving}>
+            Update Details
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Delete Master Structure Confirm */}
+      <Modal isOpen={!!deleteModal} onClose={() => setDeleteModal(null)} title="Delete Structure" size="sm">
+        <p className="text-muted-foreground text-sm">
+          Are you sure you want to delete <strong className="text-foreground">{deleteModal?.name}</strong>? This action cannot be undone.
+        </p>
+        <div className="flex justify-end gap-3 pt-4 mt-4 border-t border-border">
+          <Button variant="ghost" onClick={() => setDeleteModal(null)}>Cancel</Button>
+          <Button variant="danger" onClick={handleDelete}>Delete</Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

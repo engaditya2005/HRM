@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { CacheService } from "core/cache/cache.service";
 import { PayrollController } from "./payroll.controller";
+import { SalaryStructureController } from "./salaryStructure.controller";
 import { verifyToken, authorizeRoles, checkPermission } from "../../middleware/jwtAuth.middleware";
 import { validateRequest } from "../../middleware/auth.middleware";
 import { z } from "zod";
@@ -10,6 +11,72 @@ export function createPayrollRoutes(_cache: CacheService): Router {
   const router = Router();
 
   router.use(verifyToken);
+
+/* ============================================ */
+/*       SALARY STRUCTURE ROUTES                */
+/* ============================================ */
+
+// Create salary structure
+router.post(
+  "/salary-structure",
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  SalaryStructureController.create
+);
+
+// Get all salary structures
+router.get(
+  "/salary-structure",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  SalaryStructureController.getAll
+);
+
+// Get salary structure by ID
+router.get(
+  "/salary-structure/:id",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        id: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid structure ID",
+        }),
+      }),
+    })
+  ),
+  SalaryStructureController.getById
+);
+
+// Update salary structure
+router.put(
+  "/salary-structure/:id",
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        id: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid structure ID",
+        }),
+      }),
+    })
+  ),
+  SalaryStructureController.update
+);
+
+// Delete salary structure
+router.delete(
+  "/salary-structure/:id",
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        id: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid structure ID",
+        }),
+      }),
+    })
+  ),
+  SalaryStructureController.delete
+);
 
 /* ============================= */
 /*     EMPLOYEE SELF SERVICE     */
@@ -35,6 +102,7 @@ router.post(
         }),
         month: z.number().min(1).max(12),
         year: z.number().min(2020).max(2100),
+        salaryStructureId: z.string().optional(), // optional — if omitted, uses default structure
       }),
     })
   ),
@@ -52,10 +120,18 @@ router.post(
         company: z.string().optional(),
         month: z.number().min(1).max(12),
         year: z.number().min(2020).max(2100),
+        salaryStructureId: z.string().optional(), // optional — uses default if not provided
       }),
     })
   ),
   PayrollController.bulkGeneratePayroll
+);
+
+// Get payroll summary
+router.get(
+  "/summary",
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  PayrollController.getPayrollSummary
 );
 
 // Get all payrolls
@@ -64,13 +140,6 @@ router.get(
   authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
   checkPermission("PAYROLL_VIEW"),
   PayrollController.getAllPayrolls
-);
-
-// Get payroll summary
-router.get(
-  "/summary",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
-  PayrollController.getPayrollSummary
 );
 
 // Download payslip PDF
@@ -103,7 +172,6 @@ router.get(
   ),
   PayrollController.getPayrollById
 );
-
 
 // Update payroll
 router.put(
@@ -158,6 +226,21 @@ router.patch(
   PayrollController.markAsPaid
 );
 
+// Delete payroll
+router.delete(
+  "/:id",
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        id: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid payroll ID",
+        }),
+      }),
+    })
+  ),
+  PayrollController.deletePayroll
+);
+
   return router;
 }
-

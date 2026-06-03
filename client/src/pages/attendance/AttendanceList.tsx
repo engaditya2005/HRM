@@ -11,10 +11,12 @@ import {
   Search,
   X,
   MapPin,
+  MessageSquare,
 } from "lucide-react";
 import { format } from "date-fns";
 import toast from "react-hot-toast";
-import { Button, Card, Input, Badge, Table, Select } from "../../components/ui";
+import { Button, Card, Input, Badge, Table, Select, Modal } from "../../components/ui";
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "../../components/ui/tooltip";
 import type { Attendance, Department, Employee, EntityRef } from "../../types";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useAuthStore } from "../../store/authStore";
@@ -64,6 +66,11 @@ const AttendanceList = () => {
   const [checkInLoading, setCheckInLoading] = useState(false);
   const [checkOutLoading, setCheckOutLoading] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  const [statusChangeConfirm, setStatusChangeConfirm] = useState<{
+    attendance: AttendanceRecord;
+    newStatus: string;
+  } | null>(null);
+  const [reasonNote, setReasonNote] = useState("");
 
   const userRole = user?.role;
   const isEmployee = userRole === "EMPLOYEE";
@@ -229,6 +236,66 @@ const AttendanceList = () => {
       console.error("Failed to fetch today attendance:", error);
     }
   }, [api, isEmployee]);
+
+  const handleStatusChange = async (
+    attendance: AttendanceRecord,
+    newStatus: string,
+    reason: string
+  ) => {
+    setUpdatingStatusId(attendance._id);
+    try {
+      const empId =
+        typeof attendance.employee === "object"
+          ? attendance.employee._id
+          : attendance.employee;
+      
+      let notesValue = "";
+      if (newStatus === "On-Leave") {
+        notesValue = reason.trim()
+          ? `Status updated by admin to On-Leave. Reason: ${reason}`
+          : "On-Leave";
+      } else {
+        notesValue = reason.trim()
+          ? `Status updated by admin to ${newStatus}. Reason: ${reason}`
+          : `Status updated by admin to ${newStatus}`;
+      }
+
+      const updatePayload: Record<string, unknown> = {
+        employee: empId,
+        date: attendance.date,
+        status: newStatus,
+        checkIn: attendance.checkIn,
+        checkOut: attendance.checkOut,
+        notes: notesValue,
+      };
+
+      await api.post("/attendance/mark", updatePayload);
+      
+      // Update local state immediately
+      setAttendances((prev) =>
+        prev.map((a) =>
+          a._id === attendance._id
+            ? {
+              ...a,
+              status: newStatus as Attendance["status"],
+              notes: notesValue,
+              manualStatusOverride: true,
+            }
+            : a,
+        ),
+      );
+      toast.success(`Status updated to ${newStatus}`);
+    } catch (error: unknown) {
+      const maybeError = error as {
+        response?: { data?: { message?: string } };
+      };
+      toast.error(
+        maybeError?.response?.data?.message || "Failed to update status",
+      );
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
 
   useEffect(() => {
     fetchAttendances();
@@ -835,62 +902,31 @@ const AttendanceList = () => {
         if (
           !hasRole("BRANCH_ADMIN", "JUNIOR_ADMIN", "HR", "ADMIN", "SUPER_ADMIN")
         ) {
-          return getStatusBadge(attendance.status, attendance.notes);
+          return (
+            <div className="flex items-center gap-2">
+              {getStatusBadge(attendance.status, attendance.notes)}
+              {attendance.notes && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button className="text-slate-400 hover:text-slate-600 focus:outline-none p-1 transition-colors">
+                        <MessageSquare className="w-3.5 h-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" align="center" className="max-w-[250px] whitespace-pre-wrap">
+                      {attendance.notes}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </div>
+          );
         }
         const isUpdating = updatingStatusId === attendance._id;
         // Check if record date is today — admin cannot update same-day status
         const recordDate = new Date(attendance.date).toDateString();
         const todayDate = new Date().toDateString();
         const isTodayRecord = recordDate === todayDate;
-        const handleStatusChange = async (newStatus: string) => {
-          if (isTodayRecord) {
-            toast.error("Same day status cannot be updated. Please update from next day.");
-            return;
-          }
-          if (newStatus === attendance.status) return;
-          setUpdatingStatusId(attendance._id);
-          try {
-            const empId =
-              typeof attendance.employee === "object"
-                ? attendance.employee._id
-                : attendance.employee;
-            //  await api.post("/attendance/mark", {
-            const updatePayload: Record<string, unknown> = {
-              employee: empId,
-              date: attendance.date,
-              status: newStatus,
-              checkIn: attendance.checkIn,
-              checkOut: attendance.checkOut,
-            };
-            // For On-Leave, don't set admin notes so the leave-type display stays clean
-            if (newStatus !== "On-Leave") {
-              updatePayload.notes = `Status updated by admin to ${newStatus}`;
-            }
-            await api.post("/attendance/mark", updatePayload);
-            // Update local state immediately
-            setAttendances((prev) =>
-              prev.map((a) =>
-                a._id === attendance._id
-                  ? {
-                    ...a,
-                    status: newStatus as Attendance["status"],
-                    notes: newStatus === "On-Leave" ? "On-Leave" : `Status updated by admin to ${newStatus}`,
-                  }
-                  : a,
-              ),
-            );
-            toast.success(`Status updated to ${newStatus}`);
-          } catch (error: unknown) {
-            const maybeError = error as {
-              response?: { data?: { message?: string } };
-            };
-            toast.error(
-              maybeError?.response?.data?.message || "Failed to update status",
-            );
-          } finally {
-            setUpdatingStatusId(null);
-          }
-        };
         const leaveDisplayLabel =
           attendance.status === "On-Leave" &&
           (attendance as any).notes &&
@@ -899,35 +935,70 @@ const AttendanceList = () => {
             : "On-Leave";
 
         return (
-          <select
-            disabled={isUpdating || isTodayRecord}
-            title={isTodayRecord ? "Status can only be updated from next day" : ""}
-            value={attendance.status}
-            onChange={(e) => handleStatusChange(e.target.value)}
-            className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
-              ${attendance.status === "Present"
-                ? "bg-green-50 text-green-700 border-green-200"
-                : attendance.status === "Absent"
-                  ? "bg-red-50 text-red-700 border-red-200"
-                  : attendance.status === "Half-Day"
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : attendance.status === "Late"
-                      ? "bg-amber-50 text-amber-700 border-amber-200"
-                      : attendance.status === "On-Leave"
-                        ? "bg-blue-50 text-blue-700 border-blue-200"
-                        : attendance.status === "MCO"
-                          ? "bg-orange-50 text-orange-700 border-orange-300"
-                          : "bg-slate-50 text-slate-700 border-slate-200"
+          <div className="flex items-center gap-2">
+            <select
+              disabled={isUpdating || isTodayRecord}
+              title={
+                isTodayRecord
+                  ? "Status can only be updated from next day"
+                  : attendance.manualStatusOverride === true
+                    ? "This attendance has already been manually modified and cannot be changed again"
+                    : ""
               }
-              ${isUpdating || isTodayRecord ? "opacity-50 cursor-not-allowed" : ""}`}
-          >
-            <option value="Present">Present</option>
-            <option value="Absent">Absent</option>
-            <option value="Half-Day">Half-Day</option>
-            <option value="Late">Late</option>
-            <option value="On-Leave">{leaveDisplayLabel}</option>
-            <option value="MCO">MCO</option>
-          </select>
+              value={attendance.status}
+              onChange={(e) => {
+                const newStatus = e.target.value;
+                if (attendance.manualStatusOverride === true) {
+                  toast.error("This attendance status has already been manually modified once and cannot be changed again.");
+                  return;
+                }
+                if (isTodayRecord) {
+                  toast.error("Same day status cannot be updated. Please update from next day.");
+                  return;
+                }
+                if (newStatus === attendance.status) return;
+                setStatusChangeConfirm({ attendance, newStatus });
+                setReasonNote("");
+              }}
+              className={`text-xs font-semibold rounded-full px-2 py-1 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all
+                ${attendance.status === "Present"
+                  ? "bg-green-50 text-green-700 border-green-200"
+                  : attendance.status === "Absent"
+                    ? "bg-red-50 text-red-700 border-red-200"
+                    : attendance.status === "Half-Day"
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : attendance.status === "Late"
+                        ? "bg-amber-50 text-amber-700 border-amber-200"
+                        : attendance.status === "On-Leave"
+                          ? "bg-blue-50 text-blue-700 border-blue-200"
+                          : attendance.status === "MCO"
+                            ? "bg-orange-50 text-orange-700 border-orange-300"
+                            : "bg-slate-50 text-slate-700 border-slate-200"
+                }
+                ${isUpdating || isTodayRecord ? "opacity-50 cursor-not-allowed" : ""}`}
+            >
+              <option value="Present">Present</option>
+              <option value="Absent">Absent</option>
+              <option value="Half-Day">Half-Day</option>
+              <option value="Late">Late</option>
+              <option value="On-Leave">{leaveDisplayLabel}</option>
+              <option value="MCO">MCO</option>
+            </select>
+            {attendance.notes && (
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button className="text-slate-400 hover:text-slate-600 focus:outline-none p-1 transition-colors">
+                      <MessageSquare className="w-3.5 h-3.5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" align="center" className="max-w-[250px] whitespace-pre-wrap">
+                    {attendance.notes}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
+          </div>
         );
       },
     },
@@ -1229,7 +1300,23 @@ const AttendanceList = () => {
                               : "-"}
                           </td>
                           <td className="py-2.5 px-3">
-                            {getStatusBadge(record.status)}
+                            <div className="flex items-center gap-2">
+                              {getStatusBadge(record.status, record.notes)}
+                              {record.notes && (
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <button className="text-slate-400 hover:text-slate-600 focus:outline-none p-1 transition-colors">
+                                        <MessageSquare className="w-3.5 h-3.5" />
+                                      </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top" align="center" className="max-w-[250px] whitespace-pre-wrap">
+                                      {record.notes}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1414,6 +1501,72 @@ const AttendanceList = () => {
             </div>
           </>
         )}
+
+      {/* Status Change Reason Modal */}
+      <Modal
+        isOpen={statusChangeConfirm !== null}
+        onClose={() => setStatusChangeConfirm(null)}
+        title="Reason for Status Change"
+        size="sm"
+      >
+        {statusChangeConfirm && (
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              You are changing the attendance status for{" "}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {getEmpName(statusChangeConfirm.attendance)}
+              </strong>{" "}
+              on{" "}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {formatIstDate(statusChangeConfirm.attendance.date)}
+              </strong>{" "}
+              from{" "}
+              <span className="font-semibold text-rose-500">
+                {statusChangeConfirm.attendance.status}
+              </span>{" "}
+              to{" "}
+              <span className="font-semibold text-green-500">
+                {statusChangeConfirm.newStatus}
+              </span>
+              .
+            </p>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                Reason / Note
+              </label>
+              <textarea
+                value={reasonNote}
+                onChange={(e) => setReasonNote(e.target.value)}
+                placeholder="Enter the reason for changing status..."
+                rows={3}
+                className="w-full text-sm rounded-lg border border-border bg-background text-foreground p-3 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setStatusChangeConfirm(null)}
+                size="sm"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={async () => {
+                  const { attendance, newStatus } = statusChangeConfirm;
+                  setStatusChangeConfirm(null);
+                  await handleStatusChange(attendance, newStatus, reasonNote);
+                }}
+                disabled={!reasonNote.trim()}
+                size="sm"
+              >
+                Confirm & Update
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

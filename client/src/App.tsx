@@ -24,6 +24,11 @@ import ShiftList from "./pages/shift/ShiftList";
 import CompanyRoster from "./pages/shift/CompanyRoster";
 import EmployeeRoster from "./pages/shift/EmployeeRoster";
 import PayrollList from "./pages/payroll/PayrollList";
+import PayrollDashboard from "./pages/payroll/PayrollDashboard";
+import SalaryStructurePage from "./pages/payroll/SalaryStructure";
+import GeneratePayroll from "./pages/payroll/GeneratePayroll";
+import PayrollHistory from "./pages/payroll/PayrollHistory";
+import PayslipsPage from "./pages/payroll/Payslips";
 import DepartmentList from "./pages/organization/DepartmentList";
 import DesignationList from "./pages/organization/DesignationList";
 import CompanyList from "./pages/organization/CompanyList";
@@ -205,6 +210,54 @@ function App() {
                 element={
                   <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
                     <PayrollList />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="payroll/dashboard"
+                element={
+                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                    <PayrollDashboard />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="payroll/salary-structure"
+                element={
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                    <SalaryStructurePage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="payroll/salary-structure/assign/:employeeId"
+                element={
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                    <SalaryStructurePage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="payroll/generate"
+                element={
+                  <RoleRoute permissions={["PAYROLL_GENERATE"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+                    <GeneratePayroll />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="payroll/history"
+                element={
+                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                    <PayrollHistory />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="payroll/payslips"
+                element={
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.EMPLOYEE]}>
+                    <PayslipsPage />
                   </RoleRoute>
                 }
               />
