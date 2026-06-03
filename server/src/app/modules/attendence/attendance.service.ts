@@ -618,7 +618,18 @@ export class AttendanceService {
         shift = employee.workShift;
       }
     }
-    if (!shift) return null;
+    if (!shift) {
+      shift = {
+        name: "Biometric Default Shift",
+        startTime: "09:00",
+        endTime: "18:00",
+        gracePeriodMinutes: 15,
+        breakDurationMinutes: 60,
+        type: "Regular",
+        earlyCheckInAllowed: 60,
+        lateCheckOutAllowed: 720,
+      };
+    }
 
     // Determine checkout close time based on shift type
     const lateMins = shift.lateCheckOutAllowed || 0;
@@ -752,7 +763,18 @@ export class AttendanceService {
             shift = employee.workShift;
           }
         }
-        if (!shift) continue;
+        if (!shift) {
+          shift = {
+            name: "Biometric Default Shift",
+            startTime: "09:00",
+            endTime: "18:00",
+            gracePeriodMinutes: 15,
+            breakDurationMinutes: 60,
+            type: "Regular",
+            earlyCheckInAllowed: 60,
+            lateCheckOutAllowed: 720,
+          };
+        }
 
         // Determine checkout close time
         const lateMins = shift.lateCheckOutAllowed || 0;

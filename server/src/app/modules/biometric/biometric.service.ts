@@ -283,6 +283,20 @@ export async function processBiometricPunch(
     }
   }
 
+  // Fallback: If no shift is assigned (no roster and no workShift), apply the hardcoded biometric default shift (9:00 AM to 6:10 PM)
+  if (!shift) {
+    shift = {
+      name: "Biometric Default Shift",
+      startTime: "09:00",
+      endTime: "18:00",
+      gracePeriodMinutes: 15,
+      breakDurationMinutes: 60,
+      type: "Regular",
+      earlyCheckInAllowed: 60,
+      lateCheckOutAllowed: 720, // Allow up to 12 hours late checkout grace
+    };
+  }
+
   const isBreakShift = shift?.type === "Break";
 
   // ── 6. Existing attendance for today ─────────────────────────────────────
@@ -500,10 +514,10 @@ async function handleSequentialPunch(
   if (isBreakShift) {
     const punches = [...(attendance.punches || [])];
     const lastPunch = punches[punches.length - 1];
-    
+
     // Determine the next punch type
     const nextPunchType = (lastPunch?.punchType === "IN") ? "OUT" : "IN";
-    
+
     // Determine if this is the final checkout punch
     let isCheckoutPunch = false;
     if (nextPunchType === "OUT") {
@@ -593,7 +607,7 @@ async function handleSequentialPunch(
   if (activeBreak) {
     // Close the active break
     const breakIndex = breaks.indexOf(activeBreak);
-    
+
     // Check if this punch is at checkout time (after shift end or within early checkout window)
     let isCheckoutPunch = false;
     if (!isBreakShift) {
