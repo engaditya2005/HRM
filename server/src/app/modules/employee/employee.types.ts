@@ -95,6 +95,7 @@ export interface IEmployeeDocument extends Document {
   employeeLWF?: string;
   employeeTDS?: string;
   customDeductions?: { name: string; calculation: string; amount: number }[];
+  customEarnings?: { name: string; amount: number }[];
   salaryEffectiveDate?: string;
   isActive: boolean;
   isDeleted: boolean;
@@ -228,6 +229,7 @@ export interface IUpdateEmployeeInput {
   employeeLWF?: string;
   employeeTDS?: string;
   customDeductions?: { name: string; calculation: string; amount: number }[];
+  customEarnings?: { name: string; amount: number }[];
   salaryEffectiveDate?: string;
   isActive?: boolean;
   biometricId?: string | null;

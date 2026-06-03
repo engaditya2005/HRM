@@ -239,6 +239,12 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
         amount: { type: Number, default: 0 }
       }
     ],
+    customEarnings: [
+      {
+        name: { type: String, required: true },
+        amount: { type: Number, default: 0 }
+      }
+    ],
     salaryEffectiveDate: {
       type: String,
       default: "",

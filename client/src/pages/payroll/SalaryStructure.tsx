@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Plus, Pencil, Trash2, Star, Check, ChevronDown, ChevronUp, IndianRupee,
-  Users, Search, ShieldAlert, FileText
+   Plus, Pencil, Trash2, Star, Check, ChevronDown, ChevronUp, IndianRupee,
+   Users, Search, ShieldAlert, FileText, X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Modal, Input } from '../../components/ui';
@@ -121,6 +121,10 @@ export default function SalaryStructurePage() {
   const [showDeductionsDropdown, setShowDeductionsDropdown] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(new Date().getFullYear());
+  const [visibleEarnings, setVisibleEarnings] = useState<string[]>(['basic', 'hra', 'conveyance', 'medical', 'special', 'other']);
+  const [showAddAllowanceModal, setShowAddAllowanceModal] = useState(false);
+  const [newAllowanceName, setNewAllowanceName] = useState('');
+  const [customEarningsList, setCustomEarningsList] = useState<{ name: string; amount: number }[]>([]);
 
   // Assignment Form State
   const [assignForm, setAssignForm] = useState({
@@ -225,6 +229,25 @@ export default function SalaryStructurePage() {
               special: emp.salary?.special || mockCalc.special || 0,
               other: (emp.salary as any)?.other || (mockCalc as any).other || 0
             };
+
+            const activeKeys = ['basic'];
+            if (customSalary.hra > 0) activeKeys.push('hra');
+            if (customSalary.conveyance > 0) activeKeys.push('conveyance');
+            if (customSalary.medical > 0) activeKeys.push('medical');
+            if (customSalary.special > 0) activeKeys.push('special');
+            if (customSalary.other > 0) activeKeys.push('other');
+            setVisibleEarnings(activeKeys);
+
+            if ((emp as any).customEarnings && (emp as any).customEarnings.length > 0) {
+              setCustomEarningsList((emp as any).customEarnings);
+            } else {
+              const savedEarnings = localStorage.getItem(`customEarnings_${emp._id}`);
+              if (savedEarnings) {
+                setCustomEarningsList(JSON.parse(savedEarnings));
+              } else {
+                setCustomEarningsList([]);
+              }
+            }
 
             setAssignForm({
               salaryType: emp.salaryType || 'Per Month',
@@ -441,6 +464,7 @@ export default function SalaryStructurePage() {
     setSaving(true);
     try {
       const computed = getLiveCalc();
+      const customEarningsSum = customEarningsList.reduce((acc, curr) => acc + (curr.amount || 0), 0);
 
       const payload = {
         ...assignForm,
@@ -452,12 +476,14 @@ export default function SalaryStructurePage() {
           hra: computed.hra,
           conveyance: computed.conveyance,
           medical: computed.medical,
-          special: computed.special,
+          special: computed.special + customEarningsSum,
           gross: computed.gross
-        }
+        },
+        customEarnings: customEarningsList
       };
 
       await api.patch(`/employees/${selectedEmployee._id}`, payload);
+      localStorage.setItem(`customEarnings_${selectedEmployee._id}`, JSON.stringify(customEarningsList));
       toast.success('Employee salary & compliance configurations updated!');
       if (employeeId) {
         navigate('/payroll/salary-structure?tab=assignments');
@@ -503,13 +529,14 @@ export default function SalaryStructurePage() {
 
   const getLiveCalc = () => {
     if (assignForm.salaryStructureId === 'custom') {
-      const basic = assignForm.customSalary?.basic || 0;
-      const hra = assignForm.customSalary?.hra || 0;
-      const conveyance = assignForm.customSalary?.conveyance || 0;
-      const medical = assignForm.customSalary?.medical || 0;
-      const other = assignForm.customSalary?.other || 0;
-      const special = assignForm.customSalary?.special || 0;
-      const gross = basic + hra + conveyance + medical + other + special;
+      const basic = Number(assignForm.customSalary?.basic || 0);
+      const hra = Number(assignForm.customSalary?.hra || 0);
+      const conveyance = Number(assignForm.customSalary?.conveyance || 0);
+      const medical = Number(assignForm.customSalary?.medical || 0);
+      const other = Number(assignForm.customSalary?.other || 0);
+      const special = Number(assignForm.customSalary?.special || 0);
+      const customEarningsSum = customEarningsList.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+      const gross = basic + hra + conveyance + medical + other + special + customEarningsSum;
 
       const employerPFVal = assignForm.employerPF === '12% Variable'
         ? Math.round(basic * 0.12)
@@ -536,7 +563,7 @@ export default function SalaryStructurePage() {
       const employerLWFVal = LWF_STATE_RULES[assignForm.employerLWF]?.employer || 0;
       const ptVal = (assignForm.employeePT && PT_STATES.includes(assignForm.employeePT)) ? 200 : 0;
 
-      const customDeductionsSum = assignForm.customDeductions.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+      const customDeductionsSum = assignForm.customDeductions.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
       const totalDeductions = employeePFVal + employeeESIVal + employeeLWFVal + ptVal + customDeductionsSum;
       const net = gross - totalDeductions;
 
@@ -559,11 +586,80 @@ export default function SalaryStructurePage() {
         assignForm.employerPFIncluded,
         assignForm.employerESIIncluded,
         assignForm.employerLWF,
+        assignForm.employeeLWF,
+        assignForm.employeePT,
+        assignForm.customDeductions
       );
     }
   };
 
   const liveCalc = getLiveCalc();
+
+  const handleSalaryStructureChange = (structureId: string) => {
+    if (structureId === 'custom') {
+      const activeKeys = ['basic'];
+      if (liveCalc.hra > 0) activeKeys.push('hra');
+      if (liveCalc.conveyance > 0) activeKeys.push('conveyance');
+      if (liveCalc.medical > 0) activeKeys.push('medical');
+      if (liveCalc.special > 0) activeKeys.push('special');
+      if (liveCalc.other > 0) activeKeys.push('other');
+      setVisibleEarnings(activeKeys);
+
+      setAssignForm(f => ({
+        ...f,
+        salaryStructureId: 'custom',
+        customSalary: {
+          basic: Math.round(liveCalc.basic),
+          hra: Math.round(liveCalc.hra),
+          conveyance: Math.round(liveCalc.conveyance),
+          medical: Math.round(liveCalc.medical),
+          special: Math.round(liveCalc.special),
+          other: Math.round(liveCalc.other)
+        }
+      }));
+    } else {
+      setVisibleEarnings(['basic', 'hra', 'conveyance', 'medical', 'special', 'other']);
+      setAssignForm(f => ({ ...f, salaryStructureId: structureId }));
+    }
+  };
+
+  const handleAddCustomAllowance = () => {
+    const name = newAllowanceName.trim();
+    if (!name) {
+      toast.error('Please enter a name');
+      return;
+    }
+    
+    const standardMatches = [
+      { name: 'HRA', key: 'hra' },
+      { name: 'Travel Allowance', key: 'conveyance' },
+      { name: 'Conveyance', key: 'conveyance' },
+      { name: 'Medical Allowance', key: 'medical' },
+      { name: 'Medical', key: 'medical' },
+      { name: 'Special Allowance', key: 'special' },
+      { name: 'Special', key: 'special' },
+      { name: 'Other Allowance', key: 'other' },
+      { name: 'Other', key: 'other' }
+    ];
+    
+    const match = standardMatches.find(m => m.name.toLowerCase() === name.toLowerCase());
+    if (match) {
+      if (!visibleEarnings.includes(match.key)) {
+        setVisibleEarnings(prev => [...prev, match.key]);
+      } else {
+        toast.error('Allowance already exists');
+      }
+    } else {
+      if (customEarningsList.some(e => e.name.toLowerCase() === name.toLowerCase())) {
+        toast.error('Allowance already exists');
+        return;
+      }
+      setCustomEarningsList(prev => [...prev, { name, amount: 0 }]);
+    }
+    
+    setShowAddAllowanceModal(false);
+    setNewAllowanceName('');
+  };
 
   if (employeeId) {
     if (!selectedEmployee) {
@@ -699,7 +795,7 @@ export default function SalaryStructurePage() {
               <label className="text-xs font-semibold text-muted-foreground block mb-1.5">Salary structure</label>
               <select
                 value={assignForm.salaryStructureId}
-                onChange={(e) => setAssignForm(f => ({ ...f, salaryStructureId: e.target.value }))}
+                onChange={(e) => handleSalaryStructureChange(e.target.value)}
                 className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 font-medium"
               >
                 {structures.map(s => (
@@ -747,7 +843,7 @@ export default function SalaryStructurePage() {
                 { label: 'Medical Allowance', key: 'medical', value: liveCalc.medical, customKey: 'medical' },
                 { label: 'Special Allowance', key: 'special', value: liveCalc.special, customKey: 'special' },
                 { label: 'Other Allowance', key: 'other', value: liveCalc.other, customKey: 'other' }
-              ].map((item) => (
+              ].filter(item => assignForm.salaryStructureId !== 'custom' || visibleEarnings.includes(item.customKey)).map((item) => (
                 <div key={item.label} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
                   <div className="col-span-5 text-sm font-medium text-foreground">{item.label}</div>
                   <div className="col-span-4 flex justify-center">
@@ -755,8 +851,8 @@ export default function SalaryStructurePage() {
                       <option>On Attendance</option>
                     </select>
                   </div>
-                  <div className="col-span-3 flex justify-end">
-                    <div className="relative w-48">
+                  <div className="col-span-3 flex justify-end items-center gap-3">
+                    <div className="relative w-40">
                       <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
                       {assignForm.salaryStructureId === 'custom' ? (
                         <input
@@ -775,16 +871,113 @@ export default function SalaryStructurePage() {
                         <input type="text" disabled value={item.value} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
                       )}
                     </div>
+                    {assignForm.salaryStructureId === 'custom' && item.customKey !== 'basic' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVisibleEarnings(prev => prev.filter(k => k !== item.customKey));
+                          setAssignForm(f => ({
+                            ...f,
+                            customSalary: { ...f.customSalary, [item.customKey]: 0 }
+                          }));
+                        }}
+                        className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg text-red-500 hover:text-red-600 transition-colors animate-pulse"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <div className="w-[32px]" />
+                    )}
                   </div>
                 </div>
               ))}
               
-              {/* Dummy Add Allowance Link matching second screenshot */}
-              <div className="px-4 py-2">
-                <button type="button" className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors flex items-center gap-1">
-                  + Add Allowance
-                </button>
-              </div>
+              {/* Dynamic Custom Allowances added by user */}
+              {assignForm.salaryStructureId === 'custom' && customEarningsList.map((item, index) => (
+                <div key={`custom-earn-${index}`} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
+                  <div className="col-span-5 text-sm font-medium text-foreground">{item.name}</div>
+                  <div className="col-span-4 flex justify-center">
+                    <select disabled className="w-48 px-3 py-1.5 border border-border/50 bg-muted/20 rounded-lg text-xs cursor-not-allowed text-muted-foreground text-center">
+                      <option>On Attendance</option>
+                    </select>
+                  </div>
+                  <div className="col-span-3 flex justify-end items-center gap-3">
+                    <div className="relative w-40">
+                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                      <input
+                        type="number"
+                        value={item.amount || ''}
+                        onChange={(e) => {
+                          const val = +e.target.value;
+                          const updated = [...customEarningsList];
+                          updated[index].amount = val;
+                          setCustomEarningsList(updated);
+                        }}
+                        className="w-full pl-7 pr-3 py-1.5 border border-border bg-background rounded-lg text-sm text-right font-semibold focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = customEarningsList.filter((_, i) => i !== index);
+                        setCustomEarningsList(updated);
+                      }}
+                      className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg text-red-500 hover:text-red-600 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {/* Add Allowance Button & Dropdown Menu */}
+              {assignForm.salaryStructureId === 'custom' && (
+                <div className="px-4 py-2">
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '__ADD_CUSTOM__') {
+                        setNewAllowanceName('');
+                        setShowAddAllowanceModal(true);
+                      } else if (['hra', 'conveyance', 'medical', 'special', 'other'].includes(val)) {
+                        if (!visibleEarnings.includes(val)) {
+                          setVisibleEarnings(prev => [...prev, val]);
+                        }
+                      } else if (val) {
+                        const displayName = val;
+                        if (!customEarningsList.some(ce => ce.name === displayName)) {
+                          setCustomEarningsList(prev => [...prev, { name: displayName, amount: 0 }]);
+                        }
+                      }
+                    }}
+                    className="px-3 py-1.5 border border-blue-200 bg-blue-50/20 text-blue-600 rounded-lg text-xs font-semibold hover:bg-blue-50 hover:border-blue-300 focus:outline-none cursor-pointer flex items-center transition-all outline-none"
+                  >
+                    <option value="" disabled hidden>+ Add Allowance</option>
+                    <option value="" disabled className="text-gray-400 font-normal">Select Predefined Allowances:</option>
+                    {[
+                      { label: 'HRA', key: 'hra' },
+                      { label: 'Travel Allowance', key: 'conveyance' },
+                      { label: 'Medical Allowance', key: 'medical' },
+                      { label: 'Special Allowance', key: 'special' },
+                      { label: 'Other Allowance', key: 'other' }
+                    ].filter(item => !visibleEarnings.includes(item.key)).map(ha => (
+                      <option key={ha.key} value={ha.key} className="text-foreground bg-background">{ha.label}</option>
+                    ))}
+                    {[
+                      'Gratuity Earned',
+                      'Long Service Allowance',
+                      'Driver Allowance',
+                      'Admin Allowance',
+                      'Paid Leave Allowance'
+                    ].filter(name => !customEarningsList.some(ce => ce.name === name)).map(name => (
+                      <option key={name} value={name} className="text-foreground bg-background">{name}</option>
+                    ))}
+                    <option value="" disabled className="text-gray-400 font-normal">-------------------------</option>
+                    <option value="__ADD_CUSTOM__" className="text-blue-600 font-bold bg-background">+ Add Custom Allowance</option>
+                  </select>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1143,10 +1336,24 @@ export default function SalaryStructurePage() {
             </div>
           </div>
 
-          {/* Bottom Bar: Total CTC Display */}
-          <div className="pt-6 border-t border-border/40 flex justify-end items-center px-4">
+          {/* Bottom Bar: Gross, Net & Total CTC Display */}
+          <div className="pt-6 border-t border-border/40 flex justify-between items-center px-4">
+            <div className="flex flex-col md:flex-row md:items-center gap-6">
+              <div>
+                <span className="text-sm font-bold text-muted-foreground">Gross Salary:</span>
+                <span className="text-lg font-black text-foreground ml-2">
+                  {F(Math.round(liveCalc.gross))}/Month
+                </span>
+              </div>
+              <div className="bg-emerald-50 dark:bg-emerald-950/20 px-3 py-1 border border-emerald-100 dark:border-emerald-900/30 rounded-lg flex items-center gap-2">
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Take Home (Net):</span>
+                <span className="text-sm font-black text-emerald-700 dark:text-emerald-300">
+                  {F(Math.round(liveCalc.net))}/Month
+                </span>
+              </div>
+            </div>
             <div className="text-right">
-              <span className="text-sm font-bold text-muted-foreground">Total CTC: -</span>
+              <span className="text-sm font-bold text-muted-foreground">Total CTC:</span>
               <span className="text-xl font-black text-foreground ml-2">
                 {F(Math.round(liveCalc.ctc))}/Month
               </span>
@@ -1154,6 +1361,62 @@ export default function SalaryStructurePage() {
           </div>
 
         </Card>
+
+        {showAddAllowanceModal && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+            <div className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-slideUp">
+              {/* Header */}
+              <div className="flex justify-between items-center px-6 py-4 border-b border-border/40">
+                <h2 className="text-base font-bold text-foreground">Add Custom Allowances</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowAddAllowanceModal(false)}
+                  className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-full hover:bg-muted"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              
+              {/* Body */}
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground block mb-2">Enter Custom Allowance Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Dearness Allowance"
+                    value={newAllowanceName}
+                    onChange={(e) => setNewAllowanceName(e.target.value)}
+                    className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomAllowance();
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+              
+              {/* Footer */}
+              <div className="flex justify-end gap-3 px-6 py-4 border-t border-border/40 bg-muted/20">
+                <button
+                  type="button"
+                  onClick={() => setShowAddAllowanceModal(false)}
+                  className="px-4 py-2 border border-border rounded-xl text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddCustomAllowance}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-colors"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

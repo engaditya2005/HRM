@@ -114,6 +114,10 @@ export const updateEmployeeSchema = z.object({
     calculation: z.string().optional(),
     amount: z.number().optional()
   })).optional(),
+  customEarnings: z.array(z.object({
+    name: z.string(),
+    amount: z.number().optional()
+  })).optional(),
   salaryEffectiveDate: z.string().optional(),
   salary: salarySchema.partial().optional(),
   bankDetails: bankDetailsSchema.optional(),
