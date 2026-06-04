@@ -358,12 +358,13 @@ employeeSchema.pre("save", function (this: IEmployeeDocument) {
     if (!this.bankDetails) {
       (this as any).bankDetails = {};
     }
-    if (this.beneficiaryName !== undefined) this.bankDetails.beneficiaryName = this.beneficiaryName;
-    if (this.bankName !== undefined) this.bankDetails.bankName = this.bankName;
-    if (this.branchName !== undefined) this.bankDetails.branchName = this.branchName;
-    if (this.accountNumber !== undefined) this.bankDetails.accountNumber = this.accountNumber;
-    if (this.ifscCode !== undefined) this.bankDetails.ifscCode = this.ifscCode;
-    if (this.panNumber !== undefined) this.bankDetails.panNumber = this.panNumber;
+    const bd = this.bankDetails!;
+    if (this.beneficiaryName !== undefined) bd.beneficiaryName = this.beneficiaryName;
+    if (this.bankName !== undefined) bd.bankName = this.bankName;
+    if (this.branchName !== undefined) bd.branchName = this.branchName;
+    if (this.accountNumber !== undefined) bd.accountNumber = this.accountNumber;
+    if (this.ifscCode !== undefined) bd.ifscCode = this.ifscCode;
+    if (this.panNumber !== undefined) bd.panNumber = this.panNumber;
   }
 });
 
