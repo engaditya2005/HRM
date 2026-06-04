@@ -52,13 +52,17 @@ export interface IEmployeeDocument extends Document {
   basicSalary: number;
   ctc?: number;
   bankDetails?: {
-    bankName: string;
-    accountNumber: string;
-    ifscCode: string;
-    panNumber: string;
+    beneficiaryName?: string;
+    bankName?: string;
+    branchName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    panNumber?: string;
   };
 
+  beneficiaryName?: string;
   bankName?: string;
+  branchName?: string;
   accountNumber?: string;
   ifscCode?: string;
   panNumber?: string;

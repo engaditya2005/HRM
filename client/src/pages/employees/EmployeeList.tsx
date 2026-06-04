@@ -148,6 +148,7 @@ const EmployeeList = () => {
     isOfferAccepted: boolean;
     address: { street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
     permanentAddress: { sameAsCurrent: boolean; street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
+    bankDetails: { beneficiaryName: string; bankName: string; branchName: string; accountNumber: string; ifscCode: string; };
   }>({
     name: "",
     email: "",
@@ -166,8 +167,10 @@ const EmployeeList = () => {
     isOfferAccepted: false,
     address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
     permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
+    bankDetails: { beneficiaryName: "", bankName: "", branchName: "", accountNumber: "", ifscCode: "" },
   });
   const [showAddressSection, setShowAddressSection] = useState(false);
+  const [showBankDetailsSection, setShowBankDetailsSection] = useState(false);
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ value: string; label: string }>
   >([]);
@@ -265,6 +268,7 @@ const EmployeeList = () => {
   const resetStaffForm = () => {
     setStaffRole("EMPLOYEE");
     setShowAddressSection(false);
+    setShowBankDetailsSection(false);
     setStaffForm({
       name: "",
       email: "",
@@ -283,6 +287,7 @@ const EmployeeList = () => {
       isOfferAccepted: false,
       address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
       permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
+      bankDetails: { beneficiaryName: "", bankName: "", branchName: "", accountNumber: "", ifscCode: "" },
     });
   };
 
@@ -550,7 +555,21 @@ const EmployeeList = () => {
           zipCode: (employee as any).permanentAddress?.zipCode || "",
           country: (employee as any).permanentAddress?.country || "India",
         },
+        bankDetails: {
+          beneficiaryName: (employee as any).bankDetails?.beneficiaryName || (employee as any).beneficiaryName || "",
+          bankName: (employee as any).bankDetails?.bankName || (employee as any).bankName || "",
+          branchName: (employee as any).bankDetails?.branchName || (employee as any).branchName || "",
+          accountNumber: (employee as any).bankDetails?.accountNumber || (employee as any).accountNumber || "",
+          ifscCode: (employee as any).bankDetails?.ifscCode || (employee as any).ifscCode || "",
+        },
       });
+      const hasBankDetails = Boolean(
+        (employee as any).bankDetails?.bankName ||
+        (employee as any).bankDetails?.accountNumber ||
+        (employee as any).bankName ||
+        (employee as any).accountNumber
+      );
+      setShowBankDetailsSection(hasBankDetails);
       setStaffEditingUser({ ...userRecord, employee });
       setShowCreateStaffModal(true);
     } catch {
@@ -639,6 +658,13 @@ const EmployeeList = () => {
             ? { street: staffForm.permanentAddress.street, addressLine2: staffForm.permanentAddress.addressLine2, city: staffForm.permanentAddress.city, state: staffForm.permanentAddress.state, zipCode: staffForm.permanentAddress.zipCode, country: staffForm.permanentAddress.country }
             : undefined,
           permanentAddressSameAsCurrent: staffForm.permanentAddress.sameAsCurrent,
+          bankDetails: (
+            staffForm.bankDetails.beneficiaryName ||
+            staffForm.bankDetails.bankName ||
+            staffForm.bankDetails.branchName ||
+            staffForm.bankDetails.accountNumber ||
+            staffForm.bankDetails.ifscCode
+          ) ? staffForm.bankDetails : undefined,
         };
       }
     }
@@ -685,6 +711,13 @@ const EmployeeList = () => {
                   : (staffForm.permanentAddress.street || staffForm.permanentAddress.city)
                   ? { street: staffForm.permanentAddress.street, addressLine2: staffForm.permanentAddress.addressLine2, city: staffForm.permanentAddress.city, state: staffForm.permanentAddress.state, zipCode: staffForm.permanentAddress.zipCode, country: staffForm.permanentAddress.country }
                   : undefined,
+                bankDetails: (
+                  staffForm.bankDetails.beneficiaryName ||
+                  staffForm.bankDetails.bankName ||
+                  staffForm.bankDetails.branchName ||
+                  staffForm.bankDetails.accountNumber ||
+                  staffForm.bankDetails.ifscCode
+                ) ? staffForm.bankDetails : undefined,
               },
             });
           }
@@ -1429,6 +1462,101 @@ const EmployeeList = () => {
               </div>
             )}
           </div>
+
+          {/* Bank Account Details collapsible */}
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => setShowBankDetailsSection((v) => !v)}
+              className="flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
+            >
+              <span
+                className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary text-primary font-bold text-base leading-none"
+                style={{ lineHeight: 1 }}
+              >
+                {showBankDetailsSection ? "−" : "+"}
+              </span>
+              Bank Account Details
+            </button>
+            {showBankDetailsSection && (
+              <div className="mt-4 space-y-4 p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-700 animate-fadeIn">
+                <Input
+                  label="Beneficiary Name"
+                  placeholder="e.g. JOHN DOE"
+                  value={staffForm.bankDetails.beneficiaryName}
+                  onChange={(e) =>
+                    setStaffForm((prev) => ({
+                      ...prev,
+                      bankDetails: {
+                        ...prev.bankDetails,
+                        beneficiaryName: e.target.value,
+                      },
+                    }))
+                  }
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input
+                    label="Bank Name"
+                    placeholder="e.g. Union Bank of India"
+                    value={staffForm.bankDetails.bankName}
+                    onChange={(e) =>
+                      setStaffForm((prev) => ({
+                        ...prev,
+                        bankDetails: {
+                          ...prev.bankDetails,
+                          bankName: e.target.value,
+                        },
+                      }))
+                    }
+                  />
+                  <Input
+                    label="Bank Branch Name"
+                    placeholder="e.g. Bhanaipur Molanapur Amargarh"
+                    value={staffForm.bankDetails.branchName}
+                    onChange={(e) =>
+                      setStaffForm((prev) => ({
+                        ...prev,
+                        bankDetails: {
+                          ...prev.bankDetails,
+                          branchName: e.target.value,
+                        },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Input
+                    label="Bank Account Number"
+                    placeholder="e.g. 415802010364592"
+                    value={staffForm.bankDetails.accountNumber}
+                    onChange={(e) =>
+                      setStaffForm((prev) => ({
+                        ...prev,
+                        bankDetails: {
+                          ...prev.bankDetails,
+                          accountNumber: e.target.value,
+                        },
+                      }))
+                    }
+                  />
+                  <Input
+                    label="IFSC Code"
+                    placeholder="e.g. UBINO541583"
+                    value={staffForm.bankDetails.ifscCode}
+                    onChange={(e) =>
+                      setStaffForm((prev) => ({
+                        ...prev,
+                        bankDetails: {
+                          ...prev.bankDetails,
+                          ifscCode: e.target.value,
+                        },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </div>
           
           {/* Documents Edit Section */}
           {staffRole === "EMPLOYEE" && staffEditingUser?.employee && (
@@ -1593,7 +1721,45 @@ const EmployeeList = () => {
                 : "-"}
             </p>
           </div>
-          
+          {/* Bank Details View Section */}
+          {(staffEmployeeObj?.bankDetails?.bankName || staffEmployeeObj?.bankName) && (
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+              <p className="text-xs uppercase tracking-wide text-slate-500 mb-2 font-semibold">Bank Account Details</p>
+              <div className="space-y-1 pl-2">
+                {((staffEmployeeObj as any).bankDetails?.beneficiaryName || (staffEmployeeObj as any).beneficiaryName) && (
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-400">Beneficiary: </span>
+                    {(staffEmployeeObj as any).bankDetails?.beneficiaryName || (staffEmployeeObj as any).beneficiaryName}
+                  </p>
+                )}
+                {((staffEmployeeObj as any).bankDetails?.bankName || (staffEmployeeObj as any).bankName) && (
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-400">Bank Name: </span>
+                    {(staffEmployeeObj as any).bankDetails?.bankName || (staffEmployeeObj as any).bankName}
+                  </p>
+                )}
+                {((staffEmployeeObj as any).bankDetails?.branchName || (staffEmployeeObj as any).branchName) && (
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-400">Branch Name: </span>
+                    {(staffEmployeeObj as any).bankDetails?.branchName || (staffEmployeeObj as any).branchName}
+                  </p>
+                )}
+                {((staffEmployeeObj as any).bankDetails?.accountNumber || (staffEmployeeObj as any).accountNumber) && (
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-400">Account Number: </span>
+                    {(staffEmployeeObj as any).bankDetails?.accountNumber || (staffEmployeeObj as any).accountNumber}
+                  </p>
+                )}
+                {((staffEmployeeObj as any).bankDetails?.ifscCode || (staffEmployeeObj as any).ifscCode) && (
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-400">IFSC Code: </span>
+                    {(staffEmployeeObj as any).bankDetails?.ifscCode || (staffEmployeeObj as any).ifscCode}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Documents View Section */}
           {staffEmployeeObj?._id && (
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800">

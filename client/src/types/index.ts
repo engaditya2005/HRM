@@ -368,7 +368,9 @@ export interface Employee {
     gross: number;
   };
   bankDetails?: {
+    beneficiaryName?: string;
     bankName?: string;
+    branchName?: string;
     accountNumber?: string;
     ifscCode?: string;
     panNumber?: string;
@@ -380,6 +382,12 @@ export interface Employee {
     zipCode?: string;
     country?: string;
   };
+  beneficiaryName?: string;
+  bankName?: string;
+  branchName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
+  panNumber?: string;
   isActive: boolean;
   ctc?: number;
   salaryType?: string;

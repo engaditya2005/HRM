@@ -52,6 +52,14 @@ const employeeProfileSchema = z
       country: z.string().trim().optional(),
     }).optional(),
     permanentAddressSameAsCurrent: z.boolean().optional(),
+    bankDetails: z.object({
+      beneficiaryName: z.string().trim().optional(),
+      bankName: z.string().trim().optional(),
+      branchName: z.string().trim().optional(),
+      accountNumber: z.string().trim().optional(),
+      ifscCode: z.string().trim().optional(),
+      panNumber: z.string().trim().optional(),
+    }).optional(),
   })
   .strict();
 

@@ -31,6 +31,52 @@ export class ReportsController {
       data,
     });
   });
+
+  getPunchStateReport = catchAsync(async (req: Request, res: Response): Promise<any> => {
+    const { startDate, endDate, branch, company } = req.query;
+    const loggedInUser = res.locals.user;
+
+    const filter: Record<string, any> = {};
+
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+      filter.company = loggedInUser.company;
+    } else if (company) {
+      filter.company = company;
+    }
+
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      filter.branch = loggedInUser.branch;
+    } else if (loggedInUser.role === "ADMIN" || loggedInUser.role === "HR") {
+      if (branch) {
+        filter.branch = branch;
+      } else {
+        filter.branch = { $in: [null, undefined] };
+      }
+    } else if (branch) {
+      filter.branch = branch;
+    }
+
+    if (!startDate || !endDate) {
+      return res.status(400).json({ success: false, message: "Start date and end date are required" });
+    }
+
+    const data = await reportsService.getPunchStateReport(
+      filter,
+      startDate as string,
+      endDate as string
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Punch state report fetched successfully",
+      data,
+    });
+  });
 }
 
 export const reportsController = new ReportsController();

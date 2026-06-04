@@ -19,12 +19,12 @@ const salarySchema = z.object({
 
 const bankDetailsSchema = z
   .object({
-    bankName: z.string().min(1).max(100),
-    accountNumber: z.string().min(5).max(30),
-    ifscCode: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code"),
-    panNumber: z
-      .string()
-      .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Invalid PAN number"),
+    beneficiaryName: z.string().optional(),
+    bankName: z.string().optional(),
+    branchName: z.string().optional(),
+    accountNumber: z.string().optional(),
+    ifscCode: z.string().optional(),
+    panNumber: z.string().optional(),
   })
   .optional();
 

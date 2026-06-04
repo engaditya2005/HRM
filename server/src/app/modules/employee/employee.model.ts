@@ -20,7 +20,9 @@ const salarySubSchema = new Schema(
 
 const bankDetailsSubSchema = new Schema(
   {
+    beneficiaryName: { type: String, trim: true },
     bankName: { type: String, trim: true },
+    branchName: { type: String, trim: true },
     accountNumber: { type: String, trim: true },
     ifscCode: { type: String, uppercase: true, trim: true },
     panNumber: { type: String, uppercase: true, trim: true },
@@ -250,7 +252,9 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       default: "",
     },
     bankDetails: { type: bankDetailsSubSchema },
+    beneficiaryName: { type: String, trim: true },
     bankName: { type: String, trim: true },
+    branchName: { type: String, trim: true },
     accountNumber: { type: String, trim: true },
     ifscCode: { type: String, uppercase: true, trim: true },
     panNumber: { type: String, uppercase: true, trim: true },
@@ -336,16 +340,30 @@ employeeSchema.pre("save", function (this: IEmployeeDocument) {
   }
 
   if (this.isModified("bankDetails") && this.bankDetails) {
+    this.beneficiaryName = this.bankDetails.beneficiaryName;
     this.bankName = this.bankDetails.bankName;
+    this.branchName = this.bankDetails.branchName;
     this.accountNumber = this.bankDetails.accountNumber;
+    this.ifscCode = this.bankDetails.ifscCode;
+    this.panNumber = this.bankDetails.panNumber;
   }
-  if (this.isModified("bankName") || this.isModified("accountNumber")) {
+  if (
+    this.isModified("beneficiaryName") ||
+    this.isModified("bankName") ||
+    this.isModified("branchName") ||
+    this.isModified("accountNumber") ||
+    this.isModified("ifscCode") ||
+    this.isModified("panNumber")
+  ) {
     if (!this.bankDetails) {
       (this as any).bankDetails = {};
     }
-    if (this.bankName) this.bankDetails!.bankName = this.bankName;
-    if (this.accountNumber)
-      this.bankDetails!.accountNumber = this.accountNumber;
+    if (this.beneficiaryName !== undefined) this.bankDetails.beneficiaryName = this.beneficiaryName;
+    if (this.bankName !== undefined) this.bankDetails.bankName = this.bankName;
+    if (this.branchName !== undefined) this.bankDetails.branchName = this.branchName;
+    if (this.accountNumber !== undefined) this.bankDetails.accountNumber = this.accountNumber;
+    if (this.ifscCode !== undefined) this.bankDetails.ifscCode = this.ifscCode;
+    if (this.panNumber !== undefined) this.bankDetails.panNumber = this.panNumber;
   }
 });
 

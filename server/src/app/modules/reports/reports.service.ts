@@ -96,6 +96,51 @@ export class ReportsService {
       };
     });
   }
+
+  async getPunchStateReport(filter: Record<string, any>, startDate: string | Date, endDate: string | Date) {
+    const start = new Date(startDate);
+    start.setUTCHours(0, 0, 0, 0);
+    const end = new Date(endDate);
+    end.setUTCHours(23, 59, 59, 999);
+
+    const query: Record<string, any> = {
+      ...filter,
+      date: { $gte: start, $lte: end },
+    };
+
+    const attendances = await Attendance.find(query)
+      .populate({
+        path: "employee",
+        select: "firstName lastName employeeId branch",
+        populate: {
+          path: "branch",
+          select: "name",
+        }
+      })
+      .populate("branch", "name")
+      .sort({ date: -1, employeeCode: 1 })
+      .lean();
+
+    return attendances.map((att: any) => {
+      const punches = att.punches || [];
+      // Sort punches by time ascending
+      const sortedPunches = [...punches].sort((a: any, b: any) => {
+        return new Date(a.time).getTime() - new Date(b.time).getTime();
+      });
+
+      // Map punches to a clean ISO/UTC Date string format
+      const punchTimes = sortedPunches.map((p: any) => p.time);
+
+      return {
+        _id: att._id,
+        employeeId: att.employeeCode || att.employee?.employeeId || "-",
+        employeeName: att.employeeName || `${att.employee?.firstName || ""} ${att.employee?.lastName || ""}`.trim() || "Unknown",
+        branchName: att.branch?.name || att.employee?.branch?.name || "-",
+        date: att.date,
+        punches: punchTimes,
+      };
+    });
+  }
 }
 
 export const reportsService = new ReportsService();

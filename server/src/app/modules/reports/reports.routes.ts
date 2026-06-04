@@ -7,8 +7,13 @@ export function createReportsRoutes(): Router {
   router.use(verifyToken);
   router.get(
     "/attendance",
-    authorizeRoles("ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+    authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
     reportsController.getAttendanceReport
+  );
+  router.get(
+    "/punch-state",
+    authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
+    reportsController.getPunchStateReport
   );
   return router;
 }

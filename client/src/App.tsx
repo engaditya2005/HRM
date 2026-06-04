@@ -17,6 +17,7 @@ import EmployeeSelfDashboard from "./pages/employees/EmployeeSelfDashboard";
 import AttendanceList from "./pages/attendance/AttendanceList";
 import AttendanceReport from "./pages/reports/AttendanceReport";
 import MasterAttendanceReport from "./pages/reports/MasterAttendanceReport";
+import PunchStateReport from "./pages/reports/PunchStateReport";
 import LeaveList from "./pages/leave/LeaveList";
 import LeaveTypeList from "./pages/leave/LeaveTypeList";
 import ShiftList from "./pages/shift/ShiftList";
@@ -186,6 +187,14 @@ function App() {
                 element={
                   <RoleRoute permissions={["ATTENDANCE_VIEW"]} roles={[ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <MasterAttendanceReport />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="reports/punch-state"
+                element={
+                  <RoleRoute permissions={["ATTENDANCE_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
+                    <PunchStateReport />
                   </RoleRoute>
                 }
               />
