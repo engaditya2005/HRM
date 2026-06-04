@@ -130,6 +130,7 @@ export async function processBiometricPunch(
     company: device.company,
     isDeleted: false,
     isActive: true,
+    isOfferAccepted: true,
   };
   if (device.branch) {
     baseFilter.branch = device.branch;
@@ -283,20 +284,7 @@ export async function processBiometricPunch(
     }
   }
 
-  // Fallback: If no shift is assigned (no roster and no workShift), apply the hardcoded biometric default shift (9:00 AM to 6:10 PM)
-  if (!shift) {
-    shift = {
-      name: "Biometric Default Shift",
-      startTime: "09:00",
-      endTime: "18:00",
-      gracePeriodMinutes: 15,
-      breakDurationMinutes: 60,
-      type: "Regular",
-      earlyCheckInAllowed: 60,
-      lateCheckOutAllowed: 720, // Allow up to 12 hours late checkout grace
-    };
-  }
-
+  const isFlexiShift = !shift;
   const isBreakShift = shift?.type === "Break";
 
   // ── 6. Existing attendance for today ─────────────────────────────────────
@@ -359,10 +347,14 @@ export async function processBiometricPunch(
   //   - MCO cron handles it later
   //
   try {
-    const result = await handleSequentialPunch(
-      employeeRecord, shift, isBreakShift, attendance,
-      punchTime, today, deviceSN, deviceLocation
-    );
+    const result = isFlexiShift
+      ? await handleFlexiPunch(
+          employeeRecord, attendance, punchTime, today, deviceSN, deviceLocation
+        )
+      : await handleSequentialPunch(
+          employeeRecord, shift, isBreakShift, attendance,
+          punchTime, today, deviceSN, deviceLocation
+        );
 
     if (!result) {
       await BiometricPunchLog.findByIdAndUpdate(punchLog._id, {
@@ -795,6 +787,71 @@ async function finalizeCheckout(
       status,
       isEarlyLeave,
       earlyLeaveMinutes,
+    },
+    { new: true }
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  FLEXIBLE SHIFT PUNCH HANDLER
+//  Punch 1 = Check-In (Status = Present)
+//  Punch 2+ = Check-Out (Overwrites checkOut, Status = Present)
+// ─────────────────────────────────────────────────────────────────────────────
+async function handleFlexiPunch(
+  employee: any,
+  attendance: any,
+  punchTime: Date,
+  today: Date,
+  deviceSN: string,
+  deviceLocation?: { latitude: number; longitude: number; address: string }
+) {
+  if (!attendance || !attendance.checkIn) {
+    console.log(`[Biometric] ✅ Flexi Punch #1 → CHECK-IN for ${employee.employeeId}`);
+
+    return await Attendance.create({
+      employee: employee._id,
+      employeeName: `${employee.firstName} ${employee.lastName}`,
+      employeeCode: employee.employeeId,
+      company: employee.company,
+      branch: employee.branch,
+      department: employee.department,
+      date: today,
+      checkIn: punchTime,
+      checkInMethod: "Biometric",
+      checkInDevice: deviceSN,
+      checkInLocation: deviceLocation,
+      punches: [{ punchType: "IN", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }],
+      breaks: [],
+      totalBreakUsed: 0,
+      shiftBreakAllowance: 0,
+      status: "Present",
+      isLate: false,
+      lateMinutes: 0,
+      createdBy: employee._id,
+    });
+  }
+
+  console.log(`[Biometric] ✅ Flexi Punch → CHECK-OUT Update for ${employee.employeeId}`);
+
+  const punches = [
+    ...(attendance.punches || []),
+    { punchType: "OUT", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }
+  ];
+
+  // Calculate total hours based on check-in and this latest punch
+  const totalWorkMinutes = (punchTime.getTime() - new Date(attendance.checkIn).getTime()) / 60000;
+  const totalHours = parseFloat((totalWorkMinutes / 60).toFixed(2));
+
+  return await Attendance.findByIdAndUpdate(
+    attendance._id,
+    {
+      checkOut: punchTime,
+      checkOutMethod: "Biometric",
+      checkOutDevice: deviceSN,
+      checkOutLocation: deviceLocation,
+      punches,
+      status: "Present",
+      totalHours,
     },
     { new: true }
   );

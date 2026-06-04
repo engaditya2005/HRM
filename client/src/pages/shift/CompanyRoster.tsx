@@ -84,7 +84,7 @@ const CompanyRoster = () => {
             const end = format(monthEnd, 'yyyy-MM-dd');
 
             const rosterParams: Record<string, string> = { startDate: start, endDate: end, limit: '5000' };
-            const empParams: Record<string, string> = { limit: '50' };
+            const empParams: Record<string, string> = { limit: '50', isActive: 'true', isOfferAccepted: 'true' };
             if (selectedBranch) {
                 rosterParams.branch = selectedBranch;
                 empParams.branch = selectedBranch;

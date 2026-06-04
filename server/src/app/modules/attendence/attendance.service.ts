@@ -46,6 +46,14 @@ export class AttendanceService {
       throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
     }
 
+    if (!employee.isActive || !employee.isOfferAccepted) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Request Failed",
+        "Attendance cannot be marked. Employee profile is either inactive or onboarding has not been accepted/approved yet."
+      );
+    }
+
     // ── Web Attendance Guard ──────────────────────────────────────────────────
     if ((employee as any).webAttendanceEnabled === false) {
       throw new AppError(HttpStatusCode.Forbidden, "Request Failed", "Web/Mobile attendance is disabled for this employee.");
@@ -259,6 +267,17 @@ export class AttendanceService {
 
     // Get shift details for calculation
     const employee = await Employee.findById(employeeId).populate('workShift').lean();
+    if (!employee) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Employee not found!");
+    }
+
+    if (!employee.isActive || !employee.isOfferAccepted) {
+      throw new AppError(
+        HttpStatusCode.Forbidden,
+        "Request Failed",
+        "Attendance cannot be marked. Employee profile is either inactive or onboarding has not been accepted/approved yet."
+      );
+    }
 
     // ── Web Attendance Guard ──────────────────────────────────────────────────
     if ((employee as any)?.webAttendanceEnabled === false) {
@@ -618,18 +637,7 @@ export class AttendanceService {
         shift = employee.workShift;
       }
     }
-    if (!shift) {
-      shift = {
-        name: "Biometric Default Shift",
-        startTime: "09:00",
-        endTime: "18:00",
-        gracePeriodMinutes: 15,
-        breakDurationMinutes: 60,
-        type: "Regular",
-        earlyCheckInAllowed: 60,
-        lateCheckOutAllowed: 720,
-      };
-    }
+    if (!shift) return null;
 
     // Determine checkout close time based on shift type
     const lateMins = shift.lateCheckOutAllowed || 0;
@@ -763,18 +771,7 @@ export class AttendanceService {
             shift = employee.workShift;
           }
         }
-        if (!shift) {
-          shift = {
-            name: "Biometric Default Shift",
-            startTime: "09:00",
-            endTime: "18:00",
-            gracePeriodMinutes: 15,
-            breakDurationMinutes: 60,
-            type: "Regular",
-            earlyCheckInAllowed: 60,
-            lateCheckOutAllowed: 720,
-          };
-        }
+        if (!shift) continue;
 
         // Determine checkout close time
         const lateMins = shift.lateCheckOutAllowed || 0;
