@@ -11,6 +11,7 @@ interface ReportData {
   totalWorkingDays: number;
   presentDays: number;
   absentDays: number;
+  leaveDays: number;
   lateCount: number;
   mcoCount: number;
   overtimeHours: number;
@@ -89,6 +90,7 @@ const AttendanceReport = () => {
       "Total Working Days",
       "Present Days",
       "Absent Days",
+      "Leave Days",
       "Late Count",
       "MCO Count",
       "Overtime Hours",
@@ -102,6 +104,7 @@ const AttendanceReport = () => {
       item.totalWorkingDays,
       item.presentDays,
       item.absentDays,
+      item.leaveDays || 0,
       item.lateCount,
       item.mcoCount,
       item.overtimeHours,
@@ -179,6 +182,7 @@ const AttendanceReport = () => {
                 <th className="px-4 py-3 whitespace-nowrap text-center">Total Working Days</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Present Days</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Absent Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Leave Days</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Late Count</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">MCO Count</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Overtime Hours</th>
@@ -188,13 +192,13 @@ const AttendanceReport = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={11} className="px-4 py-8 text-center text-slate-500">
                     Loading report data...
                   </td>
                 </tr>
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={11} className="px-4 py-8 text-center text-slate-500">
                     No data found for the selected month and year.
                   </td>
                 </tr>
@@ -207,6 +211,7 @@ const AttendanceReport = () => {
                     <td className="px-4 py-3 text-center">{row.totalWorkingDays}</td>
                     <td className="px-4 py-3 text-center">{row.presentDays}</td>
                     <td className="px-4 py-3 text-center">{row.absentDays}</td>
+                    <td className="px-4 py-3 text-center">{row.leaveDays || 0}</td>
                     <td className="px-4 py-3 text-center">{row.lateCount}</td>
                     <td className="px-4 py-3 text-center">{row.mcoCount}</td>
                     <td className="px-4 py-3 text-center">{row.overtimeHours}</td>

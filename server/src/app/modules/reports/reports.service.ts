@@ -46,6 +46,11 @@ export class ReportsService {
               $cond: [{ $eq: ["$status", "MCO"] }, 1, 0]
             }
           },
+          leaveDays: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "On-Leave"] }, 1, 0]
+            }
+          },
           overtimeHours: { $sum: "$overtimeHours" },
         }
       },
@@ -57,7 +62,14 @@ export class ReportsService {
           as: "employee"
         }
       },
-      { $unwind: { path: "$employee", preserveNullAndEmptyArrays: true } },
+      { $unwind: { path: "$employee", preserveNullAndEmptyArrays: false } },
+      {
+        $match: {
+          "employee.isActive": true,
+          "employee.isOfferAccepted": true,
+          "employee.isDeleted": { $ne: true }
+        }
+      },
       {
         $lookup: {
           from: "departments",
@@ -76,6 +88,7 @@ export class ReportsService {
           totalWorkingDays: 1,
           presentDays: 1,
           absentDays: 1,
+          leaveDays: 1,
           lateCount: 1,
           mcoCount: 1,
           overtimeHours: 1,
