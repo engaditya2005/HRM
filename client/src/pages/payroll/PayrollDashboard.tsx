@@ -185,11 +185,6 @@ export default function PayrollDashboard() {
             {MONTHS[filters.month - 1]?.label} {filters.year} — {payrolls.length} records
           </p>
         </div>
-        {hasPermission('PAYROLL_GENERATE') && (
-          <Button onClick={() => setGenerateModal(true)}>
-            + Generate Payroll
-          </Button>
-        )}
       </div>
 
       {/* Stat Cards */}
