@@ -30,7 +30,7 @@ const statusColor: Record<string, string> = {
 
 export default function PayrollDashboard() {
   const api = useApiClient();
-  const { hasRole, hasPermission } = useAuthStore();
+  const { hasRole } = useAuthStore();
   const isAdmin = hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN');
 
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
