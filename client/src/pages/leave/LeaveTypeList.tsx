@@ -494,15 +494,23 @@ const LeaveTypeList = () => {
                 </label>
               </div>
 
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="isProRata"
-                  className="w-4 h-4 rounded border-slate-300 text-primary"
-                  {...register('isProRata')}
-                />
-                <label htmlFor="isProRata" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Calculate leaves based on joining date (Pro-rata)
+              <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Calculate leaves based on joining date (Pro-rata)
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    ON = leaves calculated from joining month, OFF = full annual limit
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="isProRata"
+                    className="sr-only peer"
+                    {...register('isProRata')}
+                  />
+                  <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                 </label>
               </div>
             </div>

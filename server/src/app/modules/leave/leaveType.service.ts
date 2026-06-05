@@ -101,26 +101,28 @@ export class LeaveTypeService {
         }
       }
 
-      await EmployeeLeaveBalance.findOneAndUpdate(
-        {
+      const existingBalance = await EmployeeLeaveBalance.findOne({
+        employee: emp._id,
+        leaveType: leaveTypeId,
+        year,
+      });
+
+      if (existingBalance) {
+        existingBalance.totalLeaves = allocatedLeaves;
+        existingBalance.remainingLeaves = Math.max(0, allocatedLeaves - (existingBalance.usedLeaves || 0));
+        await existingBalance.save();
+      } else {
+        await EmployeeLeaveBalance.create({
           employee: emp._id,
+          company: emp.company,
+          branch: emp.branch,
           leaveType: leaveTypeId,
           year,
-        },
-        {
-          $setOnInsert: {
-            employee: emp._id,
-            company: emp.company,
-            branch: emp.branch,
-            leaveType: leaveTypeId,
-            year,
-            totalLeaves: allocatedLeaves,
-            usedLeaves: 0,
-            remainingLeaves: allocatedLeaves,
-          },
-        },
-        { upsert: true, new: true }
-      );
+          totalLeaves: allocatedLeaves,
+          usedLeaves: 0,
+          remainingLeaves: allocatedLeaves,
+        });
+      }
     }
 
     return employees.length;
@@ -213,18 +215,39 @@ export class LeaveTypeService {
       );
     }
 
-    // Only sync balances if totalLeaves actually changed
-    if (payload.totalLeaves !== undefined && payload.totalLeaves !== existingLeaveType.totalLeaves) {
+    // Sync balances if totalLeaves or isProRata actually changed
+    if (
+      (payload.totalLeaves !== undefined && payload.totalLeaves !== existingLeaveType.totalLeaves) ||
+      (payload.isProRata !== undefined && payload.isProRata !== existingLeaveType.isProRata)
+    ) {
       const year = new Date().getFullYear();
-      
-      // Fetch and update each balance to avoid pipeline update errors in some environments
-      // and to ensure all hooks/logic are applied correctly.
-      const balances = await EmployeeLeaveBalance.find({ leaveType: _id, year });
+      const newTotal = payload.totalLeaves !== undefined ? payload.totalLeaves : existingLeaveType.totalLeaves;
+      const newIsProRata = payload.isProRata !== undefined ? payload.isProRata : existingLeaveType.isProRata;
+
+      const balances = await EmployeeLeaveBalance.find({ leaveType: _id, year }).populate("employee");
       
       for (const balance of balances) {
-        balance.totalLeaves = payload.totalLeaves;
+        const emp = balance.employee as any;
+        let allocatedLeaves = newTotal;
+        if (newIsProRata && emp) {
+          const jd = emp.dateOfJoining || emp.joiningDate;
+          if (jd) {
+            const joiningDate = new Date(jd);
+            const joiningYear = joiningDate.getFullYear();
+            if (joiningYear === year) {
+              const joiningMonth = joiningDate.getMonth(); // 0-indexed: Jan = 0
+              const remainingMonths = 12 - joiningMonth;
+              const proRated = (newTotal / 12) * remainingMonths;
+              allocatedLeaves = Math.round(proRated * 2) / 2;
+            } else if (joiningYear > year) {
+              allocatedLeaves = 0;
+            }
+          }
+        }
+
+        balance.totalLeaves = allocatedLeaves;
         // recalculate remaining based on known used
-        balance.remainingLeaves = Math.max(0, payload.totalLeaves - (balance.usedLeaves || 0));
+        balance.remainingLeaves = Math.max(0, allocatedLeaves - (balance.usedLeaves || 0));
         await balance.save();
       }
     }
