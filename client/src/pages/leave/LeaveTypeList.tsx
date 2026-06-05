@@ -33,6 +33,7 @@ const leaveTypeSchema = z.object({
   carryForward: z.boolean(),
   maxCarryForward: z.number().nullable().optional(),
   isPaid: z.boolean(),
+  isProRata: z.boolean(),
 });
 
 type LeaveTypeForm = z.infer<typeof leaveTypeSchema>;
@@ -65,7 +66,8 @@ const LeaveTypeList = () => {
       monthlyAccrual: 0,
       sandwichRule: false,
       allowNegativeBalance: false,
-      carryForward: false
+      carryForward: false,
+      isProRata: false,
     },
   });
 
@@ -101,7 +103,8 @@ const LeaveTypeList = () => {
       allowNegativeBalance: false,
       carryForward: false,
       maxCarryForward: null as any,
-      isPaid: true
+      isPaid: true,
+      isProRata: false,
     });
     setModalOpen(true);
   };
@@ -122,6 +125,7 @@ const LeaveTypeList = () => {
       carryForward: lt.carryForward || false,
       maxCarryForward: lt.maxCarryForward || (null as any),
       isPaid: lt.isPaid ?? true,
+      isProRata: lt.isProRata || false,
     });
     setModalOpen(true);
   };
@@ -487,6 +491,18 @@ const LeaveTypeList = () => {
                 />
                 <label htmlFor="carryForward" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                   Enable Carry Forward
+                </label>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="isProRata"
+                  className="w-4 h-4 rounded border-slate-300 text-primary"
+                  {...register('isProRata')}
+                />
+                <label htmlFor="isProRata" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Calculate leaves based on joining date (Pro-rata)
                 </label>
               </div>
             </div>

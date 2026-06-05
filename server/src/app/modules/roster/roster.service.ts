@@ -122,7 +122,11 @@ export class RosterService {
       .select("-__v")
       .populate("company", "name code")
       .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName")
+      .populate({
+        path: "employee",
+        select: "employeeId firstName lastName",
+        match: { isDeleted: { $in: [true, false] } }
+      })
       .populate("shift", "name code startTime endTime")
       .sort({ rosterDate: 1, createdAt: -1 })
       .skip(skip)
@@ -144,7 +148,11 @@ export class RosterService {
       .select("-__v")
       .populate("company", "name code")
       .populate("branch", "name code")
-      .populate("employee", "employeeId firstName lastName")
+      .populate({
+        path: "employee",
+        select: "employeeId firstName lastName",
+        match: { isDeleted: { $in: [true, false] } }
+      })
       .populate("shift", "name code startTime endTime")
       .lean();
 
@@ -222,7 +230,11 @@ export class RosterService {
       { new: true }
     )
       .select("-__v")
-      .populate("employee", "employeeId firstName lastName")
+      .populate({
+        path: "employee",
+        select: "employeeId firstName lastName",
+        match: { isDeleted: { $in: [true, false] } }
+      })
       .populate("shift", "name code startTime endTime")
       .lean();
 

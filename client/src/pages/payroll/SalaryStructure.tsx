@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
    Plus, Pencil, Trash2, Star, Check, ChevronDown, ChevronUp, IndianRupee,
-   Users, Search, ShieldAlert, FileText, X
+   Users, Search, ShieldAlert, FileText, X, Printer
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Modal, Input } from '../../components/ui';
@@ -82,6 +82,60 @@ const PT_STATES = [
   'West Bengal'
 ];
 
+const numberToWords = (num: number): string => {
+  if (num === 0) return 'Zero';
+  const a = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'
+  ];
+  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const numString = num.toString();
+  if (numString.length > 9) return 'Overflow';
+
+  const n = ('000000000' + numString).slice(-9);
+  const crore = parseInt(n.slice(0, 2));
+  const lakh = parseInt(n.slice(2, 4));
+  const thousand = parseInt(n.slice(4, 6));
+  const hundred = parseInt(n.charAt(6));
+  const tens = parseInt(n.slice(7, 9));
+
+  let str = '';
+  if (crore) {
+    str += (crore < 20 ? a[crore] : b[Math.floor(crore / 10)] + ' ' + a[crore % 10]) + ' Crore ';
+  }
+  if (lakh) {
+    str += (lakh < 20 ? a[lakh] : b[Math.floor(lakh / 10)] + ' ' + a[lakh % 10]) + ' Lakh ';
+  }
+  if (thousand) {
+    str += (thousand < 20 ? a[thousand] : b[Math.floor(thousand / 10)] + ' ' + a[thousand % 10]) + ' Thousand ';
+  }
+  if (hundred) {
+    str += a[hundred] + ' Hundred ';
+  }
+  if (tens) {
+    if (str !== '') str += 'and ';
+    str += (tens < 20 ? a[tens] : b[Math.floor(tens / 10)] + ' ' + a[tens % 10]) + ' ';
+  }
+  return str.trim() + ' Rupees Only';
+};
+
+const getFormattedMonthYear = (dateStr?: string) => {
+  const d = dateStr ? new Date(dateStr + '-01') : new Date();
+  const monthsFull = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  return `${monthsFull[d.getMonth()]} ${d.getFullYear()}`;
+};
+
+const getLastDayOfMonthDate = (dateStr?: string) => {
+  const d = dateStr ? new Date(dateStr + '-01') : new Date();
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${lastDay}-${mm}-${d.getFullYear()}`;
+};
+
 type FormState = typeof DEFAULT_FORM;
 
 export default function SalaryStructurePage() {
@@ -125,6 +179,11 @@ export default function SalaryStructurePage() {
   const [showAddAllowanceModal, setShowAddAllowanceModal] = useState(false);
   const [newAllowanceName, setNewAllowanceName] = useState('');
   const [customEarningsList, setCustomEarningsList] = useState<{ name: string; amount: number }[]>([]);
+  const [showPrintSlipModal, setShowPrintSlipModal] = useState(false);
+  const [payslipCompany, setPayslipCompany] = useState('Acme Corporation');
+  const [payslipAddress, setPayslipAddress] = useState('123 Corporate Blvd, Suite 100, City, State');
+  const [payslipPayPeriod, setPayslipPayPeriod] = useState('June 2026');
+  const [payslipPayDate, setPayslipPayDate] = useState('30-06-2026');
 
   // Assignment Form State
   const [assignForm, setAssignForm] = useState({
@@ -202,6 +261,12 @@ export default function SalaryStructurePage() {
             const effDate = emp.salaryEffectiveDate || new Date().toISOString().slice(0, 7);
             const effYear = parseInt(effDate.split('-')[0]) || new Date().getFullYear();
             setPickerYear(effYear);
+
+            // Set editable payslip fields
+            setPayslipCompany((emp.company as any)?.name || 'Acme Corporation');
+            setPayslipAddress((emp.branch as any)?.name || (emp.branch as any)?.address || '123 Corporate Blvd, Suite 100, City, State');
+            setPayslipPayPeriod(getFormattedMonthYear(effDate));
+            setPayslipPayDate(getLastDayOfMonthDate(effDate));
 
             const structId = emp.salaryStructureId || 'custom';
             
@@ -691,7 +756,14 @@ export default function SalaryStructurePage() {
               </p>
             </div>
           </div>
-          <div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPrintSlipModal(true)}
+              className="px-4 py-2 bg-background hover:bg-muted text-foreground border border-border/80 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 shadow-sm"
+            >
+              <FileText className="w-4 h-4 text-blue-600" /> Print Salary Slip
+            </button>
             <Button onClick={handleSaveAssignment} isLoading={saving} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 font-semibold py-2">
               Update Details
             </Button>
@@ -1420,6 +1492,138 @@ export default function SalaryStructurePage() {
       </div>
     );
   }
+
+  const handlePrintPayslip = () => {
+    const printContent = document.getElementById('printable-payslip')?.innerHTML;
+    if (!printContent) return;
+
+    const win = window.open('', '_blank');
+    if (!win) {
+      toast.error('Please allow popups to print');
+      return;
+    }
+
+    win.document.write(`
+      <html>
+        <head>
+          <title>Payslip - ${payslipPayPeriod}</title>
+          <style>
+            body {
+              font-family: system-ui, -apple-system, sans-serif;
+              margin: 20px;
+              color: #1a202c;
+              background: #fff;
+            }
+            .w-20 { width: 5rem; height: 5rem; border: 2px dashed #cbd5e0; border-radius: 0.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #f7fafc; font-size: 10px; color: #a0aec0; font-weight: 700; padding: 0.25rem; user-select: none; }
+            .flex { display: flex; }
+            .flex-col { flex-direction: column; }
+            .items-center { align-items: center; }
+            .justify-center { justify-content: center; }
+            .bg-gray-50 { background-color: #f7fafc; }
+            .font-bold { font-weight: 700; }
+            .w-full { width: 100%; }
+            .bg-transparent { background-color: transparent; }
+            .text-lg { font-size: 1.125rem; }
+            .text-gray-900 { color: #1a202c; }
+            .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+            .py-0.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+            .focus\\:outline-none:focus { outline: none; }
+            .space-y-1 > * + * { margin-top: 0.25rem; }
+            .flex-1 { flex: 1 1 0%; }
+            .min-w-\\[300px\\] { min-width: 300px; }
+            .text-xs { font-size: 0.75rem; }
+            .text-gray-600 { color: #4a5568; }
+            .resize-none { resize: none; }
+            .text-right { text-align: right; }
+            .text-md { font-size: 1rem; }
+            .text-gray-800 { color: #2d3748; }
+            .uppercase { text-transform: uppercase; }
+            .tracking-wide { letter-spacing: 0.025em; }
+            .text-gray-500 { color: #718096; }
+            .mt-1 { margin-top: 0.25rem; }
+            .border-t { border-top: 1px solid #e2e8f0; }
+            .my-4 { margin-top: 1rem; margin-bottom: 1rem; }
+            .grid { display: grid; }
+            .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+            .md\\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+            .gap-6 { gap: 1.5rem; }
+            .items-start { align-items: flex-start; }
+            .md\\:col-span-7 { grid-column: span 7 / span 7; }
+            .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .gap-y-2 { row-gap: 0.5rem; }
+            .font-semibold { font-weight: 600; }
+            .col-span-2 { grid-column: span 2 / span 2; }
+            .md\\:col-span-5 { grid-column: span 5 / span 5; }
+            .justify-end { justify-content: flex-end; }
+            .text-xl { font-size: 1.25rem; }
+            .text-emerald-600 { color: #38a169; }
+            .tracking-wider { letter-spacing: 0.05em; }
+            .md\\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .border { border: 1px solid #e2e8f0; }
+            .rounded-xl { border-radius: 0.75rem; }
+            .overflow-hidden { overflow: hidden; }
+            .bg-gray-100 { background-color: #f7fafc; }
+            .border-b { border-bottom: 1px solid #e2e8f0; }
+            .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+            .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+            .text-left { text-align: left; }
+            .font-medium { font-weight: 500; }
+            .divide-y > * + * { border-top: 1px solid #e2e8f0; }
+            .bg-emerald-50\\/50 { background-color: rgba(240, 253, 244, 0.5); }
+            .border-emerald-100 { border-color: #d1fae5; }
+            .p-6 { padding: 1.5rem; }
+            .text-center { text-align: center; }
+            .my-6 { margin-top: 1.5rem; margin-bottom: 1.5rem; }
+            .block { display: block; }
+            .mb-1 { margin-bottom: 0.25rem; }
+            .mb-3 { margin-bottom: 0.75rem; }
+            .text-2xl { font-size: 1.5rem; }
+            .text-emerald-700 { color: #276749; }
+            .italic { font-style: italic; }
+            .mt-3 { margin-top: 0.75rem; }
+            .mt-8 { margin-top: 2rem; }
+            .pt-4 { padding-top: 1rem; }
+            
+            @media print {
+              body { margin: 0; }
+              input, textarea {
+                border: none !important;
+                outline: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <div style="max-width: 800px; margin: 0 auto;">
+            \${printContent}
+          </div>
+          <script>
+            // Replace inputs with their text values for print
+            const inputs = document.querySelectorAll('input, textarea');
+            inputs.forEach(input => {
+              const span = document.createElement('span');
+              span.textContent = input.value;
+              span.className = input.className;
+              span.style.fontWeight = 'bold';
+              input.parentNode.replaceChild(span, input);
+            });
+            // Hide the logo upload box instruction if not printed
+            const logoBox = document.querySelector('.w-20');
+            if (logoBox && logoBox.innerText.includes('Upload')) {
+              logoBox.style.display = 'none';
+            }
+            window.onload = function() {
+              window.print();
+              setTimeout(function() { window.close(); }, 500);
+            };
+          <\/script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
 
   return (
     <div className="space-y-6">
@@ -2520,6 +2724,321 @@ export default function SalaryStructurePage() {
           </Button>
         </div>
       </Modal>
+
+      {/* Print Salary Slip Modal */}
+      {showPrintSlipModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 overflow-y-auto p-4 print:p-0 print:bg-white print:static">
+          <div className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col my-8 print:my-0 print:border-none print:shadow-none print:rounded-none print:w-full print:max-w-none animate-fadeIn">
+            {/* Modal Header - Hidden in Print */}
+            <div className="flex justify-between items-center px-6 py-4 border-b border-border/40 bg-muted/20 print:hidden">
+              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <FileText className="w-5 h-5 text-blue-600 animate-pulse" /> Payslip Generator & Print Preview
+              </h2>
+              <div className="flex items-center gap-3">
+                <Button
+                  onClick={handlePrintPayslip}
+                  className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-1.5 font-semibold text-xs flex items-center gap-1.5 shadow-sm"
+                >
+                  <Printer className="w-4 h-4" /> Print Payslip
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setShowPrintSlipModal(false)}
+                  className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-full hover:bg-muted"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Document Container */}
+            <div className="p-8 overflow-y-auto flex-1 bg-gray-50/50 dark:bg-zinc-950/40 print:bg-white print:p-0">
+              {/* The Payslip Card */}
+              <div
+                id="printable-payslip"
+                className="bg-white border border-gray-200 shadow-md p-8 max-w-3xl mx-auto rounded-xl text-gray-900 font-sans print:shadow-none print:border-none print:p-4 print:mx-0 print:rounded-none"
+              >
+                {/* Style override to hide inputs' border and placeholder in print */}
+                <style>{`
+                  @media print {
+                    body * {
+                      visibility: hidden;
+                    }
+                    #printable-payslip, #printable-payslip * {
+                      visibility: visible;
+                    }
+                    #printable-payslip {
+                      position: absolute;
+                      left: 0;
+                      top: 0;
+                      width: 100%;
+                      margin: 0;
+                      padding: 0;
+                      border: none !important;
+                      box-shadow: none !important;
+                      background: white !important;
+                      color: black !important;
+                    }
+                    input, textarea {
+                      border: none !important;
+                      background: transparent !important;
+                      padding: 0 !important;
+                      resize: none !important;
+                      box-shadow: none !important;
+                      color: black !important;
+                    }
+                    input::placeholder, textarea::placeholder {
+                      color: transparent !important;
+                    }
+                    .print-hidden-element {
+                      display: none !important;
+                    }
+                  }
+                `}</style>
+
+                {/* Company Header Row */}
+                <div className="flex justify-between items-start gap-4 mb-6">
+                  <div className="flex items-center gap-4">
+                    {/* Logo Box */}
+                    <div className="w-20 h-20 border-2 border-dashed border-gray-300 rounded flex flex-col items-center justify-center bg-gray-50 text-[10px] text-gray-400 font-bold p-1 select-none print:border-gray-400 print:bg-white">
+                      <span>Upload</span>
+                      <span>Logo</span>
+                    </div>
+                    {/* Company Name & Address Inputs */}
+                    <div className="space-y-1 flex-1 min-w-[300px]">
+                      <input
+                        type="text"
+                        value={payslipCompany}
+                        onChange={(e) => setPayslipCompany(e.target.value)}
+                        className="w-full bg-gray-50/50 border border-gray-200 hover:border-gray-300 focus:border-blue-500 rounded px-2 py-0.5 text-lg font-bold text-gray-900 focus:outline-none print:bg-transparent print:border-none print:p-0 print:text-xl"
+                        placeholder="[Company Name]"
+                      />
+                      <textarea
+                        value={payslipAddress}
+                        onChange={(e) => setPayslipAddress(e.target.value)}
+                        className="w-full bg-gray-50/50 border border-gray-200 hover:border-gray-300 focus:border-blue-500 rounded px-2 py-0.5 text-xs text-gray-600 focus:outline-none resize-none print:bg-transparent print:border-none print:p-0 print:text-sm"
+                        rows={2}
+                        placeholder="[Company Address]"
+                      />
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <h3 className="text-md font-bold text-gray-800 uppercase tracking-wide">Payslip</h3>
+                    <p className="text-xs text-gray-500 mt-1">For the Month of</p>
+                    <input
+                      type="text"
+                      value={payslipPayPeriod}
+                      onChange={(e) => setPayslipPayPeriod(e.target.value)}
+                      className="bg-gray-50/50 border border-gray-200 hover:border-gray-300 focus:border-blue-500 rounded px-2 py-0.5 text-sm font-bold text-gray-900 text-right focus:outline-none print:bg-transparent print:border-none print:p-0 print:text-md"
+                      placeholder="Month Year"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-gray-300 my-4"></div>
+
+                {/* Employee Info & Net Salary Box */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                  {/* Left Column: Details List */}
+                  <div className="md:col-span-7 grid grid-cols-3 gap-y-2 text-xs text-gray-700">
+                    <div className="font-semibold text-gray-500">Employee Name</div>
+                    <div className="col-span-2 text-gray-900">: {selectedEmployee?.firstName} {selectedEmployee?.lastName}</div>
+
+                    <div className="font-semibold text-gray-500">Employee ID</div>
+                    <div className="col-span-2 text-gray-900">: {(selectedEmployee as any)?.biometricId || selectedEmployee?.employeeId || 'N/A'}</div>
+
+                    <div className="font-semibold text-gray-500">Pay Period</div>
+                    <div className="col-span-2 text-gray-900">: {payslipPayPeriod}</div>
+
+                    <div className="font-semibold text-gray-500">Pay Date</div>
+                    <div className="col-span-2">
+                      : <input
+                        type="text"
+                        value={payslipPayDate}
+                        onChange={(e) => setPayslipPayDate(e.target.value)}
+                        className="bg-gray-50/50 border border-gray-200 hover:border-gray-300 focus:border-blue-500 rounded px-1.5 py-0.5 text-xs text-gray-900 font-semibold focus:outline-none print:bg-transparent print:border-none print:p-0 print:text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Right Column: Net Salary Box */}
+                  <div className="md:col-span-5 flex flex-col justify-center items-end text-right">
+                    <span className="text-xl font-bold text-emerald-600 print:text-black">Rs. {F(Math.round(liveCalc.net))}</span>
+                    <span className="text-[10px] font-semibold uppercase text-gray-400 tracking-wider mt-1">Total Net Pay</span>
+                  </div>
+                </div>
+
+                <div className="border-t border-gray-300 my-4"></div>
+
+                {/* Tables Grid: Earnings & Deductions */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Left Table: Earnings */}
+                  <div className="border border-gray-300 rounded overflow-hidden">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="bg-gray-100 border-b border-gray-300 text-gray-700 font-bold">
+                          <th className="px-3 py-2 text-left">Earnings</th>
+                          <th className="px-3 py-2 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200 text-gray-600">
+                        <tr>
+                          <td className="px-3 py-2 text-left font-medium">Basic Salary</td>
+                          <td className="px-3 py-2 text-right">Rs. {F(liveCalc.basic)}</td>
+                        </tr>
+                        {liveCalc.da > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Dearness Allowance</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.da)}</td>
+                          </tr>
+                        )}
+                        {liveCalc.hra > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">House Rent Allowance</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.hra)}</td>
+                          </tr>
+                        )}
+                        {liveCalc.conveyance > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Travel Allowance</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.conveyance)}</td>
+                          </tr>
+                        )}
+                        {liveCalc.medical > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Medical Allowance</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.medical)}</td>
+                          </tr>
+                        )}
+                        {liveCalc.special > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Special Allowance</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.special)}</td>
+                          </tr>
+                        )}
+                        {liveCalc.other > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Other Allowance</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.other)}</td>
+                          </tr>
+                        )}
+                        {/* Custom Earnings */}
+                        {customEarningsList.map((ce, i) => (
+                          <tr key={`ce-slip-${i}`}>
+                            <td className="px-3 py-2 text-left font-medium">{ce.name}</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(ce.amount || 0)}</td>
+                          </tr>
+                        ))}
+                        {/* Padding Rows to balance look */}
+                        {Array.from({ length: Math.max(0, 5 - (customEarningsList.length + 3)) }).map((_, idx) => (
+                          <tr key={`pad-e-${idx}`}>
+                            <td className="px-3 py-2 text-left">&nbsp;</td>
+                            <td className="px-3 py-2 text-right">&nbsp;</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-gray-50 border-t border-gray-300 font-bold text-gray-800">
+                          <td className="px-3 py-2 text-left uppercase text-[10px]">Gross Earnings</td>
+                          <td className="px-3 py-2 text-right">Rs. {F(liveCalc.gross)}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+
+                  {/* Right Table: Deductions */}
+                  <div className="border border-gray-300 rounded overflow-hidden">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="bg-gray-100 border-b border-gray-300 text-gray-700 font-bold">
+                          <th className="px-3 py-2 text-left">Deductions</th>
+                          <th className="px-3 py-2 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200 text-gray-600">
+                        {liveCalc.employeePFVal > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Employee Provident Fund</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.employeePFVal)}</td>
+                          </tr>
+                        )}
+                        {liveCalc.ptVal > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Professional Tax</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.ptVal)}</td>
+                          </tr>
+                        )}
+                        {(assignForm.employeeTDS !== 'None' && Number(assignForm.employeeTDS || 0) > 0) && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Tax Deducted at Source (TDS)</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(Number(assignForm.employeeTDS))}</td>
+                          </tr>
+                        )}
+                        {liveCalc.employeeESIVal > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Employee ESI</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.employeeESIVal)}</td>
+                          </tr>
+                        )}
+                        {liveCalc.employeeLWFVal > 0 && (
+                          <tr>
+                            <td className="px-3 py-2 text-left font-medium">Employee LWF</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(liveCalc.employeeLWFVal)}</td>
+                          </tr>
+                        )}
+                        {/* Custom Deductions */}
+                        {assignForm.customDeductions.map((cd, i) => (
+                          <tr key={`cd-slip-${i}`}>
+                            <td className="px-3 py-2 text-left font-medium">{cd.name}</td>
+                            <td className="px-3 py-2 text-right">Rs. {F(cd.amount || 0)}</td>
+                          </tr>
+                        ))}
+                        {/* Padding Rows to balance look */}
+                        {Array.from({ length: Math.max(0, 5 - (assignForm.customDeductions.length + 3)) }).map((_, idx) => (
+                          <tr key={`pad-d-${idx}`}>
+                            <td className="px-3 py-2 text-left">&nbsp;</td>
+                            <td className="px-3 py-2 text-right">&nbsp;</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-gray-50 border-t border-gray-300 font-bold text-gray-800">
+                          <td className="px-3 py-2 text-left uppercase text-[10px]">Total Deductions</td>
+                          <td className="px-3 py-2 text-right">
+                            Rs. {F(
+                              liveCalc.employeePFVal +
+                              liveCalc.employeeESIVal +
+                              liveCalc.employeeLWFVal +
+                              liveCalc.ptVal +
+                              (assignForm.employeeTDS === 'None' ? 0 : Number(assignForm.employeeTDS || 0)) +
+                              assignForm.customDeductions.reduce((acc, curr) => acc + Number(curr.amount || 0), 0)
+                            )}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Net Payable Center Box */}
+                <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-6 text-center my-6 print:bg-gray-50 print:border-gray-200">
+                  <span className="text-[10px] font-bold uppercase text-gray-500 tracking-wider block mb-1">Total Net Payable</span>
+                  <span className="text-xs text-gray-400 block mb-3">(Gross Earnings - Total Deductions)</span>
+                  <h2 className="text-2xl font-black text-emerald-700 print:text-black">Rs. {F(Math.round(liveCalc.net))}</h2>
+                  <p className="text-xs text-gray-600 font-semibold italic mt-3">
+                    Amount In Words: {numberToWords(Math.round(liveCalc.net))}
+                  </p>
+                </div>
+
+                {/* Payslip Footer */}
+                <div className="text-center text-[10px] text-gray-400 font-medium mt-8 border-t border-gray-100 pt-4">
+                  -- This is a system-generated document. --
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Master Structure Confirm */}
       <Modal isOpen={!!deleteModal} onClose={() => setDeleteModal(null)} title="Delete Structure" size="sm">

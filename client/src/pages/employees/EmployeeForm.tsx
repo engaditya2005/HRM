@@ -22,6 +22,7 @@ const employeeSchema = z.object({
   department: z.string().optional(),
   designation: z.string().optional(),
   branch: z.string().optional(),
+  probationPeriod: z.string().optional(),
 });
 
 type EmployeeForm = z.infer<typeof employeeSchema>;
@@ -85,6 +86,7 @@ const EmployeeFormPage = () => {
       employmentType: 'Full-Time',
       gender: 'Male',
       geofenceEnabled: true,
+      probationPeriod: '3 months',
     },
   });
 
@@ -133,6 +135,7 @@ const EmployeeFormPage = () => {
       designation: getEntityId(employee.designation),
       branch: getEntityId(employee.branch),
       geofenceEnabled,
+      probationPeriod: (employee as any).probationPeriod || '3 months',
     });
   }, [employeeByIdQuery.data, employeeByIdQuery.isError, isEditing, navigate, reset]);
 
@@ -319,6 +322,13 @@ const EmployeeFormPage = () => {
               error={errors.basicSalary?.message}
               disabled={isViewMode}
               {...register('basicSalary')}
+            />
+            <Input
+              label="Probation Period"
+              placeholder="e.g. 3 months"
+              error={errors.probationPeriod?.message}
+              disabled={isViewMode}
+              {...register('probationPeriod')}
             />
           </div>
         </Card>

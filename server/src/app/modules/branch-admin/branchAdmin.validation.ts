@@ -35,6 +35,7 @@ const employeeProfileSchema = z
     biometricAttendanceEnabled: z.boolean().optional(),
     gender: z.enum(["Male", "Female", "Others"]).optional(),
     ctc: z.number().nonnegative().optional(),
+    probationPeriod: z.string().trim().optional(),
     address: z.object({
       street: z.string().trim().optional(),
       addressLine2: z.string().trim().optional(),

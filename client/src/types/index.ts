@@ -340,6 +340,7 @@ export interface Employee {
   employmentType?: 'full-time' | 'part-time' | 'contract' | 'intern' | 'Full-Time' | 'Part-Time' | 'Contract' | 'Intern' | 'Probation';
   employmentStatus?: 'Active' | 'Resigned' | 'Terminated' | 'On-Notice' | 'Absconding';
   isOfferAccepted?: boolean;
+  probationPeriod?: string;
   currentAddress?: {
     street?: string;
     city?: string;
@@ -531,6 +532,7 @@ export interface LeaveType {
   carryForward: boolean;
   maxCarryForward: number | null;
   isPaid: boolean;
+  isProRata?: boolean;
   createdAt: string;
 }
 

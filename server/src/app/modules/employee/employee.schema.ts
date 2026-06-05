@@ -69,6 +69,7 @@ export const createEmployeeSchema = z.object({
   biometricEnrolledAt: z.string().datetime().optional(),
   biometricEnrollmentSource: biometricEnrollmentSourceSchema.optional(),
   biometricEnrollmentNotes: z.string().trim().max(500).optional(),
+  probationPeriod: z.string().optional(),
 });
 
 export const updateEmployeeSchema = z.object({
@@ -131,6 +132,7 @@ export const updateEmployeeSchema = z.object({
   biometricEnrolledAt: z.string().datetime().nullable().optional(),
   biometricEnrollmentSource: biometricEnrollmentSourceSchema.nullable().optional(),
   biometricEnrollmentNotes: z.string().trim().max(500).nullable().optional(),
+  probationPeriod: z.string().optional(),
 });
 
 export const listEmployeesQuerySchema = z.object({

@@ -80,10 +80,27 @@ export class LeaveTypeService {
       ];
     }
 
-    const employees = await Employee.find(employeeFilter).select("_id branch company");
+    const employees = await Employee.find(employeeFilter).select("_id branch company dateOfJoining joiningDate");
 
     // Upsert a leave balance record for each employee
     for (const emp of employees) {
+      let allocatedLeaves = leaveType.totalLeaves;
+      if (leaveType.isProRata) {
+        const jd = emp.dateOfJoining || emp.joiningDate;
+        if (jd) {
+          const joiningDate = new Date(jd);
+          const joiningYear = joiningDate.getFullYear();
+          if (joiningYear === year) {
+            const joiningMonth = joiningDate.getMonth(); // 0-indexed: Jan = 0
+            const remainingMonths = 12 - joiningMonth;
+            const proRated = (leaveType.totalLeaves / 12) * remainingMonths;
+            allocatedLeaves = Math.round(proRated * 2) / 2;
+          } else if (joiningYear > year) {
+            allocatedLeaves = 0;
+          }
+        }
+      }
+
       await EmployeeLeaveBalance.findOneAndUpdate(
         {
           employee: emp._id,
@@ -97,9 +114,9 @@ export class LeaveTypeService {
             branch: emp.branch,
             leaveType: leaveTypeId,
             year,
-            totalLeaves: leaveType.totalLeaves,
+            totalLeaves: allocatedLeaves,
             usedLeaves: 0,
-            remainingLeaves: leaveType.totalLeaves,
+            remainingLeaves: allocatedLeaves,
           },
         },
         { upsert: true, new: true }
@@ -183,6 +200,7 @@ export class LeaveTypeService {
         carryForward: payload.carryForward,
         maxCarryForward: payload.maxCarryForward,
         isPaid: payload.isPaid,
+        isProRata: payload.isProRata,
       },
       { new: true, runValidators: true }
     ).lean();

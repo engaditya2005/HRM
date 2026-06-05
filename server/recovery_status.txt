@@ -1,0 +1,7 @@
+ERROR: Command failed: git checkout -- ../client/src/pages/employees/EmployeeList.tsx
+error: pathspec '../client/src/pages/employees/EmployeeList.tsx' did not match any file(s) known to git
+
+STDOUT: 
+STDERR: error: pathspec '../client/src/pages/employees/EmployeeList.tsx' did not match any file(s) known to git
+
+Timestamp: 2026-06-05T10:40:32.286Z

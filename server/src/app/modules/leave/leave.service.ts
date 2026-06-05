@@ -112,6 +112,23 @@ export class LeaveService {
 
       // Check leave balance from EmployeeLeaveBalance
       const year = startDate.getFullYear();
+      let allocatedLeaves = leaveType.totalLeaves;
+      if ((leaveType as any).isProRata) {
+        const jd = employee.dateOfJoining || employee.joiningDate;
+        if (jd) {
+          const joiningDate = new Date(jd);
+          const joiningYear = joiningDate.getFullYear();
+          if (joiningYear === year) {
+            const joiningMonth = joiningDate.getMonth(); // 0-indexed: Jan = 0
+            const remainingMonths = 12 - joiningMonth;
+            const proRated = (leaveType.totalLeaves / 12) * remainingMonths;
+            allocatedLeaves = Math.round(proRated * 2) / 2;
+          } else if (joiningYear > year) {
+            allocatedLeaves = 0;
+          }
+        }
+      }
+
       const leaveBalance = await EmployeeLeaveBalance.findOneAndUpdate(
         {
           employee: employeeId,
@@ -125,9 +142,9 @@ export class LeaveService {
             branch: employee.branch,
             leaveType: leaveType._id,
             year,
-            totalLeaves: leaveType.totalLeaves,
+            totalLeaves: allocatedLeaves,
             usedLeaves: 0,
-            remainingLeaves: leaveType.totalLeaves,
+            remainingLeaves: allocatedLeaves,
           },
         },
         { upsert: true, new: true }

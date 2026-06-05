@@ -826,7 +826,11 @@ export class AttendanceService {
 
     const attendances = await Attendance.find(finalFilter)
       .select("-__v")
-      .populate("employee", "employeeId firstName lastName email")
+      .populate({
+        path: "employee",
+        select: "employeeId firstName lastName email",
+        match: { isDeleted: { $in: [true, false] } }
+      })
       .populate("company", "name code")
       .populate("branch", "name code")
       .populate("department", "name code")

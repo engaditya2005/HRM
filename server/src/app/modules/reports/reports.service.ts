@@ -125,6 +125,7 @@ export class ReportsService {
       .populate({
         path: "employee",
         select: "firstName lastName employeeId branch",
+        match: { isDeleted: { $in: [true, false] } },
         populate: {
           path: "branch",
           select: "name",

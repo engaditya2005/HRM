@@ -79,6 +79,7 @@ export class EmployeeService {
           : null,
         biometricEnrollmentSource: input.biometricEnrollmentSource ?? null,
         biometricEnrollmentNotes: input.biometricEnrollmentNotes?.trim() || null,
+        probationPeriod: input.probationPeriod,
       } as Partial<IEmployeeDocument>;
 
       const employee = await this.employeeRepo.create(ctx, employeeData);
@@ -158,6 +159,23 @@ export class EmployeeService {
       const leaveTypes = await LeaveType.find(leaveTypeFilter).lean();
 
       for (const lt of leaveTypes) {
+        let allocatedLeaves = lt.totalLeaves;
+        if (lt.isProRata) {
+          const jd = result.dateOfJoining || result.joiningDate;
+          if (jd) {
+            const joiningDate = new Date(jd);
+            const joiningYear = joiningDate.getFullYear();
+            if (joiningYear === year) {
+              const joiningMonth = joiningDate.getMonth(); // 0-indexed: Jan = 0
+              const remainingMonths = 12 - joiningMonth;
+              const proRated = (lt.totalLeaves / 12) * remainingMonths;
+              allocatedLeaves = Math.round(proRated * 2) / 2;
+            } else if (joiningYear > year) {
+              allocatedLeaves = 0;
+            }
+          }
+        }
+
         await EmployeeLeaveBalance.findOneAndUpdate(
           {
             employee: result._id,
@@ -171,9 +189,9 @@ export class EmployeeService {
               branch: empBranch,
               leaveType: lt._id,
               year,
-              totalLeaves: lt.totalLeaves,
+              totalLeaves: allocatedLeaves,
               usedLeaves: 0,
-              remainingLeaves: lt.totalLeaves,
+              remainingLeaves: allocatedLeaves,
             },
           },
           { upsert: true }
@@ -288,7 +306,8 @@ export class EmployeeService {
       "dateOfJoining",
       "permanentAddressSameAsCurrent",
       "customDeductions",
-      "salaryEffectiveDate"
+      "salaryEffectiveDate",
+      "probationPeriod"
     ] as const;
     for (const field of flatFields) {
       if (input[field] !== undefined) {

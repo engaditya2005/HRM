@@ -29,12 +29,14 @@ interface StaffFormState {
   permissions: string[]; department: string; designation: string;
   joiningDate: string; employmentType: EmploymentType;
   geofenceEnabled: boolean; webAttendanceEnabled: boolean; biometricAttendanceEnabled: boolean; gender: string; ctc: string;
+  probationPeriod: string;
 }
 
 const defaultForm: StaffFormState = {
   firstName: "", lastName: "", email: "", phone: "", password: "", permissions: [],
   department: "", designation: "", joiningDate: "", employmentType: "full-time",
   geofenceEnabled: true, webAttendanceEnabled: true, biometricAttendanceEnabled: true, gender: "", ctc: "",
+  probationPeriod: "",
 };
 
 interface Props {
@@ -93,6 +95,7 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
     joiningDate: form.joiningDate,
     ctc: form.ctc ? Number(form.ctc) : undefined,
     employmentType: form.employmentType,
+    probationPeriod: form.probationPeriod,
   };
 
   // Save Only handler - commented out for now (Save Only button is hidden)
@@ -156,6 +159,7 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
           biometricAttendanceEnabled: form.biometricAttendanceEnabled,
           gender: form.gender || undefined,
           ctc: form.ctc ? Number(form.ctc) : undefined,
+          probationPeriod: form.probationPeriod || undefined,
         };
       }
 
@@ -231,6 +235,10 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
                     placeholder="Select gender" value={form.gender} onChange={(e: any) => setForm(p => ({ ...p, gender: e.target.value }))} />
                   <Input label="CTC (Annual)" type="number" placeholder="e.g. 500000" value={form.ctc}
                     onChange={(e: any) => setForm(p => ({ ...p, ctc: e.target.value }))} />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <Input label="Probation Period" placeholder="e.g. 3 months" value={form.probationPeriod}
+                    onChange={(e: any) => setForm(p => ({ ...p, probationPeriod: e.target.value }))} />
                 </div>
 
                 {/* ── Attendance Settings ── */}

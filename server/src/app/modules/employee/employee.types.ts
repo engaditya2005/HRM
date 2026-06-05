@@ -41,6 +41,7 @@ export interface IEmployeeDocument extends Document {
   dateOfLeaving?: Date;
   employmentType: "full-time" | "part-time" | "contract" | "intern";
   probationEndDate?: Date;
+  probationPeriod?: string;
   salary: {
     basic: number;
     hra: number;
@@ -174,6 +175,7 @@ export interface ICreateEmployeeInput {
   biometricEnrolledAt?: string;
   biometricEnrollmentSource?: BiometricEnrollmentSource;
   biometricEnrollmentNotes?: string;
+  probationPeriod?: string;
 }
 
 export interface IUpdateEmployeeInput {
@@ -242,6 +244,7 @@ export interface IUpdateEmployeeInput {
   biometricEnrolledAt?: string | null;
   biometricEnrollmentSource?: BiometricEnrollmentSource | null;
   biometricEnrollmentNotes?: string | null;
+  probationPeriod?: string;
 }
 
 export interface IEmployeeListFilter {

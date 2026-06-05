@@ -145,6 +145,7 @@ const EmployeeList = () => {
     biometricAttendanceEnabled: boolean;
     gender: string;
     ctc: string;
+    probationPeriod: string;
     isOfferAccepted: boolean;
     address: { street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
     permanentAddress: { sameAsCurrent: boolean; street: string; addressLine2: string; city: string; state: string; zipCode: string; country: string; };
@@ -164,6 +165,7 @@ const EmployeeList = () => {
     biometricAttendanceEnabled: true,
     gender: "",
     ctc: "",
+    probationPeriod: "",
     isOfferAccepted: false,
     address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
     permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
@@ -284,6 +286,7 @@ const EmployeeList = () => {
       biometricAttendanceEnabled: true,
       gender: "",
       ctc: "",
+      probationPeriod: "",
       isOfferAccepted: false,
       address: { street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
       permanentAddress: { sameAsCurrent: false, street: "", addressLine2: "", city: "", state: "", zipCode: "", country: "India" },
@@ -537,6 +540,7 @@ const EmployeeList = () => {
           (employee as any).biometricAttendanceEnabled !== false,
         gender: (employee as unknown as { gender?: string }).gender || "",
         ctc: (employee as unknown as { ctc?: number }).ctc?.toString() || "",
+        probationPeriod: (employee as any).probationPeriod || "",
         isOfferAccepted: (employee as any).isOfferAccepted || false,
         address: {
           street: (employee as any).address?.street || "",
@@ -703,6 +707,7 @@ const EmployeeList = () => {
                 biometricAttendanceEnabled: staffForm.biometricAttendanceEnabled,
                 gender: staffForm.gender || undefined,
                 ctc: staffForm.ctc ? Number(staffForm.ctc) : undefined,
+                probationPeriod: staffForm.probationPeriod || undefined,
                 isOfferAccepted: staffForm.isOfferAccepted,
                 address: (staffForm.address.street || staffForm.address.city) ? staffForm.address : undefined,
                 permanentAddressSameAsCurrent: staffForm.permanentAddress.sameAsCurrent,
@@ -1343,6 +1348,10 @@ const EmployeeList = () => {
                 <Input label="CTC (Annual)" type="number" placeholder="e.g. 500000" value={staffForm.ctc}
                   onChange={(e) => setStaffForm((prev) => ({ ...prev, ctc: e.target.value }))} />
               </div>
+              <div className="grid grid-cols-2 gap-4">
+                <Input label="Probation Period" placeholder="e.g. 3 months" value={staffForm.probationPeriod}
+                  onChange={(e) => setStaffForm((prev) => ({ ...prev, probationPeriod: e.target.value }))} />
+              </div>
               {/* ── Attendance Settings ── */}
               <div className="space-y-2">
                 {/* 1. Enable Geo-Tag (parent toggle) */}
@@ -1719,6 +1728,14 @@ const EmployeeList = () => {
               {staffEmployeeObj?.joiningDate
                 ? staffEmployeeObj.joiningDate.split("T")[0]
                 : "-"}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">
+              Probation Period
+            </p>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {(staffEmployeeObj as any)?.probationPeriod || "-"}
             </p>
           </div>
           {/* Bank Details View Section */}

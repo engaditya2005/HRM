@@ -211,6 +211,7 @@ export class PayrollService {
       .select("-__v")
       .populate({
         path: "employee",
+        match: { isDeleted: { $in: [true, false] } },
         select: "employeeId firstName lastName email department designation",
         populate: [
           { path: "department", select: "name code" },
@@ -242,6 +243,7 @@ export class PayrollService {
       .select("-__v")
       .populate({
         path: "employee",
+        match: { isDeleted: { $in: [true, false] } },
         select: "employeeId firstName lastName email phone bankName accountNumber ifscCode department designation",
         populate: [
           { path: "department", select: "name code" },

@@ -73,6 +73,7 @@ export const OfferLetterModal = ({
       email: emp.email || "",
       ctc: emp.ctc ? `₹${Number(emp.ctc).toLocaleString("en-IN")} per annum` : "",
       employmentType: emp.employmentType || "Full-Time",
+      probationPeriod: emp.probationPeriod || prev.probationPeriod || "3 months",
     }));
   }, [employee, propCompanyName]);
 
@@ -231,6 +232,7 @@ export const OfferLetterModal = ({
                 ["Email", "email"],
                 ["CTC (Annual)", "ctc"],
                 ["Employment Type", "employmentType"],
+                ["Probation Period", "probationPeriod"],
               ].map(([label, fieldKey]) => (
                 <tr key={label}>
                   <td className="border border-slate-300 px-3 py-2 font-semibold bg-blue-50 text-blue-900 w-2/5">{label}</td>
