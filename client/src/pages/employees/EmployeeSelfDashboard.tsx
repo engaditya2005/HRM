@@ -507,7 +507,7 @@ const EmployeeSelfDashboard = () => {
       if (data?.limitExceeded) {
         toast.error(
           data.message ||
-            "Break limit exceeded! Extra time deducted from working hours.",
+          "Break limit exceeded! Extra time deducted from working hours.",
         );
       } else if (data?.limitReached) {
         toast(data.message || "Break limit reached!", { icon: "⚠️" });
@@ -567,8 +567,8 @@ const EmployeeSelfDashboard = () => {
             </div>
 
             {todayShift.type === "Break" &&
-            todayShift.slots &&
-            todayShift.slots.length > 0 ? (
+              todayShift.slots &&
+              todayShift.slots.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
                 {todayShift.slots.map(
                   (
@@ -635,145 +635,258 @@ const EmployeeSelfDashboard = () => {
               <>
                 {/* Main Check-In/Out Buttons */}
                 {(() => {
-              const isBreakShift = todayShift?.type === "Break";
-              const punches = todayAttendance?.punches || [];
-              const lastPunch =
-                punches.length > 0 ? punches[punches.length - 1] : null;
-              const completedSlots = punches.filter(
-                (p: Punch) => p.punchType === "IN",
-              ).length;
-              const totalSlots = todayShift?.slots?.length || 1;
-              const window = getShiftWindow();
-              const checkInOpenAt = window?.checkInOpenAt || null;
-              const checkOutClosesAt = window?.checkOutClosesAt || null;
-              const beforeCheckInWindow = checkInOpenAt
-                ? now < checkInOpenAt
-                : false;
-              const afterCheckOutWindow = checkOutClosesAt
-                ? now > checkOutClosesAt
-                : false;
+                  const isBreakShift = todayShift?.type === "Break";
+                  const punches = todayAttendance?.punches || [];
+                  const lastPunch =
+                    punches.length > 0 ? punches[punches.length - 1] : null;
+                  const completedSlots = punches.filter(
+                    (p: Punch) => p.punchType === "IN",
+                  ).length;
+                  const totalSlots = todayShift?.slots?.length || 1;
+                  const window = getShiftWindow();
+                  const checkInOpenAt = window?.checkInOpenAt || null;
+                  const checkOutClosesAt = window?.checkOutClosesAt || null;
+                  const beforeCheckInWindow = checkInOpenAt
+                    ? now < checkInOpenAt
+                    : false;
+                  const afterCheckOutWindow = checkOutClosesAt
+                    ? now > checkOutClosesAt
+                    : false;
 
-              // Regular shift break state
-              const isRegularShift = !isBreakShift;
-              const breaksArr = (todayAttendance as any)?.breaks || [];
-              const activeBreak = breaksArr.find(
-                (b: any) => b.breakIn && !b.breakOut,
-              );
-              const allowedBreak = todayShift?.breakDurationMinutes ?? 60;
-              const breakPct = Math.min(
-                100,
-                Math.round((totalBreakUsed / allowedBreak) * 100),
-              );
-              const breakLimitReached = totalBreakUsed >= allowedBreak;
-              const breakLimitExceeded = totalBreakUsed > allowedBreak;
+                  // Regular shift break state
+                  const isRegularShift = !isBreakShift;
+                  const breaksArr = (todayAttendance as any)?.breaks || [];
+                  const activeBreak = breaksArr.find(
+                    (b: any) => b.breakIn && !b.breakOut,
+                  );
+                  const allowedBreak = todayShift?.breakDurationMinutes ?? 60;
+                  const breakPct = Math.min(
+                    100,
+                    Math.round((totalBreakUsed / allowedBreak) * 100),
+                  );
+                  const breakLimitReached = totalBreakUsed >= allowedBreak;
+                  const breakLimitExceeded = totalBreakUsed > allowedBreak;
 
-              // 1. Not checked in — early check-in countdown or enable
-              if (!todayAttendance?.checkIn && punches.length === 0) {
-                if (beforeCheckInWindow) {
-                  const mins = Math.floor(secsUntilCheckIn / 60);
-                  const secs = secsUntilCheckIn % 60;
-                  return (
-                    <div className="flex flex-col gap-2">
+                  // 1. Not checked in — early check-in countdown or enable
+                  if (!todayAttendance?.checkIn && punches.length === 0) {
+                    if (beforeCheckInWindow) {
+                      const mins = Math.floor(secsUntilCheckIn / 60);
+                      const secs = secsUntilCheckIn % 60;
+                      return (
+                        <div className="flex flex-col gap-2">
+                          <Button
+                            disabled
+                            leftIcon={<Clock className="w-4 h-4" />}
+                            className="opacity-80"
+                          >
+                            Check In opens in {mins}m{" "}
+                            {String(secs).padStart(2, "0")}s
+                          </Button>
+                          <p className="text-xs text-slate-400 text-center">
+                            Early check-in: {todayShift?.earlyCheckInAllowed ?? 0}{" "}
+                            min before shift start
+                          </p>
+                        </div>
+                      );
+                    }
+                    return (
                       <Button
-                        disabled
-                        leftIcon={<Clock className="w-4 h-4" />}
-                        className="opacity-80"
+                        onClick={handleCheckIn}
+                        isLoading={isCheckInLoading}
+                        leftIcon={<LogIn className="w-4 h-4" />}
                       >
-                        Check In opens in {mins}m{" "}
-                        {String(secs).padStart(2, "0")}s
+                        Check In
                       </Button>
-                      <p className="text-xs text-slate-400 text-center">
-                        Early check-in: {todayShift?.earlyCheckInAllowed ?? 0}{" "}
-                        min before shift start
-                      </p>
-                    </div>
-                  );
-                }
-                return (
-                  <Button
-                    onClick={handleCheckIn}
-                    isLoading={isCheckInLoading}
-                    leftIcon={<LogIn className="w-4 h-4" />}
-                  >
-                    Check In
-                  </Button>
-                );
-              }
+                    );
+                  }
 
-              // 2. Already checked out
-              if (todayAttendance?.checkOut) {
-                return <Badge variant="success">Daily Duty Completed ✓</Badge>;
-              }
+                  // 2. Already checked out
+                  if (todayAttendance?.checkOut) {
+                    return <Badge variant="success">Daily Duty Completed ✓</Badge>;
+                  }
 
-              // ── REGULAR SHIFT: show Check Out + Break In/Out ──
-              if (isRegularShift && todayAttendance?.checkIn) {
-                const isMCO =
-                  (todayAttendance as any)?.status === "MCO" ||
-                  afterCheckOutWindow;
-                if (isMCO) {
-                  return (
-                    <div className="flex flex-col gap-1">
-                      <Badge
-                        variant="danger"
-                        className="bg-red-100 text-red-700 border-red-300 text-sm px-3 py-1.5"
-                      >
-                        ⚠️ Missed Check-Out (MCO)
-                      </Badge>
-                      <p className="text-xs text-slate-400">
-                        Check-out window closed. Contact admin if needed.
-                      </p>
-                    </div>
-                  );
-                }
-                return (
-                  <div className="flex flex-col gap-3 w-full">
-                    {/* Check Out + Break buttons row */}
-                    <div className="flex items-center gap-2 flex-wrap">
+                  // ── REGULAR SHIFT: show Check Out + Break In/Out ──
+                  if (isRegularShift && todayAttendance?.checkIn) {
+                    const isMCO =
+                      (todayAttendance as any)?.status === "MCO" ||
+                      afterCheckOutWindow;
+                    if (isMCO) {
+                      return (
+                        <div className="flex flex-col gap-1">
+                          <Badge
+                            variant="danger"
+                            className="bg-red-100 text-red-700 border-red-300 text-sm px-3 py-1.5"
+                          >
+                            ⚠️ Missed Check-Out (MCO)
+                          </Badge>
+                          <p className="text-xs text-slate-400">
+                            Check-out window closed. Contact admin if needed.
+                          </p>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="flex flex-col gap-3 w-full">
+                        {/* Check Out + Break buttons row */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button
+                            variant="danger"
+                            onClick={handleCheckOut}
+                            isLoading={isCheckOutLoading}
+                            disabled={!!activeBreak || isBreakButtonDisabled}
+                            leftIcon={<LogOut className="w-4 h-4" />}
+                          >
+                            {isBreakButtonDisabled
+                              ? `Check Out (${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s)`
+                              : "Check Out"}
+                          </Button>
+
+                          {/* Break In button — disabled if on break OR within 5-min cooldown */}
+                          <Button
+                            variant="primary"
+                            className={`border-amber-500 ${!!activeBreak || isBreakButtonDisabled
+                                ? "bg-amber-300 hover:bg-amber-300 cursor-not-allowed"
+                                : "bg-amber-500 hover:bg-amber-600"
+                              }`}
+                            onClick={handleBreakIn}
+                            isLoading={isBreakInLoading}
+                            disabled={!!activeBreak || isBreakButtonDisabled}
+                            leftIcon={<Coffee className="w-4 h-4" />}
+                          >
+                            {isBreakButtonDisabled && !activeBreak
+                              ? `Break In (${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s)`
+                              : "Break In"}
+                          </Button>
+
+                          {/* Break Out button — only show when on break */}
+                          {activeBreak && (
+                            <Button
+                              variant="primary"
+                              className="bg-teal-600 hover:bg-teal-700"
+                              onClick={handleBreakOut}
+                              isLoading={isBreakOutLoading}
+                              leftIcon={<LogIn className="w-4 h-4" />}
+                            >
+                              Break Out
+                            </Button>
+                          )}
+
+                          {/* Active break live timer */}
+                          {activeBreak && (
+                            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-center gap-2">
+                              <span className="relative flex h-2 w-2">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                              </span>
+                              <span className="text-sm font-bold text-amber-600 font-mono">
+                                {breakTimer}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Break progress bar */}
+                        {allowedBreak > 0 && (
+                          <div className="w-full max-w-xs">
+                            <div className="flex justify-between items-center mb-1">
+                              <span className="text-xs text-slate-500 font-medium">
+                                Break Used
+                              </span>
+                              <span
+                                className={`text-xs font-bold ${breakLimitExceeded
+                                    ? "text-red-600"
+                                    : breakLimitReached
+                                      ? "text-orange-500"
+                                      : "text-slate-600"
+                                  }`}
+                              >
+                                {totalBreakUsed}/{allowedBreak} min
+                                {breakLimitExceeded &&
+                                  ` (+${totalBreakUsed - allowedBreak} extra)`}
+                              </span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                              <div
+                                className={`h-2 rounded-full transition-all duration-500 ${breakLimitExceeded
+                                    ? "bg-red-500"
+                                    : breakLimitReached
+                                      ? "bg-orange-400"
+                                      : "bg-emerald-400"
+                                  }`}
+                                style={{ width: `${breakPct}%` }}
+                              />
+                            </div>
+                            {breakLimitReached && (
+                              <p
+                                className={`text-xs mt-1 font-semibold ${breakLimitExceeded
+                                    ? "text-red-600"
+                                    : "text-orange-500"
+                                  }`}
+                              >
+                                {breakLimitExceeded
+                                  ? `⚠ Extra break deducted from working hours`
+                                  : `⚠ Break limit reached`}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  // ── BREAK SHIFT: existing punch logic ──
+                  if (lastPunch?.punchType === "IN") {
+                    const isLastSlot = completedSlots >= totalSlots;
+                    const isCooldown = !isLastSlot && isBreakButtonDisabled;
+                    const checkoutMissed = isLastSlot && afterCheckOutWindow;
+                    if (checkoutMissed) {
+                      return (
+                        <Badge
+                          variant="danger"
+                          className="bg-red-100 text-red-700 border-red-300"
+                        >
+                          ⚠ Missed Checkout
+                        </Badge>
+                      );
+                    }
+                    return (
                       <Button
-                        variant="danger"
+                        variant={isLastSlot ? "danger" : "primary"}
                         onClick={handleCheckOut}
                         isLoading={isCheckOutLoading}
-                        disabled={!!activeBreak || isBreakButtonDisabled}
-                        leftIcon={<LogOut className="w-4 h-4" />}
+                        disabled={isCooldown}
+                        leftIcon={
+                          isLastSlot ? (
+                            <LogOut className="w-4 h-4" />
+                          ) : (
+                            <Coffee className="w-4 h-4" />
+                          )
+                        }
                       >
-                        {isBreakButtonDisabled
-                          ? `Check Out (${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s)`
-                          : "Check Out"}
+                        {isLastSlot
+                          ? "Check Out"
+                          : isCooldown
+                            ? `Break in ${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s`
+                            : "Start Break"}
                       </Button>
+                    );
+                  }
 
-                      {/* Break In button — disabled if on break OR within 5-min cooldown */}
-                      <Button
-                        variant="primary"
-                        className={`border-amber-500 ${
-                          !!activeBreak || isBreakButtonDisabled
-                            ? "bg-amber-300 hover:bg-amber-300 cursor-not-allowed"
-                            : "bg-amber-500 hover:bg-amber-600"
-                        }`}
-                        onClick={handleBreakIn}
-                        isLoading={isBreakInLoading}
-                        disabled={!!activeBreak || isBreakButtonDisabled}
-                        leftIcon={<Coffee className="w-4 h-4" />}
-                      >
-                        {isBreakButtonDisabled && !activeBreak
-                          ? `Break In (${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s)`
-                          : "Break In"}
-                      </Button>
-
-                      {/* Break Out button — only show when on break */}
-                      {activeBreak && (
+                  if (
+                    lastPunch?.punchType === "OUT" &&
+                    !todayAttendance?.checkOut
+                  ) {
+                    return (
+                      <div className="flex flex-col sm:flex-row items-center gap-3">
                         <Button
                           variant="primary"
                           className="bg-teal-600 hover:bg-teal-700"
-                          onClick={handleBreakOut}
-                          isLoading={isBreakOutLoading}
+                          onClick={handleCheckIn}
+                          isLoading={isCheckInLoading}
                           leftIcon={<LogIn className="w-4 h-4" />}
                         >
-                          Break Out
+                          Re-Check In
                         </Button>
-                      )}
-
-                      {/* Active break live timer */}
-                      {activeBreak && (
                         <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-center gap-2">
                           <span className="relative flex h-2 w-2">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
@@ -783,143 +896,26 @@ const EmployeeSelfDashboard = () => {
                             {breakTimer}
                           </span>
                         </div>
-                      )}
-                    </div>
-
-                    {/* Break progress bar */}
-                    {allowedBreak > 0 && (
-                      <div className="w-full max-w-xs">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-xs text-slate-500 font-medium">
-                            Break Used
-                          </span>
-                          <span
-                            className={`text-xs font-bold ${
-                              breakLimitExceeded
-                                ? "text-red-600"
-                                : breakLimitReached
-                                  ? "text-orange-500"
-                                  : "text-slate-600"
-                            }`}
-                          >
-                            {totalBreakUsed}/{allowedBreak} min
-                            {breakLimitExceeded &&
-                              ` (+${totalBreakUsed - allowedBreak} extra)`}
-                          </span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div
-                            className={`h-2 rounded-full transition-all duration-500 ${
-                              breakLimitExceeded
-                                ? "bg-red-500"
-                                : breakLimitReached
-                                  ? "bg-orange-400"
-                                  : "bg-emerald-400"
-                            }`}
-                            style={{ width: `${breakPct}%` }}
-                          />
-                        </div>
-                        {breakLimitReached && (
-                          <p
-                            className={`text-xs mt-1 font-semibold ${
-                              breakLimitExceeded
-                                ? "text-red-600"
-                                : "text-orange-500"
-                            }`}
-                          >
-                            {breakLimitExceeded
-                              ? `⚠ Extra break deducted from working hours`
-                              : `⚠ Break limit reached`}
-                          </p>
-                        )}
                       </div>
+                    );
+                  }
+
+                  return null;
+                })()}
+                {todayAttendance && (
+                  <div className="ml-2">
+                    {hasMissedCheckout ? (
+                      <span
+                        title="Missed Checkout"
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300"
+                      >
+                        MCO
+                      </span>
+                    ) : (
+                      getStatusBadge(todayAttendance.status)
                     )}
                   </div>
-                );
-              }
-
-              // ── BREAK SHIFT: existing punch logic ──
-              if (lastPunch?.punchType === "IN") {
-                const isLastSlot = completedSlots >= totalSlots;
-                const isCooldown = !isLastSlot && isBreakButtonDisabled;
-                const checkoutMissed = isLastSlot && afterCheckOutWindow;
-                if (checkoutMissed) {
-                  return (
-                    <Badge
-                      variant="danger"
-                      className="bg-red-100 text-red-700 border-red-300"
-                    >
-                      ⚠ Missed Checkout
-                    </Badge>
-                  );
-                }
-                return (
-                  <Button
-                    variant={isLastSlot ? "danger" : "primary"}
-                    onClick={handleCheckOut}
-                    isLoading={isCheckOutLoading}
-                    disabled={isCooldown}
-                    leftIcon={
-                      isLastSlot ? (
-                        <LogOut className="w-4 h-4" />
-                      ) : (
-                        <Coffee className="w-4 h-4" />
-                      )
-                    }
-                  >
-                    {isLastSlot
-                      ? "Check Out"
-                      : isCooldown
-                        ? `Break in ${Math.floor(breakCooldownSeconds / 60)}m ${breakCooldownSeconds % 60}s`
-                        : "Start Break"}
-                  </Button>
-                );
-              }
-
-              if (
-                lastPunch?.punchType === "OUT" &&
-                !todayAttendance?.checkOut
-              ) {
-                return (
-                  <div className="flex flex-col sm:flex-row items-center gap-3">
-                    <Button
-                      variant="primary"
-                      className="bg-teal-600 hover:bg-teal-700"
-                      onClick={handleCheckIn}
-                      isLoading={isCheckInLoading}
-                      leftIcon={<LogIn className="w-4 h-4" />}
-                    >
-                      Re-Check In
-                    </Button>
-                    <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-center gap-2">
-                      <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                      </span>
-                      <span className="text-sm font-bold text-amber-600 font-mono">
-                        {breakTimer}
-                      </span>
-                    </div>
-                  </div>
-                );
-              }
-
-              return null;
-            })()}
-            {todayAttendance && (
-              <div className="ml-2">
-                {hasMissedCheckout ? (
-                  <span
-                    title="Missed Checkout"
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-300"
-                  >
-                    MCO
-                  </span>
-                ) : (
-                  getStatusBadge(todayAttendance.status)
                 )}
-              </div>
-            )}
               </>
             )}
           </div>
