@@ -544,5 +544,95 @@ export class PayrollService {
 
     return results;
   }
+
+  static async exportPayrollsToCSV(filter: Record<string, any>) {
+    const payrolls = await Payroll.find(filter)
+      .populate({
+        path: "employee",
+        select: "employeeId firstName lastName bankName accountNumber ifscCode department designation",
+        populate: [
+          { path: "department", select: "name" },
+          { path: "designation", select: "title" }
+        ]
+      })
+      .lean();
+
+    const headers = [
+      "Employee ID",
+      "Employee Name",
+      "Department",
+      "Designation",
+      "Bank Name",
+      "Account Number",
+      "IFSC Code",
+      "Month",
+      "Year",
+      "Basic Salary",
+      "HRA",
+      "DA",
+      "Conveyance Allowance",
+      "Medical Allowance",
+      "Special Allowance",
+      "Other Allowances",
+      "Overtime",
+      "Bonus",
+      "Incentive",
+      "Gross Earnings",
+      "PF",
+      "ESI",
+      "Professional Tax",
+      "TDS",
+      "LOP/Other Deductions",
+      "Reimbursements",
+      "Total Deductions",
+      "Net Salary",
+      "Status"
+    ];
+
+    let csvContent = headers.join(",") + "\n";
+
+    for (const p of payrolls) {
+      const emp = (p.employee || {}) as any;
+      const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+      const dept = emp.department?.name || "";
+      const desig = emp.designation?.title || "";
+
+      const row = [
+        `"${emp.employeeId || ""}"`,
+        `"${empName.replace(/"/g, '""')}"`,
+        `"${dept.replace(/"/g, '""')}"`,
+        `"${desig.replace(/"/g, '""')}"`,
+        `"${(p.bankName || emp.bankName || "").replace(/"/g, '""')}"`,
+        `"${p.accountNumber || emp.accountNumber || ""}"`,
+        `"${(emp.ifscCode || "").replace(/"/g, '""')}"`,
+        p.month,
+        p.year,
+        p.basicSalary || 0,
+        p.hra || 0,
+        p.da || 0,
+        p.conveyanceAllowance || 0,
+        p.medicalAllowance || 0,
+        p.specialAllowance || 0,
+        p.otherAllowances || 0,
+        p.overtime || 0,
+        p.bonus || 0,
+        p.incentive || 0,
+        p.grossEarnings || 0,
+        p.pf || 0,
+        p.esi || 0,
+        p.professionalTax || 0,
+        p.tds || 0,
+        p.otherDeductions || 0,
+        p.expenseReimbursement || 0,
+        p.totalDeductions || 0,
+        p.netSalary || 0,
+        p.paymentStatus || "Pending"
+      ];
+
+      csvContent += row.join(",") + "\n";
+    }
+
+    return csvContent;
+  }
 }
 

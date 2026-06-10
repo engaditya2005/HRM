@@ -134,6 +134,14 @@ router.get(
   PayrollController.getPayrollSummary
 );
 
+// Export payroll to CSV
+router.get(
+  "/export",
+  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  checkPermission("PAYROLL_VIEW"),
+  PayrollController.exportPayrollToCSV
+);
+
 // Get all payrolls
 router.get(
   "/",

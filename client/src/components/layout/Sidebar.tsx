@@ -45,7 +45,7 @@ const AppSidebar = () => {
   const { hasRole, hasPermission } = useAuthStore();
   const isSuperAdmin = hasRole(ROLES.SUPER_ADMIN);
   const [payrollOpen, setPayrollOpen] = useState(
-    location.pathname.startsWith('/payroll')
+    location.pathname.startsWith('/payroll') || location.pathname.startsWith('/expenses')
   );
 
   const menuSections = isSuperAdmin
@@ -127,12 +127,9 @@ const AppSidebar = () => {
           ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
             ? [{ icon: Tag, label: "Leave Types", path: "/leave-types" }]
             : []),
-          ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
-            ? [{ icon: Receipt, label: "Expense Management", path: "/expenses" }]
-            : []),
         ],
       },
-      ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN) ? [{
+      ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR) ? [{
         title: "__PAYROLL__",
         items: [] as any[],
       }] : []),
@@ -230,11 +227,18 @@ const AppSidebar = () => {
           // Payroll collapsible section
           if (section.title === "__PAYROLL__") {
             const payrollSubItems = [
-              { icon: LayoutDashboardIcon, label: "Payroll Dashboard", path: "/payroll/dashboard" },
-              { icon: Layers, label: "Salary Structure", path: "/payroll/salary-structure" },
-              { icon: Zap, label: "Generate Payroll", path: "/payroll/generate" },
-              { icon: History, label: "Payroll History", path: "/payroll/history" },
-              { icon: Receipt, label: "Payslips", path: "/payroll/payslips" },
+              ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN)
+                ? [
+                    { icon: LayoutDashboardIcon, label: "Payroll Dashboard", path: "/payroll/dashboard" },
+                    { icon: Layers, label: "Salary Structure", path: "/payroll/salary-structure" },
+                    { icon: Zap, label: "Generate Payroll", path: "/payroll/generate" },
+                    { icon: History, label: "Payroll History", path: "/payroll/history" },
+                    { icon: Receipt, label: "Payslips", path: "/payroll/payslips" },
+                  ]
+                : []),
+              ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
+                ? [{ icon: Receipt, label: "Expense Management", path: "/expenses" }]
+                : []),
             ];
             return (
               <SidebarGroup key={idx}>

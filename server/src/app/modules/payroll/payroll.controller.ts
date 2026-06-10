@@ -501,4 +501,62 @@ export class PayrollController {
       data: result,
     });
   });
+
+  /* =============================
+          EXPORT PAYROLL TO CSV
+     ============================= */
+  static exportPayrollToCSV = catchAsync(async (req, res) => {
+    const { month, year, paymentStatus, employee } = req.query;
+    const loggedInUser = res.locals.user;
+
+    const filter: Record<string, any> = {};
+
+    // Tenant isolation
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+      filter.company = loggedInUser.company;
+    }
+
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      filter.branch = loggedInUser.branch;
+    }
+
+    // Role-based department restriction for sub-accounts
+    if (!loggedInUser.allDepartmentsAccess && loggedInUser.accessibleDepartments?.length > 0) {
+      const deptEmployees = await Employee.find({
+        company: loggedInUser.company,
+        department: { $in: loggedInUser.accessibleDepartments },
+        isDeleted: false,
+      })
+        .select("_id")
+        .lean();
+
+      const empIds = deptEmployees.map((e) => e._id);
+      if (employee) {
+        if (!empIds.map((id) => id.toString()).includes(employee.toString())) {
+          filter.employee = { $in: [] };
+        } else {
+          filter.employee = employee;
+        }
+      } else {
+        filter.employee = { $in: empIds };
+      }
+    } else if (employee) {
+      filter.employee = employee;
+    }
+
+    if (month) filter.month = Number(month);
+    if (year) filter.year = Number(year);
+    if (paymentStatus) filter.paymentStatus = paymentStatus;
+
+    const csvData = await PayrollService.exportPayrollsToCSV(filter);
+
+    const filename = `Payroll_Report_${month || "All"}_${year || "All"}.csv`;
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", `attachment; filename=${filename}`);
+    res.status(HttpStatusCode.Ok).send(csvData);
+  });
 }

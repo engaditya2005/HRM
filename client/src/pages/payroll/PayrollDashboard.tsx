@@ -121,6 +121,29 @@ export default function PayrollDashboard() {
     } catch { toast.error('Failed', { id: tid }); }
   };
 
+  const handleExportCSV = async () => {
+    const tid = toast.loading('Exporting Payroll Report…');
+    try {
+      const params = new URLSearchParams({
+        month: filters.month.toString(),
+        year: filters.year.toString(),
+        ...(filters.status && { paymentStatus: filters.status }),
+      });
+      const res = await api.get(`/payroll/export?${params}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Payroll_Report_${MONTHS[filters.month - 1]?.label}_${filters.year}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success('Exported successfully!', { id: tid });
+    } catch {
+      toast.error('Failed to export payroll report', { id: tid });
+    }
+  };
+
   // ── Month Closing / Reopening ──
   const handleMonthAction = async () => {
     setClosingLoading(true);
@@ -322,8 +345,16 @@ export default function PayrollDashboard() {
                   setFilters(f => ({ ...f, search: e.target.value }))}
               />
             </div>
-            <Button variant="outline" onClick={fetchData}>
+            <Button variant="outline" onClick={fetchData} title="Refresh">
               <RefreshCw className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="outline"
+              className="border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10 font-semibold"
+              onClick={handleExportCSV}
+              title="Export to Excel"
+            >
+              <Download className="w-4 h-4 mr-1.5" /> Export Excel
             </Button>
           </div>
         </Card>
