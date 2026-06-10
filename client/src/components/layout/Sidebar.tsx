@@ -199,9 +199,9 @@ const AppSidebar = () => {
         items: [
           ...(hasPermission("ATTENDANCE_VIEW")
             ? [
-              { icon: FileText, label: "Attendance Report", path: "/reports/attendance" },
+              { icon: FileText, label: "Monthly Work Summary", path: "/reports/attendance" },
               { icon: FileText, label: "Master Attendance Report", path: "/reports/master-attendance" },
-              { icon: FileText, label: "Muster Roll Report", path: "/reports/muster-roll" },
+              { icon: FileText, label: "Attendance Summary Report", path: "/reports/moster-roll" },
               { icon: FileText, label: "Punch State Report", path: "/reports/punch-state" },
             ]
             : []),
@@ -229,12 +229,12 @@ const AppSidebar = () => {
             const payrollSubItems = [
               ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN)
                 ? [
-                    { icon: LayoutDashboardIcon, label: "Payroll Dashboard", path: "/payroll/dashboard" },
-                    { icon: Layers, label: "Salary Structure", path: "/payroll/salary-structure" },
-                    { icon: Zap, label: "Generate Payroll", path: "/payroll/generate" },
-                    { icon: History, label: "Payroll History", path: "/payroll/history" },
-                    { icon: Receipt, label: "Payslips", path: "/payroll/payslips" },
-                  ]
+                  { icon: LayoutDashboardIcon, label: "Payroll Dashboard", path: "/payroll/dashboard" },
+                  { icon: Layers, label: "Salary Structure", path: "/payroll/salary-structure" },
+                  { icon: Zap, label: "Generate Payroll", path: "/payroll/generate" },
+                  { icon: History, label: "Payroll History", path: "/payroll/history" },
+                  { icon: Receipt, label: "Payslips", path: "/payroll/payslips" },
+                ]
                 : []),
               ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
                 ? [{ icon: Receipt, label: "Expense Management", path: "/expenses" }]
