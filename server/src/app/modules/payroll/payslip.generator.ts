@@ -207,7 +207,19 @@ export function generatePayslipPDF(payroll: any, res: Response) {
     doc.text("Total Deductions", rightTableX + 8, y + 6)
         .text(dedValStr, rightTableX + halfW - 90, y + 6, { width: 82, align: "right" });
 
-    y += 30;
+    y += 20;
+
+    if (payroll.expenseReimbursement && Number(payroll.expenseReimbursement) > 0) {
+        doc.rect(leftTableX, y, halfW, 20).fill("#f8fafc");
+        doc.rect(leftTableX, y, halfW, 20).strokeColor("#cbd5e0").stroke();
+        const reimbValStr = `Rs. ${Number(payroll.expenseReimbursement).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        doc.fillColor("#1a202c").fontSize(8).font("Helvetica-Bold")
+            .text("Reimbursements", leftTableX + 8, y + 6)
+            .text(reimbValStr, leftTableX + halfW - 90, y + 6, { width: 82, align: "right" });
+        y += 20;
+    }
+
+    y += 10;
 
     /* ---------- TOTAL NET PAYABLE CENTER BOX ---------- */
     doc.roundedRect(40, y, W, 65, 4).fillColor("#f0fdf4").fill();
@@ -215,8 +227,11 @@ export function generatePayslipPDF(payroll: any, res: Response) {
 
     doc.fillColor("#4a5568").fontSize(8).font("Helvetica-Bold")
         .text("Total Net Payable", 40, y + 8, { width: W, align: "center" });
+    const formulaStr = payroll.expenseReimbursement && Number(payroll.expenseReimbursement) > 0
+        ? "(Gross Earnings - Total Deductions + Reimbursements)"
+        : "(Gross Earnings - Total Deductions)";
     doc.fillColor("#718096").fontSize(8).font("Helvetica")
-        .text("(Gross Earnings - Total Deductions)", 40, y + 18, { width: W, align: "center" });
+        .text(formulaStr, 40, y + 18, { width: W, align: "center" });
 
     const netPayRounded = Math.round(payroll.netSalary || 0);
     const netPayStr = `Rs. ${netPayRounded.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

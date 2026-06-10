@@ -5,6 +5,8 @@ import httpStatus from "http-status";
 import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
+import { MonthClosingService } from "../monthClosing/monthClosing.service";
+import { Types } from "mongoose";
 
 export class LeaveController {
   /* =============================
@@ -21,6 +23,23 @@ export class LeaveController {
         "Request Failed",
         "Employee profile not found!"
       );
+    }
+
+    // Month closing check
+    const companyId = employee.company;
+    if (companyId) {
+      const isLocked = await MonthClosingService.isDateRangeLocked(
+        new Types.ObjectId(companyId.toString()),
+        new Date(payload.startDate),
+        new Date(payload.endDate)
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          "Cannot apply for leave because the selected date range falls inside a closed/locked month."
+        );
+      }
     }
 
     const leave = await LeaveService.applyLeave(
@@ -250,6 +269,23 @@ export class LeaveController {
       );
     }
 
+    // Month closing check
+    const companyId = (existingLeave as any).company?._id || (existingLeave as any).company;
+    if (companyId) {
+      const isLocked = await MonthClosingService.isDateRangeLocked(
+        new Types.ObjectId(companyId.toString()),
+        new Date(existingLeave.startDate),
+        new Date(existingLeave.endDate)
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          "Cannot approve leave because the leave period overlaps with a closed/locked month."
+        );
+      }
+    }
+
     const leave = await LeaveService.approveLeave(
       id as any,
       loggedInUser._id,
@@ -294,6 +330,23 @@ export class LeaveController {
       );
     }
 
+    // Month closing check
+    const companyId = (existingLeave as any).company?._id || (existingLeave as any).company;
+    if (companyId) {
+      const isLocked = await MonthClosingService.isDateRangeLocked(
+        new Types.ObjectId(companyId.toString()),
+        new Date(existingLeave.startDate),
+        new Date(existingLeave.endDate)
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          "Cannot reject leave because the leave period overlaps with a closed/locked month."
+        );
+      }
+    }
+
     const leave = await LeaveService.rejectLeave(
       id as any,
       rejectionReason,
@@ -334,6 +387,23 @@ export class LeaveController {
         "Forbidden",
         "You can only cancel your own leave requests"
       );
+    }
+
+    // Month closing check
+    const companyId = (existingLeave as any).company?._id || (existingLeave as any).company;
+    if (companyId) {
+      const isLocked = await MonthClosingService.isDateRangeLocked(
+        new Types.ObjectId(companyId.toString()),
+        new Date(existingLeave.startDate),
+        new Date(existingLeave.endDate)
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          "Cannot cancel leave because the leave period overlaps with a closed/locked month."
+        );
+      }
     }
 
     const leave = await LeaveService.cancelLeave(

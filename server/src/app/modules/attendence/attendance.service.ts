@@ -12,6 +12,7 @@ import {
   getDefaultTimeZone,
   getNowInTimeZone,
   getStartOfDayInTimeZone,
+  formatDateTimeInTimeZone,
 } from "../../utils/timezone";
 
 const STORAGE_TIMEZONE = process.env.APP_TIMEZONE || "Asia/Kolkata";
@@ -196,6 +197,21 @@ export class AttendanceService {
     if (existingAttendance) {
       if (!existingAttendance.checkIn) {
         // On-Leave placeholder record — employee actually came in, convert to real attendance
+        
+        // Check if employee has an approved half-day leave today
+        const timeZone = getDefaultTimeZone();
+        const dateStr = formatDateTimeInTimeZone(existingAttendance.date, timeZone);
+        const [y, m, d] = dateStr.split(" ")[0].split("-").map(Number);
+        const utcToday = new Date(Date.UTC(y, m - 1, d));
+
+        const hasHalfDayLeave = await Leave.findOne({
+          employee: employeeId,
+          status: "Approved",
+          isHalfDay: true,
+          startDate: { $lte: utcToday },
+          endDate: { $gte: utcToday },
+        }).lean();
+
         return await Attendance.findByIdAndUpdate(
           existingAttendance._id,
           {
@@ -203,12 +219,13 @@ export class AttendanceService {
               checkIn: now,
               checkInLocation: payload.checkInLocation,
               checkInMethod: payload.checkInMethod || "Web",
-              status: isLate ? "Late" : "Present",
+              status: hasHalfDayLeave ? "On-Leave" : (isLate ? "Late" : "Present"),
               isLate,
               lateMinutes,
               employeeName: `${employee.firstName} ${employee.lastName}`,
               employeeCode: employee.employeeId,
-              notes: "", // clear leave code since employee actually came in
+              // Keep leave notes if it's a half-day leave
+              notes: hasHalfDayLeave ? existingAttendance.notes : "",
               punches: [currentPunch],
             },
           },
@@ -398,8 +415,25 @@ export class AttendanceService {
 
     const overtimeHours = totalHours > standardHours ? totalHours - standardHours : 0;
     let status = attendance.status;
+
+    // Check if employee has an approved half-day leave today
+    const timeZone = getDefaultTimeZone();
+    const dateStr = formatDateTimeInTimeZone(attendance.date, timeZone);
+    const [y, m, d] = dateStr.split(" ")[0].split("-").map(Number);
+    const utcToday = new Date(Date.UTC(y, m - 1, d));
+
+    const hasHalfDayLeave = await Leave.findOne({
+      employee: employeeId,
+      status: "Approved",
+      isHalfDay: true,
+      startDate: { $lte: utcToday },
+      endDate: { $gte: utcToday },
+    }).lean();
+
     if (isFinalCheckout) {
-      if (isBreakShift) {
+      if (hasHalfDayLeave) {
+        status = "On-Leave";
+      } else if (isBreakShift) {
         if (totalHours === 0) {
           status = "Absent";
         } else if (status === "Half-Day") {

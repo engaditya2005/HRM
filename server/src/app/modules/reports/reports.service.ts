@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import Attendance from "../attendence/attendance.model";
+import Leave from "../leave/leave.model";
+import Employee from "../employee/employee.model";
 
 export class ReportsService {
   async getAttendanceReport(tenantId: string | mongoose.Types.ObjectId | undefined, startDate: string | Date, endDate: string | Date) {
@@ -25,10 +27,14 @@ export class ReportsService {
       {
         $group: {
           _id: "$employee",
-          totalWorkingDays: { $sum: 1 },
           presentDays: {
             $sum: {
-              $cond: [{ $in: ["$status", ["Present", "Half-Day", "Late"]] }, 1, 0]
+              $cond: [{ $in: ["$status", ["Present", "Late"]] }, 1, 0]
+            }
+          },
+          halfDays: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "Half-Day"] }, 1, 0]
             }
           },
           absentDays: {
@@ -49,6 +55,16 @@ export class ReportsService {
           leaveDays: {
             $sum: {
               $cond: [{ $eq: ["$status", "On-Leave"] }, 1, 0]
+            }
+          },
+          weeklyOffDays: {
+            $sum: {
+              $cond: [{ $in: ["$status", ["Week-Off", "Weekly Off"]] }, 1, 0]
+            }
+          },
+          holidayDays: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "Holiday"] }, 1, 0]
             }
           },
           overtimeHours: { $sum: "$overtimeHours" },
@@ -85,26 +101,79 @@ export class ReportsService {
           firstName: "$employee.firstName",
           lastName: "$employee.lastName",
           departmentName: "$department.name",
-          totalWorkingDays: 1,
           presentDays: 1,
+          halfDays: 1,
           absentDays: 1,
           leaveDays: 1,
           lateCount: 1,
           mcoCount: 1,
+          weeklyOffDays: 1,
+          holidayDays: 1,
           overtimeHours: 1,
         }
       },
       { $sort: { employeeId: 1 } }
     ]);
 
+    const dateStart = new Date(startDate);
+    const dateEnd = new Date(endDate);
+    dateStart.setHours(0, 0, 0, 0);
+    dateEnd.setHours(0, 0, 0, 0);
+    const totalDays = Math.round((dateEnd.getTime() - dateStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+
+    // Fetch approved half-day leaves in this period to offset unpaid portion of half-days
+    const leaveFilter: any = {
+      status: "Approved",
+      isHalfDay: true,
+      startDate: { $gte: start },
+      endDate: { $lte: end },
+    };
+    if (tenantId) {
+      leaveFilter.company = new mongoose.Types.ObjectId(tenantId.toString());
+    }
+    const approvedHalfDayLeaves = await Leave.find(leaveFilter).lean();
+    const halfDayLeavesByEmployee: Record<string, number> = {};
+    approvedHalfDayLeaves.forEach(leave => {
+      const empId = leave.employee.toString();
+      halfDayLeavesByEmployee[empId] = (halfDayLeavesByEmployee[empId] || 0) + 1;
+    });
+
     return attendances.map(record => {
-      const attendancePercentage = record.totalWorkingDays > 0 
-        ? ((record.presentDays / record.totalWorkingDays) * 100).toFixed(2) 
+      const weeklyOff = record.weeklyOffDays || 0;
+      const holiday = record.holidayDays || 0;
+      const mco = record.mcoCount || 0;
+      const empId = record._id.toString();
+      const approvedHalfLeavesCount = halfDayLeavesByEmployee[empId] || 0;
+      
+      const present = (record.presentDays || 0) + (record.halfDays || 0) * 0.5;
+      
+      // If employee worked a half-day and has an approved half-day leave,
+      // it counts as 0.5 present and 0.5 leave (paid), meaning 0 absent.
+      // Otherwise, the other half is 0.5 absent.
+      const unapprovedHalfDaysCount = Math.max(0, (record.halfDays || 0) - approvedHalfLeavesCount);
+      const approvedHalfDaysCount = Math.min(record.halfDays || 0, approvedHalfLeavesCount);
+
+      const absent = (record.absentDays || 0) + unapprovedHalfDaysCount * 0.5;
+      const leave = (record.leaveDays || 0) + approvedHalfDaysCount * 0.5;
+
+      const workingDays = present + absent + leave + mco;
+      const paidDays = present + leave + weeklyOff + holiday + mco;
+      
+      const attendancePercentage = workingDays > 0 
+        ? (((present + mco) / workingDays) * 100).toFixed(2) 
         : "0.00";
         
       return {
         ...record,
         employeeName: `${record.firstName || 'Unknown'} ${record.lastName || ''}`.trim(),
+        totalDays,
+        workingDays,
+        present,
+        absent,
+        leave,
+        weeklyOff,
+        holiday,
+        paidDays,
         attendancePercentage: `${attendancePercentage}%`
       };
     });
@@ -152,6 +221,94 @@ export class ReportsService {
         branchName: att.branch?.name || att.employee?.branch?.name || "-",
         date: att.date,
         punches: punchTimes,
+      };
+    });
+  }
+
+  async getMusterRollReport(
+    tenantId: string | mongoose.Types.ObjectId | undefined,
+    branchId: string | mongoose.Types.ObjectId | undefined,
+    month: number, // 1-12
+    year: number
+  ) {
+    const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+    const totalDays = new Date(year, month, 0).getDate();
+    const end = new Date(Date.UTC(year, month - 1, totalDays, 23, 59, 59, 999));
+
+    const empFilter: Record<string, any> = {
+      isActive: true,
+      isOfferAccepted: true,
+      isDeleted: { $ne: true }
+    };
+
+    if (tenantId) {
+      empFilter.company = new mongoose.Types.ObjectId(tenantId.toString());
+    }
+    if (branchId) {
+      empFilter.branch = new mongoose.Types.ObjectId(branchId.toString());
+    }
+
+    const employees = await Employee.find(empFilter)
+      .populate("department", "name")
+      .populate("designation", "name")
+      .sort({ employeeId: 1 })
+      .lean();
+
+    const employeeIds = employees.map(emp => emp._id);
+
+    const attendances = await Attendance.find({
+      employee: { $in: employeeIds },
+      date: { $gte: start, $lte: end }
+    }).lean();
+
+    const attendanceMap: Record<string, Record<number, string>> = {};
+
+    employees.forEach(emp => {
+      attendanceMap[emp._id.toString()] = {};
+    });
+
+    attendances.forEach(att => {
+      const empIdStr = att.employee.toString();
+      if (attendanceMap[empIdStr]) {
+        const dateObj = new Date(att.date);
+        const day = dateObj.getDate();
+        
+        let displayStatus = "-";
+        const status = att.status as string;
+
+        if (status === "Present" || status === "Late") {
+          displayStatus = "P";
+        } else if (status === "Absent") {
+          displayStatus = "A";
+        } else if (status === "Week-Off" || status === "Weekly Off") {
+          displayStatus = "OFF";
+        } else if (status === "MCO") {
+          displayStatus = "C.OFF";
+        } else if (status === "On-Leave") {
+          displayStatus = "L";
+        } else if (status === "Half-Day") {
+          displayStatus = "HD";
+        } else if (status === "Holiday") {
+          displayStatus = "H";
+        }
+        
+        attendanceMap[empIdStr][day] = displayStatus;
+      }
+    });
+
+    return employees.map((emp, idx) => {
+      const dailyStatus: string[] = [];
+      for (let day = 1; day <= totalDays; day++) {
+        dailyStatus.push(attendanceMap[emp._id.toString()][day] || "-");
+      }
+
+      return {
+        sNo: idx + 1,
+        employeeId: emp.employeeId || "-",
+        name: `${emp.firstName || "Unknown"} ${emp.lastName || ""}`.trim(),
+        department: (emp.department as any)?.name || "-",
+        designation: (emp.designation as any)?.name || "-",
+        dailyStatus
       };
     });
   }

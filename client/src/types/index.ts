@@ -533,6 +533,9 @@ export interface LeaveType {
   maxCarryForward: number | null;
   isPaid: boolean;
   isProRata?: boolean;
+  allowDuringProbation?: boolean;
+  minDaysPerRequest?: number;
+  waitingPeriodMonths?: number;
   createdAt: string;
 }
 
@@ -604,6 +607,7 @@ export interface Payroll {
   lop?: number;
   paidLeaves?: number;
   holidays?: number;
+  expenseReimbursement?: number;
   earnings: {
     hra?: number;
     conveyance?: number;

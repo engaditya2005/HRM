@@ -17,6 +17,7 @@ import EmployeeSelfDashboard from "./pages/employees/EmployeeSelfDashboard";
 import AttendanceList from "./pages/attendance/AttendanceList";
 import AttendanceReport from "./pages/reports/AttendanceReport";
 import MasterAttendanceReport from "./pages/reports/MasterAttendanceReport";
+import MusterRollReport from "./pages/reports/MusterRollReport";
 import PunchStateReport from "./pages/reports/PunchStateReport";
 import LeaveList from "./pages/leave/LeaveList";
 import LeaveTypeList from "./pages/leave/LeaveTypeList";
@@ -30,6 +31,8 @@ import SalaryStructurePage from "./pages/payroll/SalaryStructure";
 import GeneratePayroll from "./pages/payroll/GeneratePayroll";
 import PayrollHistory from "./pages/payroll/PayrollHistory";
 import PayslipsPage from "./pages/payroll/Payslips";
+import MyExpenses from "./pages/expenses/MyExpenses";
+import ExpenseManagement from "./pages/expenses/ExpenseManagement";
 import DepartmentList from "./pages/organization/DepartmentList";
 import DesignationList from "./pages/organization/DesignationList";
 import CompanyList from "./pages/organization/CompanyList";
@@ -199,6 +202,14 @@ function App() {
                 }
               />
               <Route
+                path="reports/muster-roll"
+                element={
+                  <RoleRoute permissions={["ATTENDANCE_VIEW"]} roles={[ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
+                    <MusterRollReport />
+                  </RoleRoute>
+                }
+              />
+              <Route
                 path="leave"
                 element={
                   <RoleRoute permissions={["LEAVE_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR, ROLES.EMPLOYEE]}>
@@ -267,6 +278,26 @@ function App() {
                 element={
                   <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.EMPLOYEE]}>
                     <PayslipsPage />
+                  </RoleRoute>
+                }
+              />
+
+              {/* Expense Management – HR/Admin view */}
+              <Route
+                path="expenses"
+                element={
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR]}>
+                    <ExpenseManagement />
+                  </RoleRoute>
+                }
+              />
+
+              {/* My Expenses – Employee self-service */}
+              <Route
+                path="my-expenses"
+                element={
+                  <RoleRoute roles={[ROLES.EMPLOYEE, ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR]}>
+                    <MyExpenses />
                   </RoleRoute>
                 }
               />

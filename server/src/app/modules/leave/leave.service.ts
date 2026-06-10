@@ -55,6 +55,13 @@ export class LeaveService {
     let totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
     if (payload.isHalfDay) {
+      if (startDate.getTime() !== endDate.getTime()) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          "Half day leave can only be applied for a single day!"
+        );
+      }
       totalDays = 0.5;
     }
 
@@ -89,6 +96,37 @@ export class LeaveService {
       leaveTypeId = leaveType._id;
       leaveTypeName = leaveType.name;
       leaveTypeCode = leaveType.code || leaveType.name; // use short code if available
+
+      // Minimum Days per Request Check
+      const isHalfDayBypass = payload.isHalfDay && leaveType.minDaysPerRequest <= 1;
+      if (leaveType.minDaysPerRequest && totalDays < leaveType.minDaysPerRequest && !isHalfDayBypass && !payload.adminOverride) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          `You must apply for a minimum of ${leaveType.minDaysPerRequest} days for '${leaveType.name}'.`
+        );
+      }
+
+      // Employment Service Waiting Period Check
+      if (leaveType.waitingPeriodMonths && leaveType.waitingPeriodMonths > 0 && !payload.adminOverride) {
+        const jd = employee.dateOfJoining || employee.joiningDate;
+        if (jd) {
+          const joiningDate = new Date(jd);
+          let monthsDiff = (startDate.getFullYear() - joiningDate.getFullYear()) * 12;
+          monthsDiff -= joiningDate.getMonth();
+          monthsDiff += startDate.getMonth();
+          if (startDate.getDate() < joiningDate.getDate()) {
+            monthsDiff--;
+          }
+          if (monthsDiff < leaveType.waitingPeriodMonths) {
+            throw new AppError(
+              HttpStatusCode.BadRequest,
+              "Request Failed",
+              `You can only apply for '${leaveType.name}' after completing ${leaveType.waitingPeriodMonths} months of service.`
+            );
+          }
+        }
+      }
 
       // Probation Check
       if (leaveType.allowDuringProbation === false && !payload.adminOverride) {
@@ -259,39 +297,39 @@ export class LeaveService {
       createdBy,
     });
 
-    // ── Immediately mark attendance as On-Leave (even for Pending leaves) ──
-    // This allows the attendance section to show the specific leave type code
-    // (e.g. CL, PL, LWP, H-CL) instead of a generic status.
-    const leaveCodeForNote = payload.isHalfDay ? `H-${leaveTypeCode}` : leaveTypeCode;
-    for (
-      let date = new Date(startDate);
-      date <= endDate;
-      date.setDate(date.getDate() + 1)
-    ) {
-      const dateOnly = toStorageDay(new Date(date)); // IST midnight → matches attendance.service
-      // Update status+notes on existing records too; only set structural fields on insert
-      await Attendance.findOneAndUpdate(
-        {
-          employee: employeeId,
-          date: dateOnly,
-          checkIn: { $exists: false }, // don't overwrite actual punch-in records
-        },
-        {
-          $set: {
-            status: "On-Leave",
-            notes: leaveCodeForNote,
-          },
-          $setOnInsert: {
+    // ── Immediately mark attendance as On-Leave (ONLY if leave is Approved) ──
+    if (leave.status === "Approved") {
+      const leaveCodeForNote = payload.isHalfDay ? `H-${leaveTypeCode}` : leaveTypeCode;
+      for (
+        let date = new Date(startDate);
+        date <= endDate;
+        date.setDate(date.getDate() + 1)
+      ) {
+        const dateOnly = toStorageDay(new Date(date)); // IST midnight → matches attendance.service
+        // Update status+notes on existing records too; only set structural fields on insert
+        await Attendance.findOneAndUpdate(
+          {
             employee: employeeId,
-            company: employee.company,
-            branch: employee.branch,
             date: dateOnly,
-            checkInMethod: "Manual",
-            createdBy,
+            checkIn: { $exists: false }, // don't overwrite actual punch-in records
           },
-        },
-        { upsert: true, new: true }
-      );
+          {
+            $set: {
+              status: "On-Leave",
+              notes: leaveCodeForNote,
+            },
+            $setOnInsert: {
+              employee: employeeId,
+              company: employee.company,
+              branch: employee.branch,
+              date: dateOnly,
+              checkInMethod: "Manual",
+              createdBy,
+            },
+          },
+          { upsert: true, new: true }
+        );
+      }
     }
 
     return leave;

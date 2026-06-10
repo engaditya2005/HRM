@@ -8,10 +8,14 @@ interface ReportData {
   employeeId: string;
   employeeName: string;
   departmentName: string;
-  totalWorkingDays: number;
-  presentDays: number;
-  absentDays: number;
-  leaveDays: number;
+  totalDays: number;
+  workingDays: number;
+  present: number;
+  absent: number;
+  leave: number;
+  weeklyOff: number;
+  holiday: number;
+  paidDays: number;
   lateCount: number;
   mcoCount: number;
   overtimeHours: number;
@@ -87,10 +91,14 @@ const AttendanceReport = () => {
       "Employee ID",
       "Employee Name",
       "Department",
-      "Total Working Days",
-      "Present Days",
-      "Absent Days",
-      "Leave Days",
+      "Total Days",
+      "Working Days",
+      "Present",
+      "Absent",
+      "Leave",
+      "Weekly Off",
+      "Holiday",
+      "Paid Days",
       "Late Count",
       "MCO Count",
       "Overtime Hours",
@@ -101,10 +109,14 @@ const AttendanceReport = () => {
       item.employeeId || "",
       item.employeeName || "",
       item.departmentName || "-",
-      item.totalWorkingDays,
-      item.presentDays,
-      item.absentDays,
-      item.leaveDays || 0,
+      item.totalDays,
+      item.workingDays,
+      item.present,
+      item.absent,
+      item.leave,
+      item.weeklyOff,
+      item.holiday,
+      item.paidDays,
       item.lateCount,
       item.mcoCount,
       item.overtimeHours,
@@ -179,10 +191,14 @@ const AttendanceReport = () => {
                 <th className="px-4 py-3 whitespace-nowrap">Employee ID</th>
                 <th className="px-4 py-3 whitespace-nowrap">Employee Name</th>
                 <th className="px-4 py-3 whitespace-nowrap">Department</th>
-                <th className="px-4 py-3 whitespace-nowrap text-center">Total Working Days</th>
-                <th className="px-4 py-3 whitespace-nowrap text-center">Present Days</th>
-                <th className="px-4 py-3 whitespace-nowrap text-center">Absent Days</th>
-                <th className="px-4 py-3 whitespace-nowrap text-center">Leave Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Total Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Working Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Present</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Absent</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Leave</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Weekly Off</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Holiday</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Paid Days</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Late Count</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">MCO Count</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Overtime Hours</th>
@@ -192,13 +208,13 @@ const AttendanceReport = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={15} className="px-4 py-8 text-center text-slate-500">
                     Loading report data...
                   </td>
                 </tr>
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={15} className="px-4 py-8 text-center text-slate-500">
                     No data found for the selected month and year.
                   </td>
                 </tr>
@@ -208,10 +224,14 @@ const AttendanceReport = () => {
                     <td className="px-4 py-3 font-medium text-slate-800">{row.employeeId || "-"}</td>
                     <td className="px-4 py-3">{row.employeeName}</td>
                     <td className="px-4 py-3">{row.departmentName || "-"}</td>
-                    <td className="px-4 py-3 text-center">{row.totalWorkingDays}</td>
-                    <td className="px-4 py-3 text-center">{row.presentDays}</td>
-                    <td className="px-4 py-3 text-center">{row.absentDays}</td>
-                    <td className="px-4 py-3 text-center">{row.leaveDays || 0}</td>
+                    <td className="px-4 py-3 text-center">{row.totalDays}</td>
+                    <td className="px-4 py-3 text-center">{row.workingDays}</td>
+                    <td className="px-4 py-3 text-center font-medium text-emerald-600">{row.present}</td>
+                    <td className="px-4 py-3 text-center font-medium text-rose-600">{row.absent}</td>
+                    <td className="px-4 py-3 text-center text-blue-600">{row.leave}</td>
+                    <td className="px-4 py-3 text-center text-slate-600">{row.weeklyOff}</td>
+                    <td className="px-4 py-3 text-center text-amber-600">{row.holiday}</td>
+                    <td className="px-4 py-3 text-center font-semibold text-slate-800">{row.paidDays}</td>
                     <td className="px-4 py-3 text-center">{row.lateCount}</td>
                     <td className="px-4 py-3 text-center">{row.mcoCount}</td>
                     <td className="px-4 py-3 text-center">{row.overtimeHours}</td>

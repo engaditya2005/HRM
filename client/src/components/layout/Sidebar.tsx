@@ -106,6 +106,7 @@ const AppSidebar = () => {
                 label: "My Roster",
                 path: "/my-roster",
               },
+              { icon: Receipt, label: "My Expenses", path: "/my-expenses" },
             ]
             : []),
           ...(hasPermission("ATTENDANCE_VIEW")
@@ -125,6 +126,9 @@ const AppSidebar = () => {
             : []),
           ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
             ? [{ icon: Tag, label: "Leave Types", path: "/leave-types" }]
+            : []),
+          ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
+            ? [{ icon: Receipt, label: "Expense Management", path: "/expenses" }]
             : []),
         ],
       },
@@ -200,6 +204,7 @@ const AppSidebar = () => {
             ? [
               { icon: FileText, label: "Attendance Report", path: "/reports/attendance" },
               { icon: FileText, label: "Master Attendance Report", path: "/reports/master-attendance" },
+              { icon: FileText, label: "Muster Roll Report", path: "/reports/muster-roll" },
               { icon: FileText, label: "Punch State Report", path: "/reports/punch-state" },
             ]
             : []),

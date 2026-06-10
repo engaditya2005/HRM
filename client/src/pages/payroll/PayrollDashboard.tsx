@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Users, CheckCircle, Clock, TrendingUp, IndianRupee,
   RefreshCw, Eye, Download, CreditCard, Trash2,
+  Lock, LockOpen, AlertTriangle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Modal, Select, Input } from '../../components/ui';
@@ -36,8 +37,6 @@ export default function PayrollDashboard() {
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [generateModal, setGenerateModal] = useState(false);
-  const [bulkGenerating, setBulkGenerating] = useState(false);
   const [viewModal, setViewModal] = useState(false);
   const [selectedPayroll, setSelectedPayroll] = useState<Payroll | null>(null);
 
@@ -48,6 +47,13 @@ export default function PayrollDashboard() {
     search: '',
   });
 
+  // ── Month Closing State ──
+  const [monthStatus, setMonthStatus]   = useState<any>(null);
+  const [closingModal, setClosingModal] = useState(false);
+  const [closingNote, setClosingNote]   = useState('');
+  const [closingAction, setClosingAction] = useState<'close' | 'reopen'>('close');
+  const [closingLoading, setClosingLoading] = useState(false);
+
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -56,13 +62,15 @@ export default function PayrollDashboard() {
         year: filters.year.toString(),
         ...(filters.status && { paymentStatus: filters.status }),
       });
-      const [payrollRes, summaryRes] = await Promise.all([
+      const [payrollRes, summaryRes, statusRes] = await Promise.all([
         api.get(`/payroll?${params}`),
         isAdmin ? api.get(`/payroll/summary?month=${filters.month}&year=${filters.year}`) : Promise.resolve(null),
+        isAdmin ? api.get(`/month-closing/status?month=${filters.month}&year=${filters.year}`) : Promise.resolve(null),
       ]);
       const data = payrollRes.data?.data?.payrolls ?? payrollRes.data?.data?.data ?? payrollRes.data?.data ?? [];
       setPayrolls(Array.isArray(data) ? data : []);
       if (summaryRes) setSummary(summaryRes.data?.data ?? null);
+      if (statusRes)  setMonthStatus(statusRes.data?.data ?? null);
     } catch {
       toast.error('Failed to fetch payroll data');
     } finally {
@@ -71,21 +79,6 @@ export default function PayrollDashboard() {
   }, [api, filters.month, filters.year, filters.status, isAdmin]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
-
-  const handleBulkGenerate = async () => {
-    setBulkGenerating(true);
-    try {
-      const res = await api.post('/payroll/bulk-generate', { month: filters.month, year: filters.year });
-      const result = res.data?.data;
-      toast.success(`Generated: ${result?.success ?? 0} | Skipped: ${result?.skipped ?? 0} | Failed: ${result?.failed ?? 0}`);
-      setGenerateModal(false);
-      fetchData();
-    } catch (e: any) {
-      toast.error(e.response?.data?.message || 'Failed to generate payroll');
-    } finally {
-      setBulkGenerating(false);
-    }
-  };
 
   const handleMarkPaid = async (p: Payroll) => {
     try {
@@ -127,6 +120,33 @@ export default function PayrollDashboard() {
       toast.success('Downloaded!', { id: tid });
     } catch { toast.error('Failed', { id: tid }); }
   };
+
+  // ── Month Closing / Reopening ──
+  const handleMonthAction = async () => {
+    setClosingLoading(true);
+    try {
+      const endpoint = closingAction === 'close' ? '/month-closing/close' : '/month-closing/reopen';
+      await api.post(endpoint, {
+        month: filters.month,
+        year:  filters.year,
+        ...(closingAction === 'close' ? { closingNote } : { reopenNote: closingNote }),
+      });
+      toast.success(
+        closingAction === 'close'
+          ? `${MONTHS[filters.month - 1]?.label} ${filters.year} closed successfully!`
+          : `${MONTHS[filters.month - 1]?.label} ${filters.year} reopened successfully!`
+      );
+      setClosingModal(false);
+      setClosingNote('');
+      fetchData();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'Action failed');
+    } finally {
+      setClosingLoading(false);
+    }
+  };
+
+  const isClosed = monthStatus?.isClosed === true;
 
   const filteredPayrolls = payrolls.filter(p => {
     if (!filters.search) return true;
@@ -185,7 +205,55 @@ export default function PayrollDashboard() {
             {MONTHS[filters.month - 1]?.label} {filters.year} — {payrolls.length} records
           </p>
         </div>
+        {/* Month Closing Controls (Admin only) */}
+        {isAdmin && (
+          <div className="flex items-center gap-2">
+            {isClosed ? (
+              <>
+                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 text-xs font-semibold">
+                  <Lock className="w-3.5 h-3.5" /> Month Closed
+                </span>
+                {hasRole('SUPER_ADMIN', 'ADMIN') && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => { setClosingAction('reopen'); setClosingNote(''); setClosingModal(true); }}
+                  >
+                    <LockOpen className="w-4 h-4 mr-1" /> Reopen Month
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-amber-500/50 text-amber-600 hover:bg-amber-500/10"
+                onClick={() => { setClosingAction('close'); setClosingNote(''); setClosingModal(true); }}
+              >
+                <Lock className="w-4 h-4 mr-1" /> Close Month
+              </Button>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Month Closed Warning Banner */}
+      {isClosed && (
+        <div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/8 border border-red-500/25 animate-fadeIn">
+          <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-red-700 dark:text-red-400 text-sm">
+              This month is closed — {MONTHS[filters.month - 1]?.label} {filters.year}
+            </p>
+            <p className="text-xs text-red-600/80 dark:text-red-400/80 mt-0.5">
+              Attendance edits, leave approvals, and payroll changes are locked.
+              {monthStatus?.closedBy?.name && ` Closed by: ${monthStatus.closedBy.name}`}
+              {monthStatus?.closedAt && ` on ${new Date(monthStatus.closedAt).toLocaleDateString('en-IN')}.`}
+              {monthStatus?.closingNote && ` Note: ${monthStatus.closingNote}`}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -391,21 +459,59 @@ export default function PayrollDashboard() {
         )}
       </Card>
 
-      {/* Generate Payroll Modal */}
-      <Modal isOpen={generateModal} onClose={() => setGenerateModal(false)} title="Generate Payroll" size="sm">
+
+
+      {/* Month Closing / Reopening Confirmation Modal */}
+      <Modal
+        isOpen={closingModal}
+        onClose={() => setClosingModal(false)}
+        title={closingAction === 'close' ? `Close Month — ${MONTHS[filters.month - 1]?.label} ${filters.year}` : `Reopen Month — ${MONTHS[filters.month - 1]?.label} ${filters.year}`}
+        size="sm"
+      >
         <div className="space-y-4">
-          <p className="text-muted-foreground text-sm">
-            Generate payroll for <strong>{MONTHS[filters.month - 1]?.label} {filters.year}</strong> for all active employees.
-          </p>
-          <div className="grid grid-cols-2 gap-4">
-            <Select label="Month" options={MONTHS} value={filters.month.toString()}
-              onChange={e => setFilters(f => ({ ...f, month: +e.target.value }))} />
-            <Input type="number" label="Year" value={filters.year}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFilters(f => ({ ...f, year: +e.target.value }))} />
+          {closingAction === 'close' ? (
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-amber-500/8 border border-amber-500/25">
+              <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-semibold text-amber-700 dark:text-amber-400">Are you sure you want to close this month?</p>
+                <p className="text-amber-600/80 dark:text-amber-400/80 mt-1">
+                  After closing: Attendance cannot be edited, Leaves cannot be approved, and Payroll cannot be generated or modified for <strong>{MONTHS[filters.month - 1]?.label} {filters.year}</strong>.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-blue-500/8 border border-blue-500/25">
+              <LockOpen className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
+              <p className="text-sm text-blue-700 dark:text-blue-400">
+                This will reopen <strong>{MONTHS[filters.month - 1]?.label} {filters.year}</strong> and allow edits to attendance, leave, and payroll.
+              </p>
+            </div>
+          )}
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">
+              {closingAction === 'close' ? 'Closing Note' : 'Reason for Reopening'}
+              <span className="text-muted-foreground font-normal ml-1">(optional)</span>
+            </label>
+            <textarea
+              className="w-full px-4 py-2.5 rounded-lg bg-background border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+              rows={3}
+              placeholder={closingAction === 'close' ? 'e.g. All payrolls finalized and approved.' : 'e.g. Attendance correction required for 3 employees.'}
+              value={closingNote}
+              onChange={(e) => setClosingNote(e.target.value)}
+            />
           </div>
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="ghost" onClick={() => setGenerateModal(false)}>Cancel</Button>
-            <Button onClick={handleBulkGenerate} isLoading={bulkGenerating}>Generate All</Button>
+          <div className="flex justify-end gap-3">
+            <Button variant="ghost" onClick={() => setClosingModal(false)}>Cancel</Button>
+            <Button
+              variant={closingAction === 'close' ? 'danger' : 'primary'}
+              isLoading={closingLoading}
+              onClick={handleMonthAction}
+            >
+              {closingAction === 'close'
+                ? <><Lock className="w-4 h-4 mr-1" /> Confirm Close Month</>
+                : <><LockOpen className="w-4 h-4 mr-1" /> Confirm Reopen</>
+              }
+            </Button>
           </div>
         </div>
       </Modal>
@@ -450,6 +556,12 @@ export default function PayrollDashboard() {
                       <span>Gross Earnings</span>
                       <span className="text-emerald-500">{fmt(selectedPayroll.grossEarnings ?? selectedPayroll.grossSalary ?? 0)}</span>
                     </div>
+                    {selectedPayroll.expenseReimbursement ? (
+                      <div className="flex justify-between font-semibold text-emerald-600 text-sm">
+                        <span>Reimbursement</span>
+                        <span>{fmt(selectedPayroll.expenseReimbursement)}</span>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 {/* Deductions */}

@@ -51,6 +51,7 @@ const LeaveList = () => {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
     reset,
   } = useForm<LeaveForm>({
@@ -60,6 +61,12 @@ const LeaveList = () => {
   const watchedStartDate = watch('startDate');
   const watchedEndDate = watch('endDate');
   const isSameDay = watchedStartDate && watchedEndDate && watchedStartDate === watchedEndDate;
+
+  useEffect(() => {
+    if (!isSameDay) {
+      setValue('isHalfDay', false);
+    }
+  }, [isSameDay, setValue]);
 
   const fetchLeaveTypes = useCallback(async () => {
     try {

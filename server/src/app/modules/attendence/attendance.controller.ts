@@ -5,6 +5,8 @@ import httpStatus from "http-status";
 import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
+import Attendance from "./attendance.model";
+import { MonthClosingService } from "../monthClosing/monthClosing.service";
 import { getDefaultTimeZone } from "../../utils/timezone";
 import { Types } from "mongoose";
 
@@ -424,6 +426,27 @@ export class AttendanceController {
       throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "You can only mark attendance for your branch");
     }
 
+    // Month closing check
+    const targetDate = new Date(payload.date);
+    const month = targetDate.getMonth() + 1;
+    const year = targetDate.getFullYear();
+    const companyId = employee.company;
+
+    if (companyId) {
+      const isLocked = await MonthClosingService.isLocked(
+        new Types.ObjectId(companyId.toString()),
+        month,
+        year
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          `Cannot mark/modify attendance because the month of ${month}/${year} is closed/locked.`
+        );
+      }
+    }
+
     payload.company = employee.company;
     payload.branch = employee.branch;
 
@@ -445,6 +468,32 @@ export class AttendanceController {
     const attendanceId = Array.isArray(id) ? id[0] : id;
     if (!attendanceId) {
       throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Attendance id is required");
+    }
+
+    const existingAttendance = await Attendance.findById(attendanceId);
+    if (!existingAttendance) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Attendance record not found");
+    }
+
+    // Month closing check
+    const targetDate = new Date(existingAttendance.date);
+    const month = targetDate.getMonth() + 1;
+    const year = targetDate.getFullYear();
+    const companyId = existingAttendance.company;
+
+    if (companyId) {
+      const isLocked = await MonthClosingService.isLocked(
+        new Types.ObjectId(companyId.toString()),
+        month,
+        year
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          `Cannot regularize attendance because the month of ${month}/${year} is closed/locked.`
+        );
+      }
     }
 
     const attendance = await AttendanceService.regularizeAttendance(

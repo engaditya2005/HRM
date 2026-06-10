@@ -196,8 +196,8 @@ export class BranchAdminService {
           ...(payload.employee.permanentAddressSameAsCurrent
             ? { permanentAddress: payload.employee.address, permanentAddressSameAsCurrent: true }
             : payload.employee.permanentAddress
-            ? { permanentAddress: payload.employee.permanentAddress, permanentAddressSameAsCurrent: false }
-            : {}),
+              ? { permanentAddress: payload.employee.permanentAddress, permanentAddressSameAsCurrent: false }
+              : {}),
           user: createdUser._id,
         },
         companyId,

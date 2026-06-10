@@ -973,7 +973,11 @@ const AttendanceList = () => {
                           ? "bg-blue-50 text-blue-700 border-blue-200"
                           : attendance.status === "MCO"
                             ? "bg-orange-50 text-orange-700 border-orange-300"
-                            : "bg-slate-50 text-slate-700 border-slate-200"
+                            : attendance.status === "Week-Off"
+                              ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                              : attendance.status === "Holiday"
+                                ? "bg-purple-50 text-purple-700 border-purple-200"
+                                : "bg-slate-50 text-slate-700 border-slate-200"
                 }
                 ${isUpdating || isTodayRecord ? "opacity-50 cursor-not-allowed" : ""}`}
             >
@@ -983,6 +987,8 @@ const AttendanceList = () => {
               <option value="Late">Late</option>
               <option value="On-Leave">{leaveDisplayLabel}</option>
               <option value="MCO">MCO</option>
+              <option value="Week-Off">Week-Off</option>
+              <option value="Holiday">Holiday</option>
             </select>
             {attendance.notes && (
               <TooltipProvider>

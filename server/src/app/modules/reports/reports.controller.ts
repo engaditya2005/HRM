@@ -77,6 +77,43 @@ export class ReportsController {
       data,
     });
   });
+
+  getMusterRollReport = catchAsync(async (req: Request, res: Response): Promise<any> => {
+    const { month, year, branch, company } = req.query;
+    const loggedInUser = res.locals.user;
+    const tenantId = loggedInUser?.role === "SUPER_ADMIN" ? company : loggedInUser?.company;
+
+    if (!tenantId && loggedInUser?.role !== "SUPER_ADMIN") {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    if (!month || !year) {
+      return res.status(400).json({ success: false, message: "Month and year are required" });
+    }
+
+    let branchId = branch;
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      branchId = loggedInUser.branch;
+    }
+
+    const data = await reportsService.getMusterRollReport(
+      tenantId as string,
+      branchId as string,
+      Number(month),
+      Number(year)
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Muster roll report fetched successfully",
+      data,
+    });
+  });
 }
 
 export const reportsController = new ReportsController();

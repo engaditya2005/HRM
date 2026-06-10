@@ -27,6 +27,8 @@ export interface ILeaveType extends Document {
   isPaid: boolean;                       // true = Paid Leave, false = LWP (Leave Without Pay)
   allowDuringProbation: boolean;         // true = can apply during probation period
   isProRata: boolean;                    // true = leaves calculated based on joining date
+  minDaysPerRequest: number;             // minimum days allowed per request (e.g. 3 days for EL)
+  waitingPeriodMonths: number;           // employment service waiting period in months before applying
 }
 
 /* ============================= */
@@ -129,6 +131,14 @@ const leaveTypeSchema = new Schema<ILeaveType>(
       type: Boolean,
       default: false,
     },
+    minDaysPerRequest: {
+      type: Number,
+      default: 1,
+    },
+    waitingPeriodMonths: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,
@@ -139,7 +149,10 @@ const leaveTypeSchema = new Schema<ILeaveType>(
 /*           INDEXES             */
 /* ============================= */
 
-leaveTypeSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
+leaveTypeSchema.index(
+  { company: 1, branch: 1, code: 1 },
+  { unique: true, partialFilterExpression: { isDeleted: false } }
+);
 leaveTypeSchema.index({ company: 1, status: 1 });
 
 const LeaveType = mongoose.model<ILeaveType>("LeaveType", leaveTypeSchema);

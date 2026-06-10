@@ -1,3 +1,4 @@
+import Tenant from "../tenant/tenant.model";
 import { catchAsync } from "../../utils/catchAsync";
 import { LeaveTypeService } from "./leaveType.service";
 import sendResponse from "../../utils/sendResponse";
@@ -15,8 +16,15 @@ export class LeaveTypeController {
 
     const createPayload: Record<string, any> = {
       ...payload,
-      company: loggedInUser.company,
+      company: loggedInUser.company || payload.company || req.tenantContext?.tenantId,
     };
+
+    if (!createPayload.company) {
+      const defaultTenant = await Tenant.findOne({ isActive: true, isDeleted: false });
+      if (defaultTenant) {
+        createPayload.company = defaultTenant._id;
+      }
+    }
 
     // Branch Admin / HR / Junior Admin → branch-level leave type
     if (

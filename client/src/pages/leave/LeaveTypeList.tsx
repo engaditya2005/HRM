@@ -34,6 +34,9 @@ const leaveTypeSchema = z.object({
   maxCarryForward: z.number().nullable().optional(),
   isPaid: z.boolean(),
   isProRata: z.boolean(),
+  allowDuringProbation: z.boolean(),
+  minDaysPerRequest: z.number({ message: 'Must be a valid number' }).min(1, 'Must be at least 1 day'),
+  waitingPeriodMonths: z.number({ message: 'Must be a valid number' }).min(0, 'Must be 0 or more'),
 });
 
 type LeaveTypeForm = z.infer<typeof leaveTypeSchema>;
@@ -50,6 +53,7 @@ const LeaveTypeList = () => {
     type: null,
   });
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
 
   const {
     register,
@@ -57,6 +61,7 @@ const LeaveTypeList = () => {
     formState: { errors, isSubmitting },
     reset,
     setValue,
+    watch,
   } = useForm<LeaveTypeForm>({
     resolver: zodResolver(leaveTypeSchema),
     defaultValues: { 
@@ -68,8 +73,13 @@ const LeaveTypeList = () => {
       allowNegativeBalance: false,
       carryForward: false,
       isProRata: false,
+      allowDuringProbation: true,
+      minDaysPerRequest: 1,
+      waitingPeriodMonths: 0,
     },
   });
+
+  const codeValue = watch('code');
 
   const fetchLeaveTypes = useCallback(async () => {
     setIsLoading(true);
@@ -89,6 +99,7 @@ const LeaveTypeList = () => {
   }, [fetchLeaveTypes]);
 
   const openCreate = () => {
+    setSelectedTemplate('');
     setEditingType(null);
     reset({ 
       isAllBranches: true, 
@@ -105,11 +116,16 @@ const LeaveTypeList = () => {
       maxCarryForward: null as any,
       isPaid: true,
       isProRata: false,
+      allowDuringProbation: true,
+      minDaysPerRequest: 1,
+      waitingPeriodMonths: 0,
     });
     setModalOpen(true);
   };
 
   const openEdit = (lt: LeaveType) => {
+    const templateMatch = ['SL', 'CL', 'EL', 'ML', 'PL', 'LWP'].includes(lt.code) ? lt.code : '';
+    setSelectedTemplate(templateMatch);
     setEditingType(lt);
     reset({
       name: lt.name,
@@ -126,6 +142,9 @@ const LeaveTypeList = () => {
       maxCarryForward: lt.maxCarryForward || (null as any),
       isPaid: lt.isPaid ?? true,
       isProRata: lt.isProRata || false,
+      allowDuringProbation: (lt as any).allowDuringProbation ?? true,
+      minDaysPerRequest: (lt as any).minDaysPerRequest ?? 1,
+      waitingPeriodMonths: (lt as any).waitingPeriodMonths ?? 0,
     });
     setModalOpen(true);
   };
@@ -198,11 +217,16 @@ const LeaveTypeList = () => {
     {
       key: 'branches',
       header: 'Applicable To',
-      render: (lt: LeaveType) => (
-        <Badge variant={lt.isAllBranches ? 'success' : 'info'}>
-          {lt.isAllBranches ? 'All Branches' : `${lt.applicableBranches.length} Branches`}
-        </Badge>
-      ),
+      render: (lt: any) => {
+        if (!lt.branch) {
+          return <Badge variant="success">Company Employees Only</Badge>;
+        }
+        return (
+          <Badge variant="info">
+            {lt.branch.name || 'Branch Employees Only'}
+          </Badge>
+        );
+      },
     },
     {
       key: 'description',
@@ -366,17 +390,102 @@ const LeaveTypeList = () => {
         size="md"
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {!editingType && (
+            <Select
+              label="Leave Template"
+              options={[
+                { value: '', label: '-- Custom / Enter Manually --' },
+                { value: 'SL', label: 'Sick Leave (SL)' },
+                { value: 'CL', label: 'Casual Leave (CL)' },
+                { value: 'EL', label: 'Earned Leave (EL)' },
+                { value: 'ML', label: 'Maternity Leave (ML)' },
+                { value: 'PL', label: 'Paternity Leave (PL)' },
+                { value: 'LWP', label: 'Leave Without Pay / LOP (LWP)' },
+              ]}
+              value={selectedTemplate}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedTemplate(val);
+                if (val === 'SL') {
+                  setValue('name', 'Sick Leave', { shouldValidate: true, shouldDirty: true });
+                  setValue('code', 'SL', { shouldValidate: true, shouldDirty: true });
+                  setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyAccrual', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
+                  setValue('minDaysPerRequest', 1, { shouldValidate: true, shouldDirty: true });
+                  setValue('waitingPeriodMonths', 0, { shouldValidate: true, shouldDirty: true });
+                } else if (val === 'CL') {
+                  setValue('name', 'Casual Leave', { shouldValidate: true, shouldDirty: true });
+                  setValue('code', 'CL', { shouldValidate: true, shouldDirty: true });
+                  setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyAccrual', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
+                  setValue('minDaysPerRequest', 1, { shouldValidate: true, shouldDirty: true });
+                  setValue('waitingPeriodMonths', 0, { shouldValidate: true, shouldDirty: true });
+                } else if (val === 'EL') {
+                  setValue('name', 'Earned Leave', { shouldValidate: true, shouldDirty: true });
+                  setValue('code', 'EL', { shouldValidate: true, shouldDirty: true });
+                  setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('allowDuringProbation', false, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyAccrual', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
+                  setValue('minDaysPerRequest', 3, { shouldValidate: true, shouldDirty: true });
+                  setValue('waitingPeriodMonths', 6, { shouldValidate: true, shouldDirty: true });
+                } else if (val === 'ML') {
+                  setValue('name', 'Maternity Leave', { shouldValidate: true, shouldDirty: true });
+                  setValue('code', 'ML', { shouldValidate: true, shouldDirty: true });
+                  setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyAccrual', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
+                  setValue('minDaysPerRequest', 1, { shouldValidate: true, shouldDirty: true });
+                  setValue('waitingPeriodMonths', 0, { shouldValidate: true, shouldDirty: true });
+                } else if (val === 'PL') {
+                  setValue('name', 'Paternity Leave', { shouldValidate: true, shouldDirty: true });
+                  setValue('code', 'PL', { shouldValidate: true, shouldDirty: true });
+                  setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyAccrual', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
+                  setValue('minDaysPerRequest', 1, { shouldValidate: true, shouldDirty: true });
+                  setValue('waitingPeriodMonths', 0, { shouldValidate: true, shouldDirty: true });
+                } else if (val === 'LWP') {
+                  setValue('name', 'Leave Without Pay', { shouldValidate: true, shouldDirty: true });
+                  setValue('code', 'LWP', { shouldValidate: true, shouldDirty: true });
+                  setValue('totalLeaves', 365, { shouldValidate: true, shouldDirty: true });
+                  setValue('isPaid', false, { shouldValidate: true, shouldDirty: true });
+                  setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyAccrual', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
+                  setValue('minDaysPerRequest', 1, { shouldValidate: true, shouldDirty: true });
+                  setValue('waitingPeriodMonths', 0, { shouldValidate: true, shouldDirty: true });
+                }
+              }}
+            />
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <Input
               label="Leave Name"
               placeholder="e.g. Casual Leave"
               error={errors.name?.message}
+              readOnly={selectedTemplate !== '' && !editingType}
+              className={selectedTemplate !== '' && !editingType ? 'bg-slate-100 dark:bg-slate-700/50 cursor-not-allowed text-slate-500' : ''}
               {...register('name')}
             />
             <Input
               label="Code"
               placeholder="e.g. CL"
               error={errors.code?.message}
+              readOnly={selectedTemplate !== '' && !editingType}
+              className={selectedTemplate !== '' && !editingType ? 'bg-slate-100 dark:bg-slate-700/50 cursor-not-allowed text-slate-500' : ''}
               {...register('code')}
             />
           </div>
@@ -457,6 +566,18 @@ const LeaveTypeList = () => {
                   Is Paid Leave (If unchecked, implies Leave Without Pay)
                 </label>
               </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="allowDuringProbation"
+                  className="w-4 h-4 rounded border-slate-300 text-primary"
+                  {...register('allowDuringProbation')}
+                />
+                <label htmlFor="allowDuringProbation" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Allow Application During Probation Period
+                </label>
+              </div>
               
               <div className="flex items-center gap-3">
                 <input
@@ -514,6 +635,25 @@ const LeaveTypeList = () => {
                 </label>
               </div>
             </div>
+
+            {codeValue === 'EL' && (
+              <div className="grid grid-cols-2 gap-4 mt-4 p-4 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-700 animate-fadeIn">
+                <Input
+                  label="Min Days per Request"
+                  type="number"
+                  min={1}
+                  error={errors.minDaysPerRequest?.message}
+                  {...register('minDaysPerRequest', { valueAsNumber: true })}
+                />
+                <Input
+                  label="Waiting Period (Months)"
+                  type="number"
+                  min={0}
+                  error={errors.waitingPeriodMonths?.message}
+                  {...register('waitingPeriodMonths', { valueAsNumber: true })}
+                />
+              </div>
+            )}
 
             <div className="mt-4">
                <Input

@@ -2,6 +2,7 @@ import Payroll, { IPayroll } from "./payroll.model";
 import Employee from "../employee/employee.model";
 import Attendance from "../attendence/attendance.model";
 import Leave from "../leave/leave.model";
+import ExpenseClaim from "../expense/expense.model";
 import { Types } from "mongoose";
 import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
@@ -153,7 +154,17 @@ export class PayrollService {
     const perDaySalary = grossEarnings / totalWorkingDays;
     const lopDeduction = Math.round(perDaySalary * totalUnpaidDays);
 
-    const netSalary = grossEarnings - totalDeductions - lopDeduction;
+    // Fetch approved, unreimbursed expenses in this month
+    const approvedExpenses = await ExpenseClaim.find({
+      employee: employeeId,
+      status: "Approved",
+      isReimbursed: false,
+      expenseDate: { $gte: payPeriodStart, $lte: payPeriodEnd }
+    }).lean();
+
+    const expenseReimbursement = approvedExpenses.reduce((sum, claim) => sum + (claim.amount || 0), 0);
+
+    const netSalary = grossEarnings - totalDeductions - lopDeduction + expenseReimbursement;
 
     const payroll = await Payroll.create({
       employee: employeeId,
@@ -183,6 +194,7 @@ export class PayrollService {
       otherDeductions: lopDeduction,
       totalDeductions: totalDeductions + lopDeduction,
       netSalary,
+      expenseReimbursement,
       totalWorkingDays,
       daysWorked,
       lop: totalUnpaidDays,
@@ -192,6 +204,14 @@ export class PayrollService {
       bankName: employee.bankName,
       accountNumber: employee.accountNumber,
     });
+
+    // Mark the expense claims as reimbursed
+    if (approvedExpenses.length > 0) {
+      await ExpenseClaim.updateMany(
+        { _id: { $in: approvedExpenses.map(e => e._id) } },
+        { $set: { isReimbursed: true, reimbursementPayroll: payroll._id } }
+      );
+    }
 
     return payroll;
   }
@@ -300,7 +320,10 @@ export class PayrollService {
 
         payload.grossEarnings = grossEarnings;
         payload.totalDeductions = totalDeductions;
-        payload.netSalary = grossEarnings - totalDeductions;
+        const reimbursementVal = payload.expenseReimbursement !== undefined
+          ? payload.expenseReimbursement
+          : (existingPayroll.expenseReimbursement || 0);
+        payload.netSalary = grossEarnings - totalDeductions + reimbursementVal;
       }
     }
 

@@ -147,9 +147,11 @@ const MasterAttendanceReport = () => {
 
     const extraBreak = Math.max(0, totalBreakUsed - allowedBreak);
     const workingHours = r.totalHours !== undefined ? r.totalHours : (r.workingHours ?? 0);
-    const status = r.status;
-    const lateMin = r.lateMinutes ?? 0;
     const notes = r.notes ?? "";
+    const status = r.status === "On-Leave" && notes && !notes.toLowerCase().includes("status updated by admin")
+      ? notes
+      : r.status;
+    const lateMin = r.lateMinutes ?? 0;
     const hasExtra = extraBreak > 0;
 
     return {

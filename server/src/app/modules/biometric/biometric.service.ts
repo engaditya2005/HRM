@@ -423,6 +423,40 @@ async function handleSequentialPunch(
 
     console.log(`[Biometric] ✅ Punch #1 → CHECK-IN for ${employee.employeeId}`);
 
+    // Check if employee has an approved half-day leave today
+    const utcToday = new Date(today.getTime() + timezoneOffsetMinutes * 60 * 1000);
+    const hasHalfDayLeave = await Leave.findOne({
+      employee: employee._id,
+      status: "Approved",
+      isHalfDay: true,
+      startDate: { $lte: utcToday },
+      endDate: { $gte: utcToday },
+    }).select("_id").lean();
+
+    const punchObj = { punchType: "IN" as const, time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` };
+
+    if (attendance) {
+      return await Attendance.findByIdAndUpdate(
+        attendance._id,
+        {
+          $set: {
+            checkIn: punchTime,
+            checkInMethod: "Biometric",
+            checkInDevice: deviceSN,
+            checkInLocation: deviceLocation,
+            status: hasHalfDayLeave ? "On-Leave" : (isLate ? "Late" : "Present"),
+            isLate,
+            lateMinutes,
+            employeeName: `${employee.firstName} ${employee.lastName}`,
+            employeeCode: employee.employeeId,
+            notes: hasHalfDayLeave ? attendance.notes : "",
+            punches: [punchObj],
+          },
+        },
+        { new: true }
+      );
+    }
+
     return await Attendance.create({
       employee: employee._id,
       employeeName: `${employee.firstName} ${employee.lastName}`,
@@ -435,14 +469,15 @@ async function handleSequentialPunch(
       checkInMethod: "Biometric",
       checkInDevice: deviceSN,
       checkInLocation: deviceLocation,
-      punches: [{ punchType: "IN", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }],
+      punches: [punchObj],
       breaks: [],
       totalBreakUsed: 0,
       shiftBreakAllowance: allowedBreakMinutes,
-      status: isLate ? "Late" : "Present",
+      status: hasHalfDayLeave ? "On-Leave" : (isLate ? "Late" : "Present"),
       isLate,
       lateMinutes,
       createdBy: employee._id,
+      notes: hasHalfDayLeave ? (attendance?.notes || "") : "",
     });
   }
 
@@ -468,12 +503,13 @@ async function handleSequentialPunch(
   }
 
   // ── Check if employee has a half-day leave today → treat next punch as checkout ──
+  const utcToday = new Date(today.getTime() + timezoneOffsetMinutes * 60 * 1000);
   const halfDayLeave = await Leave.findOne({
     employee: employee._id,
-    status: { $in: ["Approved", "Pending"] },
+    status: "Approved",
     isHalfDay: true,
-    startDate: { $lte: punchTime },
-    endDate: { $gte: today },
+    startDate: { $lte: utcToday },
+    endDate: { $gte: utcToday },
   }).select("_id").lean();
 
   if (halfDayLeave) {
@@ -721,6 +757,7 @@ async function finalizeCheckout(
   updateData: any,
   timezoneOffsetMinutes: number
 ) {
+  const dayStart = getDayStartForOffset(punchTime, timezoneOffsetMinutes);
   const breaks = updateData.breaks || attendance.breaks || [];
   const totalBreakUsed = breaks.reduce((sum: number, b: any) => sum + (b.duration || 0), 0);
   const allowedBreakMinutes: number = shift?.breakDurationMinutes ?? 0;
@@ -746,15 +783,29 @@ async function finalizeCheckout(
 
   const overtimeHours = totalHours > standardHours ? totalHours - standardHours : 0;
 
+  // Check if employee has an approved half-day leave today
+  const utcToday = new Date(dayStart.getTime() + timezoneOffsetMinutes * 60 * 1000);
+  const hasHalfDayLeave = await Leave.findOne({
+    employee: employee._id,
+    status: "Approved",
+    isHalfDay: true,
+    startDate: { $lte: utcToday },
+    endDate: { $gte: utcToday },
+  }).select("_id").lean();
+
   let status = attendance.status;
-  if (totalHours === 0) status = "Absent";
-  else if (totalHours < standardHours / 2) status = "Half-Day";
+  if (hasHalfDayLeave) {
+    status = "On-Leave";
+  } else if (totalHours === 0) {
+    status = "Absent";
+  } else if (totalHours < standardHours / 2) {
+    status = "Half-Day";
+  }
 
   // Early leave check
   let isEarlyLeave = false;
   let earlyLeaveMinutes = 0;
   if (shift?.endTime) {
-    const dayStart = getDayStartForOffset(punchTime, timezoneOffsetMinutes);
     const [eh, em] = shift.endTime.split(":").map(Number);
     const shiftEnd = getDateTimeForOffset(dayStart, eh, em);
     if (punchTime < shiftEnd) {
@@ -805,8 +856,43 @@ async function handleFlexiPunch(
   deviceSN: string,
   deviceLocation?: { latitude: number; longitude: number; address: string }
 ) {
+  // Check if employee has an approved half-day leave today
+  const timezoneOffsetMinutes = getDeviceTimezoneOffsetMinutes();
+  const utcToday = new Date(today.getTime() + timezoneOffsetMinutes * 60 * 1000);
+  const hasHalfDayLeave = await Leave.findOne({
+    employee: employee._id,
+    status: "Approved",
+    isHalfDay: true,
+    startDate: { $lte: utcToday },
+    endDate: { $gte: utcToday },
+  }).select("_id").lean();
+
+  const punchObj = { punchType: "IN" as const, time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` };
+
   if (!attendance || !attendance.checkIn) {
     console.log(`[Biometric] ✅ Flexi Punch #1 → CHECK-IN for ${employee.employeeId}`);
+
+    if (attendance) {
+      return await Attendance.findByIdAndUpdate(
+        attendance._id,
+        {
+          $set: {
+            checkIn: punchTime,
+            checkInMethod: "Biometric",
+            checkInDevice: deviceSN,
+            checkInLocation: deviceLocation,
+            status: hasHalfDayLeave ? "On-Leave" : "Present",
+            isLate: false,
+            lateMinutes: 0,
+            employeeName: `${employee.firstName} ${employee.lastName}`,
+            employeeCode: employee.employeeId,
+            notes: hasHalfDayLeave ? attendance.notes : "",
+            punches: [punchObj],
+          },
+        },
+        { new: true }
+      );
+    }
 
     return await Attendance.create({
       employee: employee._id,
@@ -820,14 +906,15 @@ async function handleFlexiPunch(
       checkInMethod: "Biometric",
       checkInDevice: deviceSN,
       checkInLocation: deviceLocation,
-      punches: [{ punchType: "IN", time: punchTime, method: "Biometric", note: `Device: ${deviceSN}` }],
+      punches: [punchObj],
       breaks: [],
       totalBreakUsed: 0,
       shiftBreakAllowance: 0,
-      status: "Present",
+      status: hasHalfDayLeave ? "On-Leave" : "Present",
       isLate: false,
       lateMinutes: 0,
       createdBy: employee._id,
+      notes: hasHalfDayLeave ? (attendance?.notes || "") : "",
     });
   }
 
@@ -850,7 +937,7 @@ async function handleFlexiPunch(
       checkOutDevice: deviceSN,
       checkOutLocation: deviceLocation,
       punches,
-      status: "Present",
+      status: hasHalfDayLeave ? "On-Leave" : "Present",
       totalHours,
     },
     { new: true }

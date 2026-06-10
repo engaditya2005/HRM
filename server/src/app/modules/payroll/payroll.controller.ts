@@ -6,6 +6,8 @@ import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 import Employee from "../employee/employee.model";
 import { generatePayslipPDF } from "./payslip.generator";
+import { MonthClosingService } from "../monthClosing/monthClosing.service";
+import { Types } from "mongoose";
 
 export class PayrollController {
   /* =============================
@@ -44,6 +46,20 @@ export class PayrollController {
       );
     }
 
+    // Month closing check
+    const isLocked = await MonthClosingService.isLocked(
+      new Types.ObjectId(emp.company.toString()),
+      Number(month),
+      Number(year)
+    );
+    if (isLocked) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `Cannot generate payroll because the month of ${month}/${year} is closed/locked.`
+      );
+    }
+
     const payroll = await PayrollService.generatePayroll(
       employee,
       month,
@@ -77,6 +93,20 @@ export class PayrollController {
         HttpStatusCode.BadRequest,
         "Request Failed",
         "Company is required"
+      );
+    }
+
+    // Month closing check
+    const isLocked = await MonthClosingService.isLocked(
+      new Types.ObjectId(companyId.toString()),
+      Number(month),
+      Number(year)
+    );
+    if (isLocked) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `Cannot bulk generate payroll because the month of ${month}/${year} is closed/locked.`
       );
     }
 
@@ -229,6 +259,20 @@ export class PayrollController {
       );
     }
 
+    // Month closing check
+    const isLocked = await MonthClosingService.isLocked(
+      new Types.ObjectId(existingPayroll.company?._id?.toString() || existingPayroll.company?.toString()),
+      existingPayroll.month,
+      existingPayroll.year
+    );
+    if (isLocked) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `Cannot update payroll because the month of ${existingPayroll.month}/${existingPayroll.year} is closed/locked.`
+      );
+    }
+
     if (existingPayroll.paymentStatus === "Paid") {
       throw new AppError(
         HttpStatusCode.BadRequest,
@@ -254,6 +298,22 @@ export class PayrollController {
     const { id } = req.params;
     const loggedInUser = res.locals.user;
 
+    const existingPayroll = await PayrollService.getPayrollById(id as any);
+
+    // Month closing check
+    const isLocked = await MonthClosingService.isLocked(
+      new Types.ObjectId(existingPayroll.company?._id?.toString() || existingPayroll.company?.toString()),
+      existingPayroll.month,
+      existingPayroll.year
+    );
+    if (isLocked) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `Cannot approve payroll because the month of ${existingPayroll.month}/${existingPayroll.year} is closed/locked.`
+      );
+    }
+
     const payroll = await PayrollService.approvePayroll(id as any, loggedInUser._id);
 
     sendResponse(res, {
@@ -270,6 +330,22 @@ export class PayrollController {
   static markAsPaid = catchAsync(async (req, res) => {
     const { id } = req.params;
     const { paymentMethod, transactionId } = req.body;
+
+    const existingPayroll = await PayrollService.getPayrollById(id as any);
+
+    // Month closing check
+    const isLocked = await MonthClosingService.isLocked(
+      new Types.ObjectId(existingPayroll.company?._id?.toString() || existingPayroll.company?.toString()),
+      existingPayroll.month,
+      existingPayroll.year
+    );
+    if (isLocked) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `Cannot mark payroll as paid because the month of ${existingPayroll.month}/${existingPayroll.year} is closed/locked.`
+      );
+    }
 
     const payroll = await PayrollService.markAsPaid(id as any, {
       paymentMethod,
@@ -397,6 +473,22 @@ export class PayrollController {
         HttpStatusCode.BadRequest,
         "Request Failed",
         "Company context is required"
+      );
+    }
+
+    const existingPayroll = await PayrollService.getPayrollById(id as any);
+
+    // Month closing check
+    const isLocked = await MonthClosingService.isLocked(
+      new Types.ObjectId(existingPayroll.company?._id?.toString() || existingPayroll.company?.toString()),
+      existingPayroll.month,
+      existingPayroll.year
+    );
+    if (isLocked) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        `Cannot delete payroll because the month of ${existingPayroll.month}/${existingPayroll.year} is closed/locked.`
       );
     }
 

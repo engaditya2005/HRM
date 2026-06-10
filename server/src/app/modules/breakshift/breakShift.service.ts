@@ -6,6 +6,7 @@ import AppError from "../../errors/AppError";
 import { HttpStatusCode } from "axios";
 import Roster from "../roster/roster.model";
 import Shift from "../shift/shift.model";
+import Leave from "../leave/leave.model";
 
 /* ============================= */
 /*         HELPER TYPES          */
@@ -248,12 +249,30 @@ export class BreakShiftService {
     const totalHours = parseFloat((totalWorkedMinutes / 60).toFixed(2));
     const breakMinutes = calculateBreakMinutes(pairs);
 
+    // Check if employee has an approved half-day leave today
+    const utcToday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const hasHalfDayLeave = await Leave.findOne({
+      employee: employeeId,
+      status: "Approved",
+      isHalfDay: true,
+      startDate: { $lte: utcToday },
+      endDate: { $gte: utcToday },
+    }).select("_id").lean();
+
     // Final status based on total worked time
-    let status: "Present" | "Half-Day" = "Present";
-    if (totalHours < 4) status = "Half-Day";
+    let status: "Present" | "Half-Day" | "On-Leave" = "Present";
+    if (hasHalfDayLeave) status = "On-Leave";
+    else if (totalHours < 4) status = "Half-Day";
 
     const firstIn = allPunches[0].timestamp;
     const lastOut = allPunches[allPunches.length - 1].timestamp;
+
+    const existingAttendance = await Attendance.findOne({ employee: employeeId, date });
+
+    // Store break info in notes for reference, but preserve leave code if on leave
+    const notesValue = hasHalfDayLeave && existingAttendance?.notes
+      ? existingAttendance.notes
+      : `Split shift — ${pairs.length} slot(s), break: ${breakMinutes} min`;
 
     // Update existing Attendance record
     await Attendance.findOneAndUpdate(
@@ -265,8 +284,7 @@ export class BreakShiftService {
         breakDuration: breakMinutes,
         status,
         isEarlyLeave: false,
-        // Store break info in notes for reference
-        notes: `Split shift — ${pairs.length} slot(s), break: ${breakMinutes} min`,
+        notes: notesValue,
       },
       { upsert: true, new: true }
     );

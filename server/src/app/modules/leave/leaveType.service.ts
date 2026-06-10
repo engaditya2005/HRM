@@ -142,6 +142,7 @@ export class LeaveTypeService {
     const leaveTypes = await LeaveType.find({ ...filter, isDeleted: false })
       .select("-__v")
       .populate("applicableBranches", "name code")
+      .populate("branch", "name code")
       .populate("createdBy", "name email")
       .limit(limit)
       .skip(skip)
@@ -160,6 +161,7 @@ export class LeaveTypeService {
     const leaveType = await LeaveType.findById(_id)
       .select("-__v")
       .populate("applicableBranches", "name code")
+      .populate("branch", "name code")
       .populate("createdBy", "name email")
       .lean();
 

@@ -15,5 +15,10 @@ export function createReportsRoutes(): Router {
     authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
     reportsController.getPunchStateReport
   );
+  router.get(
+    "/muster-roll",
+    authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN", "HR"),
+    reportsController.getMusterRollReport
+  );
   return router;
 }

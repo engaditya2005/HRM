@@ -304,6 +304,11 @@ export default function PayrollHistory() {
                     <div className="flex justify-between font-bold pt-2 border-t border-border text-emerald-500">
                       <span>Gross</span><span>{fmt(selected.grossEarnings ?? selected.grossSalary ?? 0)}</span>
                     </div>
+                    {selected.expenseReimbursement ? (
+                      <div className="flex justify-between font-semibold text-emerald-600">
+                        <span>Reimbursement</span><span>{fmt(selected.expenseReimbursement)}</span>
+                      </div>
+                    ) : null}
                   </div>
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase">Deductions</p>

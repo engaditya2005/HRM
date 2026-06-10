@@ -40,6 +40,7 @@ export interface IPayroll extends Document {
   
   // Net Pay
   netSalary: number;
+  expenseReimbursement?: number;
   
   // Attendance Summary
   totalWorkingDays: number;
@@ -133,6 +134,7 @@ const payrollSchema = new Schema<IPayroll>(
     
     // Net Pay
     netSalary: { type: Number, default: 0 },
+    expenseReimbursement: { type: Number, default: 0 },
     
     // Attendance Summary
     totalWorkingDays: { type: Number, default: 0 },

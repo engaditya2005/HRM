@@ -101,7 +101,7 @@ export async function runAttendanceCheck(daysAgo = 1): Promise<{ markedCount: nu
         // Look up the active leave record to get the leave type code
         const leaveRecord = await Leave.findOne({
           employee: emp._id,
-          status: { $in: ["Pending", "Approved"] },
+          status: "Approved",
           startDate: { $lte: endOfDay },
           endDate:   { $gte: startOfDay },
         }).populate("leaveType", "code name").lean();

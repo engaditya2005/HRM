@@ -93,7 +93,7 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
       success: false,
-      message: err.message,
+      message: err.errorMessage || err.message,
     });
   }
 
