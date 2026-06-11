@@ -1,8 +1,7 @@
-import multer from "multer";
 import path from "path";
-import fs from "fs";
 import { Request } from "express";
 import { v4 as uuidv4 } from "uuid";
+import { createDynamicUploader, deleteFile } from "../../utils/fileUploader";
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 export const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -25,54 +24,28 @@ export const DOCUMENT_FIELDS = [
   "offer_letter",
 ]; // Left for backwards compatibility or default labels
 
-// ─── Storage engine ────────────────────────────────────────────────────────────
-const storage = multer.diskStorage({
-  destination: (req: Request, _file: any, cb: any) => {
+// ─── Dynamic Uploader ───────────────────────────────────────────────────────────
+const dynamicUploader = createDynamicUploader({
+  getDestination: (req: Request) => {
     const companyId  = (req as any).tenantContext?.tenantId?.toString() || "unknown";
     const employeeId = req.params.employeeId || req.body.employeeId || "unknown";
-
-    const uploadDir = path.join(process.cwd(), "uploads", companyId, employeeId);
-    fs.mkdirSync(uploadDir, { recursive: true });
-    cb(null, uploadDir);
+    return path.join("uploads", companyId, employeeId);
   },
-
-  filename: (_req: any, file: any, cb: any) => {
+  getFilename: (_req, file) => {
     const ext      = path.extname(file.originalname).toLowerCase();
     const baseName = file.fieldname;
     const unique   = uuidv4().slice(0, 8);
-    cb(null, `${baseName}_${unique}${ext}`);
+    return `${baseName}_${unique}${ext}`;
   },
+  allowedMimeTypes: ALLOWED_MIME_TYPES,
+  allowedExtensions: ALLOWED_EXTENSIONS,
+  maxSize: MAX_FILE_SIZE_BYTES,
 });
 
-// ─── File filter ───────────────────────────────────────────────────────────────
-const fileFilter = (_req: Request, file: any, cb: any) => {
-  const ext    = path.extname(file.originalname).toLowerCase();
-  const mimeOk = ALLOWED_MIME_TYPES.has(file.mimetype);
-  const extOk  = ALLOWED_EXTENSIONS.has(ext);
-
-  if (mimeOk && extOk) {
-    cb(null, true);
-  } else {
-    cb(
-      new Error(
-        `Invalid file type for "${file.fieldname}". Only PDF, JPG, JPEG, PNG are allowed.`
-      )
-    );
-  }
-};
-
-// ─── Multer instance ───────────────────────────────────────────────────────────
-export const documentUpload = multer({
-  storage,
-  fileFilter,
-  limits: {
-    fileSize: MAX_FILE_SIZE_BYTES,
-    files: DOCUMENT_FIELDS.length,
-  },
-});
+export const documentUpload = dynamicUploader;
 
 // Allow dynamic document uploads
-export const documentUploadAny = documentUpload.any();
+export const documentUploadAny = dynamicUploader.any();
 
 // ─── Helper: build file URL ────────────────────────────────────────────────────
 export function buildFileUrl(req: Request, filePath: string): string {
@@ -83,14 +56,6 @@ export function buildFileUrl(req: Request, filePath: string): string {
 
 // ─── Helper: delete old file from disk ────────────────────────────────────────
 export function deleteFileFromDisk(filePath: string): void {
-  try {
-    const absolutePath = path.isAbsolute(filePath)
-      ? filePath
-      : path.join(process.cwd(), filePath);
-    if (fs.existsSync(absolutePath)) {
-      fs.unlinkSync(absolutePath);
-    }
-  } catch (err) {
-    console.error("[DocumentUpload] Failed to delete file:", filePath, err);
-  }
+  deleteFile(filePath);
 }
+

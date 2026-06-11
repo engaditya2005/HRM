@@ -8,6 +8,7 @@ import AppError from "./app/errors/AppError";
 import { AppError as CoreAppError } from "./core/errors/app.error";
 import { requestLoggerMiddleware } from "./core/middleware/request-logger.middleware";
 import biometricRoutes from "./app/modules/biometric/biometric.routes";
+import { r2ServeMiddleware } from "./app/utils/fileUploader";
 
 const app = express();
 
@@ -67,8 +68,9 @@ app.get("/", (_req: Request, res: Response) => {
   });
 });
 
-// ── Serve uploaded documents (static) ──────────────────────────────────────────
+// ── Serve uploaded documents (static or R2 fallback redirect) ──────────────────
 // Uploaded files are accessible at: /uploads/<companyId>/<employeeId>/<filename>
+app.use("/uploads", r2ServeMiddleware);
 app.use(
   "/uploads",
   express.static(path.join(process.cwd(), "uploads"), {
