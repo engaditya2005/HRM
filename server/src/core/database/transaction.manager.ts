@@ -2,14 +2,15 @@ import mongoose, { ClientSession } from "mongoose";
 import { logger } from "../utils/logger.util";
 
 export async function withTransaction<T>(
-  operation: (session: ClientSession) => Promise<T>,
+  operation: (session?: ClientSession) => Promise<T>,
   maxRetries: number = 3
 ): Promise<T> {
   let attempt = 0;
 
   while (attempt < maxRetries) {
-    const session = await mongoose.startSession();
+    let session: ClientSession | undefined;
     try {
+      session = await mongoose.startSession();
       session.startTransaction({
         readConcern: { level: "snapshot" },
         writeConcern: { w: "majority" },
@@ -21,7 +22,19 @@ export async function withTransaction<T>(
       await session.commitTransaction();
       return result;
     } catch (err: any) {
-      await session.abortTransaction();
+      if (session) {
+        try {
+          await session.abortTransaction();
+        } catch (_) {}
+      }
+
+      if (
+        err.message?.includes("replica set") ||
+        err.message?.includes("Transaction numbers")
+      ) {
+        logger.info("Standalone MongoDB detected. Running operation without transaction.");
+        return operation();
+      }
 
       if (
         err.hasErrorLabel?.("TransientTransactionError") &&
@@ -37,7 +50,9 @@ export async function withTransaction<T>(
 
       throw err;
     } finally {
-      await session.endSession();
+      if (session) {
+        await session.endSession();
+      }
     }
   }
 

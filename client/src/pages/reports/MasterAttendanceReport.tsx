@@ -9,6 +9,8 @@ import { formatIstDate, formatIstTime } from "../../utils/timezone";
 const MasterAttendanceReport = () => {
   const [attendances, setAttendances] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [startDate, setStartDate] = useState(
     format(startOfMonth(new Date()), "yyyy-MM-dd")
   );
@@ -185,6 +187,23 @@ const MasterAttendanceReport = () => {
     return flat.map(toRowData);
   }, [attendances]);
 
+  // Pagination calculations
+  const totalRecords = rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+  const paginatedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  // Reset to page 1 whenever data or page size changes
+  useEffect(() => { setCurrentPage(1); }, [attendances, pageSize]);
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    if (page >= 1 && page <= totalPages) setCurrentPage(page);
+  };
+
   const handleExport = () => {
     if (rows.length === 0) {
       toast.error("No records to export");
@@ -354,7 +373,7 @@ const MasterAttendanceReport = () => {
                   </td>
                 </tr>
               ) : (
-                rows.map((row, idx) => (
+                paginatedRows.map((row, idx) => (
                   <tr key={idx} className={`border-b border-slate-100 ${row.hasExtra ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-slate-50'}`}>
                     <td className="px-3 py-2 font-medium text-slate-800 whitespace-nowrap">{row.empCode}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{row.empName}</td>
@@ -394,6 +413,99 @@ const MasterAttendanceReport = () => {
           </table>
         </div>
       </div>
+
+      {/* ── Pagination ── */}
+      {!loading && rows.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-2 py-3">
+          {/* Left: record count info */}
+          <p className="text-sm text-slate-500">
+            Showing{" "}
+            <span className="font-medium text-slate-700">
+              {Math.min((currentPage - 1) * pageSize + 1, totalRecords)}
+            </span>{" "}–{" "}
+            <span className="font-medium text-slate-700">
+              {Math.min(currentPage * pageSize, totalRecords)}
+            </span>{" "}of{" "}
+            <span className="font-medium text-slate-700">{totalRecords}</span> records
+          </p>
+
+          {/* Right: page-size dropdown + page navigation */}
+          <div className="flex items-center gap-3">
+            {/* Page size dropdown */}
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <span>Rows per page:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                className="border border-slate-300 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 bg-white"
+              >
+                {[15, 25, 75, 100].map((size) => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Page buttons */}
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => handlePageChange(1)}
+                disabled={currentPage === 1}
+                className="px-2 py-1 text-xs rounded border border-slate-300 disabled:opacity-40 hover:bg-slate-100 disabled:cursor-not-allowed"
+              >
+                «
+              </button>
+              <button
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="px-3 py-1 text-xs rounded border border-slate-300 disabled:opacity-40 hover:bg-slate-100 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+
+              {/* Page number pills */}
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+                .reduce<(number | string)[]>((acc, p, i, arr) => {
+                  if (i > 0 && (p as number) - (arr[i - 1] as number) > 1) acc.push("…");
+                  acc.push(p);
+                  return acc;
+                }, [])
+                .map((p, i) =>
+                  p === "…" ? (
+                    <span key={`ellipsis-${i}`} className="px-1 text-slate-400 text-xs">…</span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => handlePageChange(p as number)}
+                      className={`px-3 py-1 text-xs rounded border ${
+                        currentPage === p
+                          ? "bg-primary text-white border-primary font-semibold"
+                          : "border-slate-300 hover:bg-slate-100"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  )
+                )}
+
+              <button
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1 text-xs rounded border border-slate-300 disabled:opacity-40 hover:bg-slate-100 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+              <button
+                onClick={() => handlePageChange(totalPages)}
+                disabled={currentPage === totalPages}
+                className="px-2 py-1 text-xs rounded border border-slate-300 disabled:opacity-40 hover:bg-slate-100 disabled:cursor-not-allowed"
+              >
+                »
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

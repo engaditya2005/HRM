@@ -858,12 +858,12 @@ export class AttendanceService {
       date: { $gte: startDate, $lte: endDate },
     };
 
-    const attendances = await Attendance.find(finalFilter)
+    const attendances = (await Attendance.find(finalFilter)
       .select("-__v")
       .populate({
         path: "employee",
         select: "employeeId firstName lastName email",
-        match: { isDeleted: { $in: [true, false] } }
+        match: { isDeleted: { $ne: true } }  // ← exclude deleted employees
       })
       .populate("company", "name code")
       .populate("branch", "name code")
@@ -871,7 +871,8 @@ export class AttendanceService {
       .limit(limit)
       .skip(skip)
       .sort({ date: -1 })
-      .lean();
+      .lean()
+    ).filter((a: any) => a.employee !== null); // ← remove records of deleted employees
 
     const total = await Attendance.countDocuments(finalFilter);
 

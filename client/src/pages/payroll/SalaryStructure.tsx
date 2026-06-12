@@ -287,12 +287,12 @@ export default function SalaryStructurePage() {
             );
 
             const customSalary = {
-              basic: emp.salary?.basic || mockCalc.basic || 0,
-              hra: emp.salary?.hra || mockCalc.hra || 0,
-              conveyance: emp.salary?.conveyance || mockCalc.conveyance || 0,
-              medical: emp.salary?.medical || mockCalc.medical || 0,
-              special: emp.salary?.special || mockCalc.special || 0,
-              other: (emp.salary as any)?.other || (mockCalc as any).other || 0
+              basic: emp.salary?.basic ?? mockCalc.basic ?? 0,
+              hra: emp.salary?.hra ?? mockCalc.hra ?? 0,
+              conveyance: emp.salary?.conveyance ?? mockCalc.conveyance ?? 0,
+              medical: emp.salary?.medical ?? mockCalc.medical ?? 0,
+              special: emp.salary?.special ?? mockCalc.special ?? 0,
+              other: (emp.salary as any)?.other ?? (mockCalc as any).other ?? 0
             };
 
             const activeKeys = ['basic'];

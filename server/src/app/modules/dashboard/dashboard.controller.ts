@@ -182,13 +182,13 @@ export class DashboardController {
       Employee.countDocuments({ 
         company: companyId, 
         isDeleted: false,
-        branch: null,
+        branch: null,           // company-level employees only
       }),
       Employee.countDocuments({ 
         company: companyId, 
         isDeleted: false,
+        isOfferAccepted: true,  // must have completed onboarding
         isActive: true,
-        employmentStatus: "Active",
         branch: null,
       }),
       Department.countDocuments({ 
@@ -437,7 +437,7 @@ export class DashboardController {
       monthlyPayroll,
     ] = await Promise.all([
       Employee.countDocuments({ ...baseFilter }),
-      Employee.countDocuments({ ...baseFilter, isActive: true, employmentStatus: "Active" }),
+      Employee.countDocuments({ ...baseFilter, isOfferAccepted: true, isActive: true }),
       Attendance.countDocuments({ ...attendanceFilter, status: { $in: ["Present", "Late"] } }),
       Attendance.countDocuments({ ...attendanceFilter, status: "Absent" }),
       Attendance.countDocuments({ ...attendanceFilter, status: "On-Leave" }),

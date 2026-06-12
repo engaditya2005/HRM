@@ -7,6 +7,8 @@ import { UserService } from "../user/user.service";
 import Employee from "../employee/employee.model";
 import Department from "../department/department.model";
 
+import { withTransaction } from "../../../core/database/transaction.manager";
+
 export class BranchService {
   /* =============================
           CREATE BRANCH
@@ -196,11 +198,9 @@ export class BranchService {
           DELETE BRANCH (HARD)
      ============================= */
   static async deleteBranch(_id: string | Types.ObjectId) {
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
-    try {
-      const branch = await Branch.findByIdAndDelete(_id, { session }).lean();
+    return withTransaction(async (session) => {
+      const options = session ? { session } : {};
+      const branch = await Branch.findByIdAndDelete(_id, options).lean();
 
       if (!branch) {
         throw new AppError(
@@ -213,29 +213,23 @@ export class BranchService {
       // Hard delete all users in this branch
       await User.deleteMany(
         { branch: _id },
-        { session }
+        options
       );
 
       // Hard delete all employees in this branch
       await Employee.deleteMany(
         { branch: _id },
-        { session }
+        options
       );
 
       // Hard delete all departments in this branch
       await Department.deleteMany(
         { branch: _id },
-        { session }
+        options
       );
 
-      await session.commitTransaction();
       return branch;
-    } catch (error) {
-      await session.abortTransaction();
-      throw error;
-    } finally {
-      session.endSession();
-    }
+    });
   }
 
 

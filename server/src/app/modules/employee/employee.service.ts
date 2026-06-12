@@ -306,6 +306,7 @@ export class EmployeeService {
       "dateOfJoining",
       "permanentAddressSameAsCurrent",
       "customDeductions",
+      "customEarnings",
       "salaryEffectiveDate",
       "probationPeriod"
     ] as const;

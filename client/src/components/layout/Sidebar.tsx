@@ -201,7 +201,7 @@ const AppSidebar = () => {
             ? [
               { icon: FileText, label: "Monthly Work Summary", path: "/reports/attendance" },
               { icon: FileText, label: "Master Attendance Report", path: "/reports/master-attendance" },
-              { icon: FileText, label: "Attendance Summary Report", path: "/reports/moster-roll" },
+              { icon: FileText, label: "Attendance Summary Report", path: "/reports/muster-roll" },
               { icon: FileText, label: "Punch State Report", path: "/reports/punch-state" },
             ]
             : []),
