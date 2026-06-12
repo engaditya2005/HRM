@@ -33,7 +33,7 @@ const dynamicUploader = createDynamicUploader({
   },
   getFilename: (_req, file) => {
     const ext      = path.extname(file.originalname).toLowerCase();
-    const baseName = file.fieldname;
+    const baseName = file.fieldname.replace(/\s+/g, "_");
     const unique   = uuidv4().slice(0, 8);
     return `${baseName}_${unique}${ext}`;
   },

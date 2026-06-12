@@ -278,7 +278,8 @@ export const r2ServeMiddleware = async (
     try {
       const presignedUrl = await getR2PresignedUrl(key);
       if (presignedUrl) {
-        return res.redirect(presignedUrl);
+        res.writeHead(302, { Location: presignedUrl });
+        return res.end();
       }
     } catch (err) {
       console.error("[R2 Serve] Error generating presigned URL:", err);
