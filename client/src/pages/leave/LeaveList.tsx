@@ -400,9 +400,9 @@ const LeaveList = () => {
     },
   ];
 
-  const myLeaveColumns = columns.filter(
-    (col) => col.key !== 'employee' && col.key !== 'actions'
-  );
+  // const myLeaveColumns = columns.filter(
+  //   (col) => col.key !== 'employee' && col.key !== 'actions'
+  // );
 
   const compOffColumns = [
     {
@@ -734,6 +734,7 @@ const LeaveList = () => {
           )}
 
           {/* My Leaves */}
+          {/* 
           {!hasRole('SUPER_ADMIN') && (
             <Card className="animate-fadeIn" style={{ animationDelay: '350ms' }}>
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
@@ -747,6 +748,7 @@ const LeaveList = () => {
               />
             </Card>
           )}
+          */}
 
           {/* All Leaves (Admin Only) */}
           {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'BRANCH_ADMIN', 'HR') && (
