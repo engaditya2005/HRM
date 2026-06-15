@@ -5,10 +5,11 @@ import Employee from "../employee/employee.model";
 
 export class ReportsService {
   async getAttendanceReport(tenantId: string | mongoose.Types.ObjectId | undefined, startDate: string | Date, endDate: string | Date) {
-    const start = new Date(startDate);
-    start.setUTCHours(0, 0, 0, 0);
-    const end = new Date(endDate);
-    end.setUTCHours(23, 59, 59, 999);
+    const startStr = startDate instanceof Date ? startDate.toISOString().split("T")[0] : String(startDate);
+    const endStr = endDate instanceof Date ? endDate.toISOString().split("T")[0] : String(endDate);
+
+    const start = new Date(`${startStr}T00:00:00.000+05:30`);
+    const end = new Date(`${endStr}T23:59:59.999+05:30`);
 
     const matchStage: any = {
       date: { $gte: start, $lte: end },
@@ -180,10 +181,11 @@ export class ReportsService {
   }
 
   async getPunchStateReport(filter: Record<string, any>, startDate: string | Date, endDate: string | Date) {
-    const start = new Date(startDate);
-    start.setUTCHours(0, 0, 0, 0);
-    const end = new Date(endDate);
-    end.setUTCHours(23, 59, 59, 999);
+    const startStr = startDate instanceof Date ? startDate.toISOString().split("T")[0] : String(startDate);
+    const endStr = endDate instanceof Date ? endDate.toISOString().split("T")[0] : String(endDate);
+
+    const start = new Date(`${startStr}T00:00:00.000+05:30`);
+    const end = new Date(`${endStr}T23:59:59.999+05:30`);
 
     const query: Record<string, any> = {
       ...filter,
