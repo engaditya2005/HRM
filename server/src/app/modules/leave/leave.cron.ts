@@ -2,6 +2,7 @@ import cron from "node-cron";
 import EmployeeLeaveBalance from "./employeeLeaveBalance.model";
 import LeaveType from "./leaveType.model";
 import LeaveTransaction from "./leaveTransaction.model";
+import CompOffRequest from "./compOffRequest.model";
 
 // 1. Monthly Leave Accrual Cron Job
 // Runs on the 1st day of every month at 00:00
@@ -129,4 +130,55 @@ cron.schedule("5 0 1 1 *", async () => {
     console.error("[CRON] Error in Year-End Carry Forward:", error);
   }
 });
+
+  // 3. Comp-Off Expiry Cron Job
+  // Runs every day at 00:10
+  cron.schedule("10 0 * * *", async () => {
+    console.log("[CRON] Checking for Expired Comp-Off Leaves...");
+    try {
+      const now = new Date();
+      const expiredRequests = await CompOffRequest.find({
+        status: "Approved",
+        expiryDate: { $lte: now },
+        isExpired: { $ne: true }
+      });
+
+      for (const req of expiredRequests) {
+        const debitAmount = req.duration === "Half-Day" ? 0.5 : 1.0;
+        const year = req.workedDate.getFullYear();
+
+        const balance = await EmployeeLeaveBalance.findOne({
+          employee: req.employee,
+          leaveType: req.leaveType,
+          year
+        });
+
+        if (balance) {
+          balance.totalLeaves = Math.max(0, balance.totalLeaves - debitAmount);
+          balance.remainingLeaves = Math.max(0, balance.remainingLeaves - debitAmount);
+          await balance.save();
+
+          // Log transaction
+          await LeaveTransaction.create({
+            employee: req.employee,
+            company: req.company,
+            branch: req.branch,
+            leaveType: req.leaveType,
+            transactionType: "Debit",
+            amount: debitAmount,
+            balanceAfter: balance.remainingLeaves,
+            description: `Comp-Off expired (Request approved on ${req.approvedAt ? req.approvedAt.toLocaleDateString() : 'N/A'})`,
+            date: new Date(),
+          });
+        }
+
+        req.isExpired = true;
+        await req.save();
+        console.log(`[CRON] Expired Comp-Off request ${req._id} for Employee ${req.employee}`);
+      }
+      console.log("[CRON] Comp-Off Expiry Checks Completed.");
+    } catch (error) {
+      console.error("[CRON] Error in Comp-Off Expiry Cron:", error);
+    }
+  });
 };

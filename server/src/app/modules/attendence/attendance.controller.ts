@@ -531,4 +531,34 @@ export class AttendanceController {
       data: stats,
     });
   });
+
+  static bulkMarkAttendance = catchAsync(async (req, res) => {
+    const { employeeIds, fromDate, toDate, status, notes } = req.body;
+    const loggedInUser = res.locals.user;
+
+    const companyId = loggedInUser.role === "SUPER_ADMIN"
+      ? req.body.company
+      : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Company is required.");
+    }
+
+    const result = await AttendanceService.bulkMarkAttendance({
+      employeeIds,
+      fromDate,
+      toDate,
+      status,
+      notes,
+      companyId: new Types.ObjectId(companyId.toString()),
+      markedBy: loggedInUser._id,
+    });
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: `Bulk attendance marked. ${result.markedCount} records created/updated, ${result.skippedCount} skipped (already have punch-in).`,
+      data: result,
+    });
+  });
 }

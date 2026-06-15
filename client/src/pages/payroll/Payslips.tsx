@@ -225,12 +225,16 @@ export default function Payslips() {
               </div>
             </div>
             {selected.totalWorkingDays && (
-              <div className="grid grid-cols-4 gap-3 text-center text-sm">
+              <div className="grid grid-cols-5 gap-3 text-center text-sm">
                 {[
                   { label: 'Working Days', value: selected.totalWorkingDays },
                   { label: 'Days Worked', value: selected.daysWorked },
                   { label: 'Paid Leaves', value: selected.paidLeaves },
                   { label: 'LOP Days', value: selected.lop },
+                  {
+                    label: 'Week Offs',
+                    value: Math.max(0, Number((selected.totalWorkingDays - ((selected.daysWorked ?? 0) + (selected.paidLeaves ?? 0) + (selected.lop ?? 0) + (selected.holidays ?? 0))).toFixed(1))),
+                  },
                 ].map(item => (
                   <div key={item.label} className="bg-muted/50 rounded-lg p-2.5">
                     <p className="font-bold text-foreground text-lg">{item.value ?? '-'}</p>

@@ -228,5 +228,28 @@ router.get(
   AttendanceController.triggerAttendanceCheck
 );
 
+// Bulk mark attendance for multiple employees over a date range
+router.post(
+  "/bulk-mark",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_MARK"),
+  validateRequest(
+    z.object({
+      body: z.object({
+        employeeIds: z.array(
+          z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+            message: "Invalid employee ID",
+          })
+        ).min(1, "At least one employee is required"),
+        fromDate: z.string().min(1, "fromDate is required"),
+        toDate: z.string().min(1, "toDate is required"),
+        status: z.enum(["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off"]),
+        notes: z.string().optional(),
+      }),
+    })
+  ),
+  AttendanceController.bulkMarkAttendance
+);
+
   return router;
 }

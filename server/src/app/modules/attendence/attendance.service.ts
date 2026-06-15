@@ -692,6 +692,19 @@ export class AttendanceService {
       return null;
     }
 
+    // Handle night shift crossover (if shift.isNightShift is true or shift ends on the next day)
+    let isShiftNight = shift.isNightShift;
+    if (!isShiftNight && shift.startTime && shift.endTime) {
+      const [sh, sm] = shift.startTime.split(':').map(Number);
+      const [eh, em] = shift.endTime.split(':').map(Number);
+      if (eh * 60 + em < sh * 60 + sm) {
+        isShiftNight = true;
+      }
+    }
+    if (isShiftNight) {
+      checkOutClosesAt.setDate(checkOutClosesAt.getDate() + 1);
+    }
+
     if (now <= checkOutClosesAt) return null;
 
     const updated = await Attendance.findByIdAndUpdate(
@@ -821,6 +834,19 @@ export class AttendanceService {
           checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
         } else {
           continue;
+        }
+
+        // Handle night shift crossover (if shift.isNightShift is true or shift ends on the next day)
+        let isShiftNight = shift.isNightShift;
+        if (!isShiftNight && shift.startTime && shift.endTime) {
+          const [sh, sm] = shift.startTime.split(':').map(Number);
+          const [eh, em] = shift.endTime.split(':').map(Number);
+          if (eh * 60 + em < sh * 60 + sm) {
+            isShiftNight = true;
+          }
+        }
+        if (isShiftNight) {
+          checkOutClosesAt.setDate(checkOutClosesAt.getDate() + 1);
         }
 
         if (now > checkOutClosesAt) {
@@ -1175,5 +1201,87 @@ export class AttendanceService {
     ]);
 
     return { present, absent, late, onLeave, date: targetDate };
+  }
+
+  /* =============================
+        BULK MARK ATTENDANCE
+     ============================= */
+  static async bulkMarkAttendance(payload: {
+    employeeIds: string[];
+    fromDate: string;
+    toDate: string;
+    status: "Present" | "Absent" | "Half-Day" | "Late" | "On-Leave" | "Holiday" | "Week-Off";
+    notes?: string;
+    companyId: Types.ObjectId;
+    markedBy: Types.ObjectId;
+  }) {
+    const { employeeIds, fromDate, toDate, status, notes, companyId, markedBy } = payload;
+
+    const start = getStartOfDayInTimeZone(new Date(fromDate), STORAGE_TIMEZONE);
+    const end   = getStartOfDayInTimeZone(new Date(toDate),   STORAGE_TIMEZONE);
+
+    if (start > end) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "fromDate must be before or equal to toDate.");
+    }
+
+    // Validate all employees belong to this company
+    const employees = await Employee.find({
+      _id: { $in: employeeIds },
+      company: companyId,
+      isDeleted: false,
+    }).select("_id company branch").lean();
+
+    if (employees.length === 0) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "No valid employees found.");
+    }
+
+    let markedCount = 0;
+    let skippedCount = 0;
+
+    // Iterate each day in range
+    const current = new Date(start);
+    while (current <= end) {
+      const dateOnly = getStartOfDayInTimeZone(new Date(current), STORAGE_TIMEZONE);
+
+      for (const emp of employees) {
+        // Don't overwrite records that have an actual punch-in
+        const existing = await Attendance.findOne({
+          employee: emp._id,
+          date: dateOnly,
+          checkIn: { $exists: true },
+        }).select("_id").lean();
+
+        if (existing) {
+          skippedCount++;
+          current.setDate(current.getDate()); // no-op, continue
+          continue;
+        }
+
+        await Attendance.findOneAndUpdate(
+          { employee: emp._id, date: dateOnly },
+          {
+            $set: {
+              status,
+              notes: notes || undefined,
+            },
+            $setOnInsert: {
+              employee: emp._id,
+              company: emp.company,
+              branch:  emp.branch,
+              date: dateOnly,
+              checkInMethod: "Manual",
+              createdBy: markedBy,
+            },
+          },
+          { upsert: true, new: true }
+        );
+
+        markedCount++;
+      }
+
+      current.setDate(current.getDate() + 1);
+    }
+
+    return { markedCount, skippedCount };
   }
 }

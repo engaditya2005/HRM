@@ -797,12 +797,12 @@ const ShiftList = () => {
 
                     <div className="flex flex-wrap gap-6 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-lg">
                         <label className="flex items-center gap-2 cursor-pointer">
-                            {/* <input type="checkbox" className="form-checkbox h-4 w-4 text-primary rounded" {...register('isNightShift')} /> */}
-                            {/* <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Night Shift</span> */}
+                            <input type="checkbox" className="form-checkbox h-4 w-4 text-primary rounded" {...register('isNightShift')} />
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Night Shift</span>
                         </label>
                         <label className="flex items-center gap-2 cursor-pointer">
-                            {/* <input type="checkbox" className="form-checkbox h-4 w-4 text-primary rounded" {...register('isDefault')} /> */}
-                            {/* <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Default Shift</span> */}
+                            <input type="checkbox" className="form-checkbox h-4 w-4 text-primary rounded" {...register('isDefault')} />
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Default Shift</span>
                         </label>
                     </div>
 

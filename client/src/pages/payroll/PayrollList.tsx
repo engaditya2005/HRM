@@ -633,12 +633,16 @@ const PayrollList = () => {
             </div>
 
             {selectedPayroll.totalWorkingDays && (
-              <div className="grid grid-cols-4 gap-3 text-center text-sm border-t border-slate-200 dark:border-slate-700 pt-4">
+              <div className="grid grid-cols-5 gap-3 text-center text-sm border-t border-slate-200 dark:border-slate-700 pt-4">
                 {[
                   { label: 'Working Days', value: selectedPayroll.totalWorkingDays },
                   { label: 'Days Worked', value: selectedPayroll.daysWorked },
                   { label: 'Paid Leaves', value: selectedPayroll.paidLeaves },
                   { label: 'LOP Days', value: selectedPayroll.lop },
+                  {
+                    label: 'Week Offs',
+                    value: Math.max(0, Number((selectedPayroll.totalWorkingDays - ((selectedPayroll.daysWorked ?? 0) + (selectedPayroll.paidLeaves ?? 0) + (selectedPayroll.lop ?? 0) + (selectedPayroll.holidays ?? 0))).toFixed(1))),
+                  },
                 ].map(item => (
                   <div key={item.label} className="bg-slate-100 dark:bg-slate-800 rounded-lg p-2.5">
                     <p className="font-bold text-slate-900 dark:text-slate-100 text-lg">{item.value ?? '-'}</p>

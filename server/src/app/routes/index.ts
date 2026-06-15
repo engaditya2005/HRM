@@ -16,6 +16,7 @@ import { createAttendanceRoutes } from "../modules/attendence/attendance.routes"
 import attendanceCronRoutes from "../modules/attendance/attendance.cron.routes";
 import leaveTypeRoutes from "../modules/leave/leaveType.routes";
 import { createLeaveRoutes } from "../modules/leave/leave.routes";
+import compOffRequestRoutes from "../modules/leave/compOffRequest.routes";
 import { createPayrollRoutes } from "../modules/payroll/payroll.routes";
 import { createDashboardRoutes } from "../modules/dashboard/dashboard.routes";
 import branchAdminRoutes from "../modules/branch-admin/branchAdmin.routes";
@@ -63,6 +64,7 @@ export function createAppRoutes(cache: CacheService): Router {
 
   router.use("/leaves", createLeaveRoutes(cache));
   router.use("/leave-types", leaveTypeRoutes);
+  router.use("/comp-off-requests", compOffRequestRoutes);
 
   router.use("/payroll", createPayrollRoutes(cache));
 

@@ -536,6 +536,8 @@ export interface LeaveType {
   allowDuringProbation?: boolean;
   minDaysPerRequest?: number;
   waitingPeriodMonths?: number;
+  isCompOff?: boolean;
+  compOffExpiryDays?: number;
   createdAt: string;
 }
 

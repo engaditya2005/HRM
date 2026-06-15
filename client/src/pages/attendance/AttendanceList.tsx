@@ -12,6 +12,8 @@ import {
   X,
   MapPin,
   MessageSquare,
+  Users,
+  CheckSquare,
 } from "lucide-react";
 import { format } from "date-fns";
 import toast from "react-hot-toast";
@@ -97,6 +99,19 @@ const AttendanceList = () => {
   });
   const itemsPerPage = 15;
 
+  // ── Bulk Mark Attendance State ──
+  const [bulkModal, setBulkModal] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [allEmployees, setAllEmployees] = useState<{ _id: string; firstName: string; lastName: string; employeeId: string }[]>([]);
+  const [bulkForm, setBulkForm] = useState({
+    fromDate: "",
+    toDate: "",
+    status: "Present" as "Present" | "Absent" | "Half-Day" | "Late" | "On-Leave" | "Holiday" | "Week-Off",
+    notes: "",
+    selectedEmployeeIds: [] as string[],
+  });
+  const [empSearch, setEmpSearch] = useState("");
+
   const fetchAttendances = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -174,6 +189,49 @@ const AttendanceList = () => {
       console.error("Failed to fetch departments:", error);
     }
   }, [api]);
+
+  const fetchAllEmployees = useCallback(async () => {
+    try {
+      const res = await api.get("/employees?limit=100&isActive=true");
+      // ApiResponse.paginated sends array directly in res.data.data
+      const raw = res.data?.data;
+      const data = Array.isArray(raw) ? raw : (raw?.employees ?? raw?.data ?? []);
+      setAllEmployees(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Failed to fetch employees for bulk mark:", err);
+    }
+  }, [api]);
+
+  const handleBulkMark = async () => {
+    if (!bulkForm.fromDate || !bulkForm.toDate) {
+      toast.error("Please select From Date and To Date");
+      return;
+    }
+    if (bulkForm.selectedEmployeeIds.length === 0) {
+      toast.error("Please select at least one employee");
+      return;
+    }
+    setBulkLoading(true);
+    try {
+      const res = await api.post("/attendance/bulk-mark", {
+        employeeIds: bulkForm.selectedEmployeeIds,
+        fromDate: bulkForm.fromDate,
+        toDate: bulkForm.toDate,
+        status: bulkForm.status,
+        notes: bulkForm.notes || undefined,
+      });
+      const { markedCount, skippedCount } = res.data?.data ?? {};
+      toast.success(`Done! ${markedCount ?? 0} records marked, ${skippedCount ?? 0} skipped (punch-in exists).`);
+      setBulkModal(false);
+      setBulkForm({ fromDate: "", toDate: "", status: "Present", notes: "", selectedEmployeeIds: [] });
+      setEmpSearch("");
+      fetchAttendances();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Bulk mark failed");
+    } finally {
+      setBulkLoading(false);
+    }
+  };
 
   /**
    * Helper: get display name for an attendance record.
@@ -1027,6 +1085,16 @@ const AttendanceList = () => {
             className="flex items-center gap-3 animate-fadeIn"
             style={{ animationDelay: "100ms" }}
           >
+            {canManageAttendance && (
+              <Button
+                variant="outline"
+                leftIcon={<CheckSquare className="w-4 h-4" />}
+                onClick={() => { fetchAllEmployees(); setBulkModal(true); }}
+                className="border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10 font-semibold"
+              >
+                Bulk Mark
+              </Button>
+            )}
             <Button
               variant="outline"
               leftIcon={<Download className="w-4 h-4" />}
@@ -1572,6 +1640,170 @@ const AttendanceList = () => {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* ── Bulk Mark Attendance Modal ── */}
+      <Modal
+        isOpen={bulkModal}
+        onClose={() => { setBulkModal(false); setEmpSearch(""); }}
+        title="Bulk Mark Attendance"
+        size="lg"
+      >
+        <div className="space-y-5">
+          {/* Date Range */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">From Date</label>
+              <input
+                type="date"
+                value={bulkForm.fromDate}
+                onChange={(e) => setBulkForm(f => ({ ...f, fromDate: e.target.value }))}
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">To Date</label>
+              <input
+                type="date"
+                value={bulkForm.toDate}
+                onChange={(e) => setBulkForm(f => ({ ...f, toDate: e.target.value }))}
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+          </div>
+
+          {/* Status */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Status to Mark</label>
+            <select
+              value={bulkForm.status}
+              onChange={(e) => setBulkForm(f => ({ ...f, status: e.target.value as typeof bulkForm.status }))}
+              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              {["Present", "Absent", "Half-Day", "Late", "On-Leave", "Holiday", "Week-Off"].map(s => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Notes (Optional)</label>
+            <input
+              type="text"
+              placeholder="e.g. Legacy data before software onboarding"
+              value={bulkForm.notes}
+              onChange={(e) => setBulkForm(f => ({ ...f, notes: e.target.value }))}
+              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+
+          {/* Employee Selection */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Select Employees ({bulkForm.selectedEmployeeIds.length} selected)
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkForm(f => ({ ...f, selectedEmployeeIds: allEmployees.map(e => e._id) }))}
+                  className="text-xs text-primary font-semibold hover:underline"
+                >
+                  Select All
+                </button>
+                <span className="text-slate-300">|</span>
+                <button
+                  type="button"
+                  onClick={() => setBulkForm(f => ({ ...f, selectedEmployeeIds: [] }))}
+                  className="text-xs text-slate-500 font-semibold hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            {/* Search within employees */}
+            <div className="relative mb-2">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search employee..."
+                value={empSearch}
+                onChange={(e) => setEmpSearch(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            <div className="max-h-52 overflow-y-auto border border-border rounded-lg divide-y divide-border">
+              {allEmployees
+                .filter(emp => {
+                  const q = empSearch.toLowerCase();
+                  return (
+                    `${emp.firstName} ${emp.lastName}`.toLowerCase().includes(q) ||
+                    emp.employeeId?.toLowerCase().includes(q)
+                  );
+                })
+                .map(emp => {
+                  const isSelected = bulkForm.selectedEmployeeIds.includes(emp._id);
+                  return (
+                    <label
+                      key={emp._id}
+                      className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${isSelected ? "bg-primary/8" : "hover:bg-muted/50"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => {
+                          setBulkForm(f => ({
+                            ...f,
+                            selectedEmployeeIds: isSelected
+                              ? f.selectedEmployeeIds.filter(id => id !== emp._id)
+                              : [...f.selectedEmployeeIds, emp._id],
+                          }));
+                        }}
+                        className="accent-primary w-4 h-4 shrink-0"
+                      />
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-7 h-7 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0">
+                          {emp.firstName?.[0]}{emp.lastName?.[0]}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground truncate">{emp.firstName} {emp.lastName}</p>
+                          <p className="text-xs text-muted-foreground">{emp.employeeId}</p>
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })}
+              {allEmployees.length === 0 && (
+                <div className="flex items-center justify-center gap-2 py-6 text-muted-foreground text-sm">
+                  <Users className="w-4 h-4" /> No employees found
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Info Note */}
+          <p className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg px-3 py-2">
+            ⚠️ Records where employees already have a punch-in will be <strong>skipped</strong> automatically to protect real attendance data.
+          </p>
+
+          {/* Actions */}
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
+            <Button variant="outline" onClick={() => { setBulkModal(false); setEmpSearch(""); }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleBulkMark}
+              isLoading={bulkLoading}
+              leftIcon={<CheckSquare className="w-4 h-4" />}
+              disabled={bulkForm.selectedEmployeeIds.length === 0 || !bulkForm.fromDate || !bulkForm.toDate}
+            >
+              Mark Attendance ({bulkForm.selectedEmployeeIds.length} employees)
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

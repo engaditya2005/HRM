@@ -205,6 +205,7 @@ export class LeaveTypeService {
         maxCarryForward: payload.maxCarryForward,
         isPaid: payload.isPaid,
         isProRata: payload.isProRata,
+        isCompOff: payload.isCompOff,
       },
       { new: true, runValidators: true }
     ).lean();

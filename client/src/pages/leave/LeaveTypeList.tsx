@@ -22,7 +22,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 const leaveTypeSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   code: z.string().min(1, 'Code is required').max(10, 'Code max 10 chars'),
-  totalLeaves: z.number({ message: 'Must be a valid number' }).min(1, 'Must be at least 1 day'),
+  totalLeaves: z.number({ message: 'Must be a valid number' }).min(0, 'Must be 0 or more'),
   description: z.string().optional(),
   isAllBranches: z.boolean(),
   status: z.enum(['Active', 'Inactive']),
@@ -37,6 +37,8 @@ const leaveTypeSchema = z.object({
   allowDuringProbation: z.boolean(),
   minDaysPerRequest: z.number({ message: 'Must be a valid number' }).min(1, 'Must be at least 1 day'),
   waitingPeriodMonths: z.number({ message: 'Must be a valid number' }).min(0, 'Must be 0 or more'),
+  isCompOff: z.boolean().optional(),
+  compOffExpiryDays: z.number().optional().nullable(),
 });
 
 type LeaveTypeForm = z.infer<typeof leaveTypeSchema>;
@@ -64,8 +66,8 @@ const LeaveTypeList = () => {
     watch,
   } = useForm<LeaveTypeForm>({
     resolver: zodResolver(leaveTypeSchema),
-    defaultValues: { 
-      isAllBranches: true, 
+    defaultValues: {
+      isAllBranches: true,
       status: 'Active',
       isPaid: true,
       monthlyAccrual: 0,
@@ -76,10 +78,24 @@ const LeaveTypeList = () => {
       allowDuringProbation: true,
       minDaysPerRequest: 1,
       waitingPeriodMonths: 0,
+      isCompOff: false,
     },
   });
 
   const codeValue = watch('code');
+  const isCompOffValue = watch('isCompOff');
+
+  useEffect(() => {
+    if (isCompOffValue) {
+      setValue('totalLeaves', 0);
+      setValue('monthlyAccrual', 0);
+      setValue('monthlyCap', null as any);
+      setValue('isProRata', false);
+      setValue('carryForward', false);
+      setValue('sandwichRule', false);
+      setValue('allowNegativeBalance', false);
+    }
+  }, [isCompOffValue, setValue]);
 
   const fetchLeaveTypes = useCallback(async () => {
     setIsLoading(true);
@@ -101,12 +117,12 @@ const LeaveTypeList = () => {
   const openCreate = () => {
     setSelectedTemplate('');
     setEditingType(null);
-    reset({ 
-      isAllBranches: true, 
-      status: 'Active', 
-      name: '', 
-      code: '', 
-      totalLeaves: 0, 
+    reset({
+      isAllBranches: true,
+      status: 'Active',
+      name: '',
+      code: '',
+      totalLeaves: 0,
       description: '',
       monthlyAccrual: 0,
       monthlyCap: null as any,
@@ -119,12 +135,17 @@ const LeaveTypeList = () => {
       allowDuringProbation: true,
       minDaysPerRequest: 1,
       waitingPeriodMonths: 0,
+      isCompOff: false,
+      compOffExpiryDays: 60,
     });
     setModalOpen(true);
   };
 
   const openEdit = (lt: LeaveType) => {
-    const templateMatch = ['SL', 'CL', 'EL', 'ML', 'PL', 'LWP'].includes(lt.code) ? lt.code : '';
+    let templateMatch = ['SL', 'CL', 'EL', 'ML', 'PL', 'LWP'].includes(lt.code) ? lt.code : '';
+    if ((lt as any).isCompOff) {
+      templateMatch = 'Comp-Off';
+    }
     setSelectedTemplate(templateMatch);
     setEditingType(lt);
     reset({
@@ -145,6 +166,8 @@ const LeaveTypeList = () => {
       allowDuringProbation: (lt as any).allowDuringProbation ?? true,
       minDaysPerRequest: (lt as any).minDaysPerRequest ?? 1,
       waitingPeriodMonths: (lt as any).waitingPeriodMonths ?? 0,
+      isCompOff: (lt as any).isCompOff || false,
+      compOffExpiryDays: (lt as any).compOffExpiryDays ?? 60,
     });
     setModalOpen(true);
   };
@@ -199,7 +222,12 @@ const LeaveTypeList = () => {
             <Tag className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <p className="font-bold text-slate-900 dark:text-slate-100">{lt.name}</p>
+            <div className="flex items-center gap-2">
+              <p className="font-bold text-slate-900 dark:text-slate-100">{lt.name}</p>
+              {(lt as any).isCompOff && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-warning/20 text-warning uppercase">Comp-Off</span>
+              )}
+            </div>
             <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">{lt.code}</p>
           </div>
         </div>
@@ -210,7 +238,9 @@ const LeaveTypeList = () => {
       header: 'Days / Year',
       render: (lt: LeaveType) => (
         <span className="font-bold text-slate-900 dark:text-slate-100">
-          {lt.totalLeaves} days
+          {(lt as any).isCompOff 
+            ? `Dynamic (Comp-Off) - Expiry: ${(lt as any).compOffExpiryDays ?? 60} days` 
+            : `${lt.totalLeaves} days`}
         </span>
       ),
     },
@@ -401,14 +431,17 @@ const LeaveTypeList = () => {
                 { value: 'ML', label: 'Maternity Leave (ML)' },
                 { value: 'PL', label: 'Paternity Leave (PL)' },
                 { value: 'LWP', label: 'Leave Without Pay / LOP (LWP)' },
+                { value: 'Comp-Off', label: 'Compensatory Off (Comp-Off)' },
               ]}
               value={selectedTemplate}
               onChange={(e) => {
                 const val = e.target.value;
                 setSelectedTemplate(val);
+                setValue('compOffExpiryDays', null, { shouldValidate: true, shouldDirty: true });
                 if (val === 'SL') {
                   setValue('name', 'Sick Leave', { shouldValidate: true, shouldDirty: true });
                   setValue('code', 'SL', { shouldValidate: true, shouldDirty: true });
+                  setValue('isCompOff', false, { shouldValidate: true, shouldDirty: true });
                   setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
                   setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
                   setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
@@ -419,6 +452,7 @@ const LeaveTypeList = () => {
                 } else if (val === 'CL') {
                   setValue('name', 'Casual Leave', { shouldValidate: true, shouldDirty: true });
                   setValue('code', 'CL', { shouldValidate: true, shouldDirty: true });
+                  setValue('isCompOff', false, { shouldValidate: true, shouldDirty: true });
                   setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
                   setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
                   setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
@@ -429,6 +463,7 @@ const LeaveTypeList = () => {
                 } else if (val === 'EL') {
                   setValue('name', 'Earned Leave', { shouldValidate: true, shouldDirty: true });
                   setValue('code', 'EL', { shouldValidate: true, shouldDirty: true });
+                  setValue('isCompOff', false, { shouldValidate: true, shouldDirty: true });
                   setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
                   setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
                   setValue('allowDuringProbation', false, { shouldValidate: true, shouldDirty: true });
@@ -439,6 +474,7 @@ const LeaveTypeList = () => {
                 } else if (val === 'ML') {
                   setValue('name', 'Maternity Leave', { shouldValidate: true, shouldDirty: true });
                   setValue('code', 'ML', { shouldValidate: true, shouldDirty: true });
+                  setValue('isCompOff', false, { shouldValidate: true, shouldDirty: true });
                   setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
                   setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
                   setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
@@ -449,6 +485,7 @@ const LeaveTypeList = () => {
                 } else if (val === 'PL') {
                   setValue('name', 'Paternity Leave', { shouldValidate: true, shouldDirty: true });
                   setValue('code', 'PL', { shouldValidate: true, shouldDirty: true });
+                  setValue('isCompOff', false, { shouldValidate: true, shouldDirty: true });
                   setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
                   setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
                   setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
@@ -459,6 +496,7 @@ const LeaveTypeList = () => {
                 } else if (val === 'LWP') {
                   setValue('name', 'Leave Without Pay', { shouldValidate: true, shouldDirty: true });
                   setValue('code', 'LWP', { shouldValidate: true, shouldDirty: true });
+                  setValue('isCompOff', false, { shouldValidate: true, shouldDirty: true });
                   setValue('totalLeaves', 365, { shouldValidate: true, shouldDirty: true });
                   setValue('isPaid', false, { shouldValidate: true, shouldDirty: true });
                   setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
@@ -466,6 +504,18 @@ const LeaveTypeList = () => {
                   setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
                   setValue('minDaysPerRequest', 1, { shouldValidate: true, shouldDirty: true });
                   setValue('waitingPeriodMonths', 0, { shouldValidate: true, shouldDirty: true });
+                } else if (val === 'Comp-Off') {
+                  setValue('name', 'Compensatory Off', { shouldValidate: true, shouldDirty: true });
+                  setValue('code', 'CO', { shouldValidate: true, shouldDirty: true });
+                  setValue('isCompOff', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('totalLeaves', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('isPaid', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('allowDuringProbation', true, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyAccrual', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('monthlyCap', null as any, { shouldValidate: true, shouldDirty: true });
+                  setValue('minDaysPerRequest', 1, { shouldValidate: true, shouldDirty: true });
+                  setValue('waitingPeriodMonths', 0, { shouldValidate: true, shouldDirty: true });
+                  setValue('compOffExpiryDays', 60, { shouldValidate: true, shouldDirty: true });
                 }
               }}
             />
@@ -490,26 +540,37 @@ const LeaveTypeList = () => {
             />
           </div>
 
-          <Input
-            label="Total Leaves (per year)"
-            type="number"
-            min={1}
-            placeholder="e.g. 12"
-            error={errors.totalLeaves?.message}
-            {...register('totalLeaves', { 
-              valueAsNumber: true,
-              onChange: (e) => {
-                const val = Number(e.target.value);
-                if (!isNaN(val) && val > 0) {
-                  const accrual = Number((val / 12).toFixed(2));
-                  setValue('monthlyAccrual', accrual, { shouldValidate: true, shouldDirty: true });
-                  
-                  // Also set Monthly Cap to the same value automatically (editable)
-                  setValue('monthlyCap', Math.ceil(val / 12), { shouldValidate: true, shouldDirty: true });
+          {isCompOffValue ? (
+            <Input
+              label="Expiry Period (Days)"
+              type="number"
+              min={1}
+              placeholder="e.g. 45 or 60"
+              error={errors.compOffExpiryDays?.message}
+              {...register('compOffExpiryDays', { valueAsNumber: true })}
+            />
+          ) : (
+            <Input
+              label="Total Leaves (per year)"
+              type="number"
+              min={0}
+              placeholder="e.g. 12"
+              error={errors.totalLeaves?.message}
+              {...register('totalLeaves', {
+                valueAsNumber: true,
+                onChange: (e) => {
+                  const val = Number(e.target.value);
+                  if (!isNaN(val) && val > 0) {
+                    const accrual = Number((val / 12).toFixed(2));
+                    setValue('monthlyAccrual', accrual, { shouldValidate: true, shouldDirty: true });
+
+                    // Also set Monthly Cap to the same value automatically (editable)
+                    setValue('monthlyCap', Math.ceil(val / 12), { shouldValidate: true, shouldDirty: true });
+                  }
                 }
-              }
-            })}
-          />
+              })}
+            />
+          )}
 
           <div>
             <label className="block text-sm font-medium text-slate-900 dark:text-slate-100 mb-1.5">
@@ -533,64 +594,78 @@ const LeaveTypeList = () => {
             {...register('status')}
           />
 
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
-            <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-4">Policy Configuration</h4>
-            
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <Input
-                label="Monthly Accrual Rate"
-                type="number"
-                step="0.01"
-                placeholder="e.g. 1.25"
-                error={errors.monthlyAccrual?.message}
-                {...register('monthlyAccrual', { valueAsNumber: true })}
-              />
-              <Input
-                label="Monthly Cap (Optional)"
-                type="number"
-                placeholder="Max per month"
-                error={errors.monthlyCap?.message}
-                {...register('monthlyCap', { setValueAs: (v) => v === '' || v === undefined ? null : Number(v) })}
-              />
-            </div>
+          <div className="flex items-center gap-3 py-2">
+            <input
+              type="checkbox"
+              id="isCompOff"
+              className="w-4 h-4 rounded border-slate-300 text-primary cursor-pointer"
+              {...register('isCompOff')}
+            />
+            <label htmlFor="isCompOff" className="text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+              Is Comp-Off Leave?
+            </label>
+          </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="isPaid"
-                  className="w-4 h-4 rounded border-slate-300 text-primary"
-                  {...register('isPaid')}
+          {!isCompOffValue && (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+              <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-4">Policy Configuration</h4>
+
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <Input
+                  label="Monthly Accrual Rate"
+                  type="number"
+                  step="0.01"
+                  placeholder="e.g. 1.25"
+                  error={errors.monthlyAccrual?.message}
+                  {...register('monthlyAccrual', { valueAsNumber: true })}
                 />
-                <label htmlFor="isPaid" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Is Paid Leave (If unchecked, implies Leave Without Pay)
-                </label>
+                <Input
+                  label="Monthly Cap (Optional)"
+                  type="number"
+                  placeholder="Max per month"
+                  error={errors.monthlyCap?.message}
+                  {...register('monthlyCap', { setValueAs: (v) => v === '' || v === undefined ? null : Number(v) })}
+                />
               </div>
 
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="allowDuringProbation"
-                  className="w-4 h-4 rounded border-slate-300 text-primary"
-                  {...register('allowDuringProbation')}
-                />
-                <label htmlFor="allowDuringProbation" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Allow Application During Probation Period
-                </label>
-              </div>
-              
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="sandwichRule"
-                  className="w-4 h-4 rounded border-slate-300 text-primary"
-                  {...register('sandwichRule')}
-                />
-                <label htmlFor="sandwichRule" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Apply Sandwich Rule (Count weekends/holidays between leaves)
-                </label>
-              </div>
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="isPaid"
+                    className="w-4 h-4 rounded border-slate-300 text-primary"
+                    {...register('isPaid')}
+                  />
+                  <label htmlFor="isPaid" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Is Paid Leave (If unchecked, implies Leave Without Pay)
+                  </label>
+                </div>
 
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="allowDuringProbation"
+                    className="w-4 h-4 rounded border-slate-300 text-primary"
+                    {...register('allowDuringProbation')}
+                  />
+                  <label htmlFor="allowDuringProbation" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Allow Application During Probation Period
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="sandwichRule"
+                    className="w-4 h-4 rounded border-slate-300 text-primary"
+                    {...register('sandwichRule')}
+                  />
+                  <label htmlFor="sandwichRule" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Apply Sandwich Rule (Count weekends/holidays between leaves)
+                  </label>
+                </div>
+
+                {/* 
               <div className="flex items-center gap-3">
                 <input
                   type="checkbox"
@@ -602,69 +677,71 @@ const LeaveTypeList = () => {
                   Allow Negative Balance
                 </label>
               </div>
+              */}
 
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="carryForward"
-                  className="w-4 h-4 rounded border-slate-300 text-primary"
-                  {...register('carryForward')}
-                />
-                <label htmlFor="carryForward" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Enable Carry Forward
-                </label>
-              </div>
-
-              <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Calculate leaves based on joining date (Pro-rata)
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    ON = leaves calculated from joining month, OFF = full annual limit
-                  </p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
+                <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
-                    id="isProRata"
-                    className="sr-only peer"
-                    {...register('isProRata')}
+                    id="carryForward"
+                    className="w-4 h-4 rounded border-slate-300 text-primary"
+                    {...register('carryForward')}
                   />
-                  <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-                </label>
+                  <label htmlFor="carryForward" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Enable Carry Forward
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      Calculate leaves based on joining date (Pro-rata)
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      ON = leaves calculated from joining month, OFF = full annual limit
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      id="isProRata"
+                      className="sr-only peer"
+                      {...register('isProRata')}
+                    />
+                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+              </div>
+
+              {codeValue === 'EL' && (
+                <div className="grid grid-cols-2 gap-4 mt-4 p-4 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-700 animate-fadeIn">
+                  <Input
+                    label="Min Days per Request"
+                    type="number"
+                    min={1}
+                    error={errors.minDaysPerRequest?.message}
+                    {...register('minDaysPerRequest', { valueAsNumber: true })}
+                  />
+                  <Input
+                    label="Waiting Period (Months)"
+                    type="number"
+                    min={0}
+                    error={errors.waitingPeriodMonths?.message}
+                    {...register('waitingPeriodMonths', { valueAsNumber: true })}
+                  />
+                </div>
+              )}
+
+              <div className="mt-4">
+                <Input
+                  label="Max Carry Forward Limit (Optional)"
+                  type="number"
+                  placeholder="e.g. 5"
+                  error={errors.maxCarryForward?.message}
+                  {...register('maxCarryForward', { setValueAs: (v) => v === '' || v === undefined ? null : Number(v) })}
+                />
               </div>
             </div>
-
-            {codeValue === 'EL' && (
-              <div className="grid grid-cols-2 gap-4 mt-4 p-4 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-700 animate-fadeIn">
-                <Input
-                  label="Min Days per Request"
-                  type="number"
-                  min={1}
-                  error={errors.minDaysPerRequest?.message}
-                  {...register('minDaysPerRequest', { valueAsNumber: true })}
-                />
-                <Input
-                  label="Waiting Period (Months)"
-                  type="number"
-                  min={0}
-                  error={errors.waitingPeriodMonths?.message}
-                  {...register('waitingPeriodMonths', { valueAsNumber: true })}
-                />
-              </div>
-            )}
-
-            <div className="mt-4">
-               <Input
-                label="Max Carry Forward Limit (Optional)"
-                type="number"
-                placeholder="e.g. 5"
-                error={errors.maxCarryForward?.message}
-                {...register('maxCarryForward', { setValueAs: (v) => v === '' || v === undefined ? null : Number(v) })}
-              />
-            </div>
-          </div>
+          )}
 
           {/* Branch scoping is now automatic based on role */}
 

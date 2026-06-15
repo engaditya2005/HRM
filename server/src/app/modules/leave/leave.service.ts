@@ -671,7 +671,7 @@ export class LeaveService {
       employee: employeeId,
       year: targetYear,
     })
-      .populate("leaveType", "name code totalLeaves description")
+      .populate("leaveType", "name code totalLeaves description status isDeleted")
       .lean();
 
     // Deduct pending leaves for accurate UI display
@@ -684,11 +684,17 @@ export class LeaveService {
       startDate: { $gte: startOfYear, $lte: endOfYear }
     }).lean();
 
+    const activeBalances = [];
+
     for (const balance of balances) {
+      const lt = balance.leaveType as any;
+      // Skip if the leave type has been deleted or is set to Inactive
+      if (!lt || lt.isDeleted === true || lt.status !== "Active") {
+        continue;
+      }
+
       let pendingDaysForThisType = 0;
-      const ltId = balance.leaveType && typeof balance.leaveType === 'object' 
-        ? (balance.leaveType as any)._id?.toString() 
-        : (balance.leaveType as any)?.toString();
+      const ltId = lt._id?.toString() || lt.toString();
 
       pendingLeaves.forEach(l => {
         if (l.leaveType?.toString() === ltId) {
@@ -696,9 +702,10 @@ export class LeaveService {
         }
       });
       balance.remainingLeaves = Math.max(0, balance.remainingLeaves - pendingDaysForThisType);
+      activeBalances.push(balance);
     }
 
-    return balances;
+    return activeBalances;
   }
 
   /* =============================

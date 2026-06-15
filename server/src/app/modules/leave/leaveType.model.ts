@@ -29,13 +29,15 @@ export interface ILeaveType extends Document {
   isProRata: boolean;                    // true = leaves calculated based on joining date
   minDaysPerRequest: number;             // minimum days allowed per request (e.g. 3 days for EL)
   waitingPeriodMonths: number;           // employment service waiting period in months before applying
+  isCompOff: boolean;                    // true = compensatory off leave
+  compOffExpiryDays?: number;            // number of days until a credited comp-off expires
 }
 
 /* ============================= */
 /*            SCHEMA             */
 /* ============================= */
 
-const leaveTypeSchema = new Schema<ILeaveType>( 
+const leaveTypeSchema = new Schema<ILeaveType>(
   {
     company: {
       type: Schema.Types.ObjectId,
@@ -138,6 +140,14 @@ const leaveTypeSchema = new Schema<ILeaveType>(
     waitingPeriodMonths: {
       type: Number,
       default: 0,
+    },
+    isCompOff: {
+      type: Boolean,
+      default: false,
+    },
+    compOffExpiryDays: {
+      type: Number,
+      default: 60,
     },
   },
   {

@@ -97,6 +97,7 @@ type TodayShift = {
   lateCheckOutAllowed?: number;
   slots?: ShiftSlot[];
   breakDurationMinutes?: number;
+  isNightShift?: boolean;
 };
 
 const normalizeGender = (
@@ -321,6 +322,19 @@ const EmployeeSelfDashboard = () => {
     // add lateCheckOutAllowed minutes to checkout close time
     const lateMins = Number(todayShift.lateCheckOutAllowed) || 0;
     checkOutClosesAt.setMinutes(checkOutClosesAt.getMinutes() + lateMins);
+
+    // Handle night shift crossover (if isNightShift is true or shift ends on the next day)
+    let isShiftNight = todayShift.isNightShift;
+    if (!isShiftNight && firstSlotStart && lastSlotEnd) {
+      const [sh, sm] = firstSlotStart.split(':').map(Number);
+      const [eh, em] = lastSlotEnd.split(':').map(Number);
+      if (eh * 60 + em < sh * 60 + sm) {
+        isShiftNight = true;
+      }
+    }
+    if (isShiftNight) {
+      checkOutClosesAt.setDate(checkOutClosesAt.getDate() + 1);
+    }
 
     return { checkInOpenAt, checkOutClosesAt };
   };
