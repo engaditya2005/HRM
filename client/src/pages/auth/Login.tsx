@@ -69,7 +69,7 @@ const Login = () => {
       />
 
       {/* Single form container — ONE form in DOM, responsive positioning */}
-      <div className="relative z-10 flex flex-col items-center w-full max-w-[360px] px-5 lg:px-0 lg:ml-[2%] lg:max-w-none lg:min-w-[240px] lg:[width:min(32vw,320px)]">
+      <div className="relative z-10 flex flex-col items-center w-full max-w-[360px] px-5 lg:px-0 lg:ml-[2%] lg:max-w-none lg:min-w-[240px] lg:[width:min(32vw,340px)]">
         <div className="w-full flex flex-col items-center">
           {/* Brand logo */}
           <div className="mb-5 flex flex-col items-center text-center">
@@ -88,7 +88,7 @@ const Login = () => {
 
           {/* Login Card */}
           <Card className="w-full border border-slate-200 bg-slate-900 shadow-xl">
-            <CardHeader className="pb-3 pt-5 px-5">
+            <CardHeader className="pb-3 pt-5 px-5 max-lg:pt-8 max-lg:pb-4">
               <CardTitle className="text-lg text-slate-100">
                 Welcome back
               </CardTitle>
@@ -96,7 +96,7 @@ const Login = () => {
                 Sign in to your account to continue
               </CardDescription>
             </CardHeader>
-            <CardContent className="px-5 pb-5">
+            <CardContent className="px-5 pb-5 max-lg:pb-8 max-lg:px-6">
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
                 {/* Email */}
                 <div className="space-y-1">
