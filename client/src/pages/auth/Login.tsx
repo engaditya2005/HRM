@@ -55,38 +55,42 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex bg-slate-950">
-      {/* Left Column: Login Form */}
-      <div className="w-full lg:w-[45%] xl:w-[40%] flex flex-col justify-center p-6 sm:p-12 md:p-16 relative overflow-hidden bg-[#D9D7D7]">
-        <div className="w-full max-w-md mx-auto relative z-10">
-          {/* Brand — compact centered wordmark */}
-          <div className="mb-6 flex flex-col items-center text-center">
-            <div className="mb-2 inline-flex items-center justify-center rounded-xl bg-white px-4 py-2 shadow-sm shadow-black/5 ring-1 ring-black/10">
-              <img
-                src="/logo01.PNG"
-                alt="FligoHR"
-                draggable={false}
-                className="h-9 w-auto max-h-9 max-w-[min(100%,200px)] object-contain object-center select-none sm:h-10 sm:max-h-10 sm:max-w-[220px]"
-              />
-            </div>
-            <p className="text-xs font-medium tracking-wide text-slate-500">
-              Human Resource Management
-            </p>
+    <div
+      className="min-h-screen w-full bg-cover bg-left-top bg-no-repeat flex items-center"
+      style={{ backgroundImage: "url('/login-bg.png')" }}
+    >
+      {/* Login card — overlaid on the left white area of the background image */}
+      <div className="flex flex-col items-center ml-[2%]" style={{ width: 'min(26vw, 290px)', minWidth: '240px' }}>
+        {/* Brand logo */}
+        <div className="mb-5 flex flex-col items-center text-center">
+          <div className="mb-2 inline-flex items-center justify-center rounded-xl bg-white px-4 py-2 shadow-sm shadow-black/5 ring-1 ring-black/10">
+            <img
+              src="/logo01.PNG"
+              alt="FligoHR"
+              draggable={false}
+              className="h-8 w-auto max-h-8 max-w-[180px] object-contain object-center select-none"
+            />
           </div>
+          <p className="text-xs font-medium tracking-wide text-slate-500">
+            Human Resource Management
+          </p>
+        </div>
 
-          <Card className="border-slate-800 bg-slate-900/80 backdrop-blur shadow-2xl">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-xl text-slate-100">
+        {/* Login Card */}
+        <div className="w-full">
+          <Card className="border border-slate-200 bg-slate-900 shadow-xl">
+            <CardHeader className="pb-3 pt-5 px-5">
+              <CardTitle className="text-lg text-slate-100">
                 Welcome back
               </CardTitle>
-              <CardDescription className="text-slate-400">
+              <CardDescription className="text-slate-400 text-sm">
                 Sign in to your account to continue
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <CardContent className="px-5 pb-5">
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
                 {/* Email */}
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label className="text-sm font-medium text-slate-300">
                     Email Address
                   </label>
@@ -110,7 +114,7 @@ const Login = () => {
                 </div>
 
                 {/* Password */}
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label className="text-sm font-medium text-slate-300">
                     Password
                   </label>
@@ -173,7 +177,7 @@ const Login = () => {
                 <Button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-2 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-semibold border-0 shadow-lg shadow-teal-500/20"
+                  className="w-full mt-1 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-semibold border-0 shadow-lg shadow-teal-500/20"
                 >
                   {isLoading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -184,22 +188,10 @@ const Login = () => {
             </CardContent>
           </Card>
 
-          <p className="text-center text-slate-600 text-xs mt-6">
+          <p className="text-center text-slate-500 text-xs mt-4">
             &copy; {new Date().getFullYear()} HRMPro. All rights reserved.
           </p>
         </div>
-      </div>
-
-      {/* Right Column: Premium FligoHR Banner Cover */}
-      <div className="hidden lg:flex w-[55%] xl:w-[60%] h-screen relative bg-slate-900 border-l border-slate-800">
-        <img
-          src="/login-banner.png"
-          alt="FligoHR Premium HRMS"
-          className="absolute inset-0 w-full h-full object-cover object-center"
-          draggable={false}
-        />
-        {/* Deep elegant overlay to make the image blend beautifully with the slate background */}
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/70 via-transparent to-slate-950/20 mix-blend-multiply" />
       </div>
     </div>
   );
