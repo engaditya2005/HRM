@@ -296,7 +296,9 @@ const EmployeeSelfDashboard = () => {
   // Returns { checkInOpenAt, checkOutClosesAt } as Date objects for today
   const getShiftWindow = () => {
     if (!todayShift) return null;
-    const today = format(new Date(), "yyyy-MM-dd");
+    const shiftDateStr = todayAttendance?.date 
+      ? format(new Date(todayAttendance.date), "yyyy-MM-dd")
+      : format(new Date(), "yyyy-MM-dd");
 
     let firstSlotStart: string | null = null;
     let lastSlotEnd: string | null = null;
@@ -312,8 +314,8 @@ const EmployeeSelfDashboard = () => {
 
     if (!firstSlotStart || !lastSlotEnd) return null;
 
-    const checkInOpenAt = new Date(`${today}T${firstSlotStart}`);
-    const checkOutClosesAt = new Date(`${today}T${lastSlotEnd}`);
+    const checkInOpenAt = new Date(`${shiftDateStr}T${firstSlotStart}`);
+    const checkOutClosesAt = new Date(`${shiftDateStr}T${lastSlotEnd}`);
 
     // subtract earlyCheckInAllowed minutes from check-in open time
     const earlyMins = Number(todayShift.earlyCheckInAllowed) || 0;

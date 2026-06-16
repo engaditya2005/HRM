@@ -269,10 +269,57 @@ export class AttendanceService {
   ) {
     const today = getStorageDayStart();
 
-    const attendance = await Attendance.findOne({
+    // First try to find today's attendance record
+    let attendance = await Attendance.findOne({
       employee: employeeId,
       date: today,
     });
+
+    // If today has no checked-in record, check if yesterday had an active night shift
+    if (!attendance || !attendance.checkIn) {
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+
+      const yesterdayAttendance = await Attendance.findOne({
+        employee: employeeId,
+        date: yesterday,
+      });
+
+      if (yesterdayAttendance && yesterdayAttendance.checkIn && !yesterdayAttendance.checkOut) {
+        // Let's verify if yesterday's shift was a night shift
+        const yesterdayRoster = await Roster.findOne({
+          employee: employeeId,
+          rosterDate: yesterday,
+          isDeleted: false,
+        }).populate('shift').lean();
+
+        let yesterdayShift: any = yesterdayRoster?.shift;
+        if (!yesterdayShift) {
+          const employee = await Employee.findById(employeeId).populate('workShift').lean();
+          if (employee?.workShift) {
+            if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+              yesterdayShift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+            } else if (typeof employee.workShift === 'object') {
+              yesterdayShift = employee.workShift;
+            }
+          }
+        }
+
+        if (yesterdayShift) {
+          let isNight = yesterdayShift.isNightShift;
+          if (!isNight && yesterdayShift.startTime && yesterdayShift.endTime) {
+            const [sh, sm] = yesterdayShift.startTime.split(':').map(Number);
+            const [eh, em] = yesterdayShift.endTime.split(':').map(Number);
+            if (eh * 60 + em < sh * 60 + sm) {
+              isNight = true;
+            }
+          }
+          if (isNight) {
+            attendance = yesterdayAttendance;
+          }
+        }
+      }
+    }
 
     if (!attendance) {
       throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "You haven't checked in today!");
@@ -301,7 +348,8 @@ export class AttendanceService {
       throw new AppError(HttpStatusCode.Forbidden, "Request Failed", "Web/Mobile attendance is disabled for this employee.");
     }
 
-    const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
+    // Query roster for the specific date of the resolved attendance record
+    const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: attendance.date, isDeleted: false }).lean();
 
     let shift: any = null;
     if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
@@ -649,70 +697,79 @@ export class AttendanceService {
      ============================= */
   static async autoMarkMCO(employeeId: Types.ObjectId) {
     const today = getStorageDayStart();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
 
-    const attendance = await Attendance.findOne({ employee: employeeId, date: today });
-    if (!attendance) return null;
-    if (!attendance.checkIn) return null;
-    if (attendance.checkOut) return null;
-    if (attendance.status === "MCO") return attendance;
-    if (attendance.manualStatusOverride) return null;
+    const checkRecordMCO = async (date: Date) => {
+      const attendance = await Attendance.findOne({ employee: employeeId, date: date });
+      if (!attendance) return null;
+      if (!attendance.checkIn) return null;
+      if (attendance.checkOut) return null;
+      if (attendance.status === "MCO") return attendance;
+      if (attendance.manualStatusOverride) return null;
 
-    // Get shift
-    const employee = await Employee.findById(employeeId).populate('workShift').lean();
-    const rosterForToday = await Roster.findOne({ employee: employeeId, rosterDate: today, isDeleted: false }).lean();
-    let shift: any = null;
-    if (rosterForToday?.status === "Scheduled" && rosterForToday.shift) {
-      shift = await Shift.findById(rosterForToday.shift).lean();
-    }
-    if (!shift && employee?.workShift) {
-      if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
-        shift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
-      } else if (typeof employee.workShift === 'object') {
-        shift = employee.workShift;
+      // Get shift
+      const employee = await Employee.findById(employeeId).populate('workShift').lean();
+      const rosterForDay = await Roster.findOne({ employee: employeeId, rosterDate: date, isDeleted: false }).lean();
+      let shift: any = null;
+      if (rosterForDay?.status === "Scheduled" && rosterForDay.shift) {
+        shift = await Shift.findById(rosterForDay.shift).lean();
       }
-    }
-    if (!shift) return null;
-
-    // Determine checkout close time based on shift type
-    const lateMins = shift.lateCheckOutAllowed || 0;
-    const now = getStorageNow();
-    const checkOutClosesAt = new Date(today);
-
-    if (shift.type === 'Break' && Array.isArray(shift.slots) && shift.slots.length > 0) {
-      // Break shift: use last slot's endTime
-      const lastSlot = shift.slots[shift.slots.length - 1];
-      if (!lastSlot?.endTime) return null;
-      const [eh, em] = lastSlot.endTime.split(':').map(Number);
-      checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
-    } else if (shift.endTime) {
-      // Regular shift: use shift.endTime
-      const [eh, em] = shift.endTime.split(':').map(Number);
-      checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
-    } else {
-      return null;
-    }
-
-    // Handle night shift crossover (if shift.isNightShift is true or shift ends on the next day)
-    let isShiftNight = shift.isNightShift;
-    if (!isShiftNight && shift.startTime && shift.endTime) {
-      const [sh, sm] = shift.startTime.split(':').map(Number);
-      const [eh, em] = shift.endTime.split(':').map(Number);
-      if (eh * 60 + em < sh * 60 + sm) {
-        isShiftNight = true;
+      if (!shift && employee?.workShift) {
+        if (typeof employee.workShift === 'string' && employee.workShift !== "General") {
+          shift = await Shift.findOne({ company: employee.company, name: employee.workShift, isDeleted: false }).lean();
+        } else if (typeof employee.workShift === 'object') {
+          shift = employee.workShift;
+        }
       }
-    }
-    if (isShiftNight) {
-      checkOutClosesAt.setDate(checkOutClosesAt.getDate() + 1);
-    }
+      if (!shift) return null;
 
-    if (now <= checkOutClosesAt) return null;
+      // Determine checkout close time based on shift type
+      const lateMins = shift.lateCheckOutAllowed || 0;
+      const now = getStorageNow();
+      const checkOutClosesAt = new Date(date);
 
-    const updated = await Attendance.findByIdAndUpdate(
-      attendance._id,
-      { status: "MCO" },
-      { new: true }
-    );
-    return updated;
+      if (shift.type === 'Break' && Array.isArray(shift.slots) && shift.slots.length > 0) {
+        // Break shift: use last slot's endTime
+        const lastSlot = shift.slots[shift.slots.length - 1];
+        if (!lastSlot?.endTime) return null;
+        const [eh, em] = lastSlot.endTime.split(':').map(Number);
+        checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
+      } else if (shift.endTime) {
+        // Regular shift: use shift.endTime
+        const [eh, em] = shift.endTime.split(':').map(Number);
+        checkOutClosesAt.setHours(eh, em + lateMins, 0, 0);
+      } else {
+        return null;
+      }
+
+      // Handle night shift crossover (if shift.isNightShift is true or shift ends on the next day)
+      let isShiftNight = shift.isNightShift;
+      if (!isShiftNight && shift.startTime && shift.endTime) {
+        const [sh, sm] = shift.startTime.split(':').map(Number);
+        const [eh, em] = shift.endTime.split(':').map(Number);
+        if (eh * 60 + em < sh * 60 + sm) {
+          isShiftNight = true;
+        }
+      }
+      if (isShiftNight) {
+        checkOutClosesAt.setDate(checkOutClosesAt.getDate() + 1);
+      }
+
+      if (now <= checkOutClosesAt) return null;
+
+      const updated = await Attendance.findByIdAndUpdate(
+        attendance._id,
+        { status: "MCO" },
+        { new: true }
+      );
+      return updated;
+    };
+
+    // Check yesterday's MCO first
+    await checkRecordMCO(yesterday);
+    // Then check today's MCO
+    return await checkRecordMCO(today);
   }
 
   /* =============================
@@ -720,7 +777,76 @@ export class AttendanceService {
      ============================= */
   static async getTodayAttendance(employeeId: Types.ObjectId) {
     const today = getStorageDayStart();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
 
+    // Fetch yesterday's attendance and roster/shift
+    const [yesterdayAttendance, yesterdayRoster] = await Promise.all([
+      Attendance.findOne({
+        employee: employeeId,
+        date: yesterday,
+      }).lean(),
+      Roster.findOne({
+        employee: employeeId,
+        rosterDate: yesterday,
+        isDeleted: false,
+      }).populate('shift').lean()
+    ]);
+
+    let yesterdayShiftInfo: any = yesterdayRoster?.shift;
+    if (yesterdayAttendance && yesterdayAttendance.checkIn && !yesterdayAttendance.checkOut) {
+      if (!yesterdayShiftInfo) {
+        const employee = await Employee.findById(employeeId)
+          .select("workShift company")
+          .populate("workShift")
+          .lean<{ workShift?: any; company: Types.ObjectId } | null>();
+
+        if (employee?.workShift) {
+          if (typeof employee.workShift === "string" && employee.workShift !== "General") {
+            yesterdayShiftInfo = await Shift.findOne({
+              company: employee.company,
+              name: employee.workShift,
+              isActive: true,
+              isDeleted: false,
+            }).lean();
+          } else if (typeof employee.workShift === "object" && employee.workShift !== null) {
+            yesterdayShiftInfo = employee.workShift;
+          }
+        }
+      }
+
+      if (yesterdayShiftInfo) {
+        let isNight = yesterdayShiftInfo.isNightShift;
+        if (!isNight && yesterdayShiftInfo.startTime && yesterdayShiftInfo.endTime) {
+          const [sh, sm] = yesterdayShiftInfo.startTime.split(':').map(Number);
+          const [eh, em] = yesterdayShiftInfo.endTime.split(':').map(Number);
+          if (eh * 60 + em < sh * 60 + sm) {
+            isNight = true;
+          }
+        }
+
+        if (isNight && yesterdayShiftInfo.endTime) {
+          const [eh, em] = yesterdayShiftInfo.endTime.split(':').map(Number);
+          const checkOutClosesAt = new Date(yesterday);
+          checkOutClosesAt.setDate(checkOutClosesAt.getDate() + 1); // crossover day (i.e. today)
+          checkOutClosesAt.setHours(eh, em, 0, 0);
+          const lateMins = Number(yesterdayShiftInfo.lateCheckOutAllowed) || 0;
+          checkOutClosesAt.setMinutes(checkOutClosesAt.getMinutes() + lateMins);
+
+          const now = getStorageNow();
+          if (now < checkOutClosesAt) {
+            // Yesterday's night shift checkout window is still active, return yesterday's details
+            return {
+              attendance: yesterdayAttendance,
+              shift: yesterdayShiftInfo || null,
+              rosterStatus: yesterdayRoster?.status || 'Scheduled'
+            };
+          }
+        }
+      }
+    }
+
+    // Default: return today's attendance and shift
     const [attendance, roster] = await Promise.all([
       Attendance.findOne({
         employee: employeeId,
