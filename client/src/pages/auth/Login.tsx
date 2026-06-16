@@ -69,7 +69,7 @@ const Login = () => {
       />
 
       {/* Single form container — ONE form in DOM, responsive positioning */}
-      <div className="relative z-10 flex flex-col items-center w-full max-w-[360px] px-5 lg:px-0 lg:ml-[2%] lg:max-w-none lg:min-w-[240px] lg:[width:min(26vw,290px)]">
+      <div className="relative z-10 flex flex-col items-center w-full max-w-[360px] px-5 lg:px-0 lg:ml-[2%] lg:max-w-none lg:min-w-[240px] lg:[width:min(32vw,320px)]">
         <div className="w-full flex flex-col items-center">
           {/* Brand logo */}
           <div className="mb-5 flex flex-col items-center text-center">
@@ -78,7 +78,7 @@ const Login = () => {
                 src="/logo01.PNG"
                 alt="FligoHR"
                 draggable={false}
-                className="h-8 w-auto max-h-8 max-w-[180px] object-contain object-center select-none"
+                className="h-10 w-auto max-h-10 max-w-[180px] object-contain object-center select-none"
               />
             </div>
             <p className="text-xs font-medium tracking-wide text-slate-500">
