@@ -845,11 +845,26 @@ const AttendanceList = () => {
       render: (attendance: AttendanceRecord) => {
         // If checked out normally, show actual checkout time
         if (attendance.checkOut) {
+          const inDateStr = formatIstDate(attendance.date);
+          const outDateStr = formatIstDate(attendance.checkOut);
+          const timeStr = formatIstTime(attendance.checkOut);
+          
+          let dateBadge = null;
+          if (inDateStr !== outDateStr) {
+            const shortDate = outDateStr.split(" ").slice(0, 2).join(" ");
+            dateBadge = (
+              <span className="text-[10px] bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 px-1 py-0.5 rounded font-bold mr-1 shrink-0">
+                {shortDate}
+              </span>
+            );
+          }
+
           return (
             <div className="flex items-center gap-2">
               <LogOut className="w-4 h-4 text-danger" />
-              <span className="text-slate-700 dark:text-slate-300">
-                {formatIstTime(attendance.checkOut)}
+              <span className="text-slate-700 dark:text-slate-300 flex items-center">
+                {dateBadge}
+                {timeStr}
               </span>
             </div>
           );
@@ -1363,7 +1378,23 @@ const AttendanceList = () => {
                           </td>
                           <td className="py-2.5 px-3 text-rose-500 font-medium">
                             {record.checkOut ? (
-                              formatIstTime(record.checkOut)
+                              (() => {
+                                const inDateStr = formatIstDate(record.date);
+                                const outDateStr = formatIstDate(record.checkOut);
+                                const timeStr = formatIstTime(record.checkOut);
+                                if (inDateStr !== outDateStr) {
+                                  const shortDate = outDateStr.split(" ").slice(0, 2).join(" ");
+                                  return (
+                                    <span className="flex items-center">
+                                      <span className="text-[10px] bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 px-1 py-0.5 rounded font-bold mr-1 shrink-0">
+                                        {shortDate}
+                                      </span>
+                                      {timeStr}
+                                    </span>
+                                  );
+                                }
+                                return timeStr;
+                              })()
                             ) : (
                               <span className="text-slate-400">-</span>
                             )}
