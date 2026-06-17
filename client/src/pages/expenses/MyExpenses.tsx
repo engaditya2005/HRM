@@ -30,6 +30,8 @@ interface ExpenseClaim {
   rejectionReason?: string;
   submittedAt: string;
   createdAt: string;
+  includeInPayroll?: boolean;
+  isReimbursed?: boolean;
 }
 
 const CATEGORIES = ['Travel', 'Food', 'Internet', 'Client Meeting', 'Medical', 'Other'];
@@ -61,7 +63,7 @@ const MyExpenses = () => {
   const [submitModal, setSubmitModal] = useState(false);
   const [submitting, setSubmitting]   = useState(false);
   const [form, setForm] = useState({
-    title: '', category: 'Travel', amount: '', expenseDate: '', description: '',
+    title: '', category: 'Travel', amount: '', expenseDate: '', description: '', includeInPayroll: true,
   });
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
@@ -70,7 +72,7 @@ const MyExpenses = () => {
     open: false, claim: null,
   });
   const [resubmitForm, setResubmitForm] = useState({
-    title: '', category: 'Travel', amount: '', expenseDate: '', description: '',
+    title: '', category: 'Travel', amount: '', expenseDate: '', description: '', includeInPayroll: true,
   });
   const [resubmitFile, setResubmitFile] = useState<File | null>(null);
   const resubmitFileRef = useRef<HTMLInputElement>(null);
@@ -105,12 +107,13 @@ const MyExpenses = () => {
       fd.append('amount',      form.amount);
       fd.append('expenseDate', form.expenseDate);
       fd.append('description', form.description);
+      fd.append('includeInPayroll', String(form.includeInPayroll));
       if (receiptFile) fd.append('receipt', receiptFile);
 
       await api.post('/expenses/my', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       toast.success('Expense claim submitted successfully!');
       setSubmitModal(false);
-      setForm({ title: '', category: 'Travel', amount: '', expenseDate: '', description: '' });
+      setForm({ title: '', category: 'Travel', amount: '', expenseDate: '', description: '', includeInPayroll: true });
       setReceiptFile(null);
       fetchClaims();
     } catch (err: any) {
@@ -128,6 +131,7 @@ const MyExpenses = () => {
       amount:      String(claim.amount),
       expenseDate: claim.expenseDate?.slice(0, 10),
       description: claim.description || '',
+      includeInPayroll: claim.includeInPayroll !== false,
     });
     setResubmitFile(null);
     setResubmitModal({ open: true, claim });
@@ -145,6 +149,7 @@ const MyExpenses = () => {
       fd.append('amount',      resubmitForm.amount);
       fd.append('expenseDate', resubmitForm.expenseDate);
       fd.append('description', resubmitForm.description);
+      fd.append('includeInPayroll', String(resubmitForm.includeInPayroll));
       if (resubmitFile) fd.append('receipt', resubmitFile);
 
       await api.patch(`/expenses/my/${resubmitModal.claim._id}/resubmit`, fd, {
@@ -252,6 +257,18 @@ const MyExpenses = () => {
                     <p className="font-bold text-slate-900 dark:text-slate-100 truncate">{claim.title}</p>
                     <Badge variant="primary" size="sm">{claim.category}</Badge>
                     {getStatusBadge(claim.status)}
+                    {claim.includeInPayroll !== false ? (
+                      <Badge variant="success" size="sm">
+                        With Salary
+                      </Badge>
+                    ) : (
+                      <Badge variant="info" size="sm">
+                        Direct Payout
+                      </Badge>
+                    )}
+                    {claim.isReimbursed && (
+                      <Badge variant="default" size="sm">Reimbursed</Badge>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Date: {format(new Date(claim.expenseDate), 'dd MMM yyyy')} &nbsp;·&nbsp;
@@ -333,6 +350,25 @@ const MyExpenses = () => {
             value={form.expenseDate}
             onChange={(e: any) => setForm({ ...form, expenseDate: e.target.value })}
           />
+          <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
+            <div className="space-y-0.5">
+              <label className="text-sm font-semibold text-slate-800 dark:text-slate-200">Reimburse with Salary</label>
+              <p className="text-xs text-slate-400">If ON, this expense will be processed with your monthly salary</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, includeInPayroll: !form.includeInPayroll })}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                form.includeInPayroll ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-600'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                  form.includeInPayroll ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
             <textarea
@@ -397,6 +433,25 @@ const MyExpenses = () => {
               </div>
               <Input label="Expense Date *" type="date" value={resubmitForm.expenseDate}
                 onChange={(e: any) => setResubmitForm({ ...resubmitForm, expenseDate: e.target.value })} />
+              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
+                <div className="space-y-0.5">
+                  <label className="text-sm font-semibold text-slate-800 dark:text-slate-200">Reimburse with Salary</label>
+                  <p className="text-xs text-slate-400">If ON, this expense will be processed with your monthly salary</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResubmitForm({ ...resubmitForm, includeInPayroll: !resubmitForm.includeInPayroll })}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    resubmitForm.includeInPayroll ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-600'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      resubmitForm.includeInPayroll ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
                 <textarea

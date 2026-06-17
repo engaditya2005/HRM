@@ -263,6 +263,31 @@ export class ReportsService {
       date: { $gte: start, $lte: end }
     }).lean();
 
+    // Fetch approved leaves in this range to get specific leave type codes/names
+    const approvedLeaves = await Leave.find({
+      employee: { $in: employeeIds },
+      status: "Approved",
+      startDate: { $lte: end },
+      endDate: { $gte: start }
+    }).populate("leaveType", "code name").lean();
+
+    const approvedLeavesByEmployee: Record<string, Array<{ startDate: Date; endDate: Date; code: string; name: string }>> = {};
+
+    approvedLeaves.forEach(leave => {
+      const empIdStr = leave.employee.toString();
+      if (!approvedLeavesByEmployee[empIdStr]) {
+        approvedLeavesByEmployee[empIdStr] = [];
+      }
+      const code = (leave.leaveType as any)?.code || "L";
+      const name = (leave.leaveType as any)?.name || leave.leaveTypeName || "Leave";
+      approvedLeavesByEmployee[empIdStr].push({
+        startDate: new Date(leave.startDate),
+        endDate: new Date(leave.endDate),
+        code,
+        name
+      });
+    });
+
     const attendanceMap: Record<string, Record<number, string>> = {};
 
     employees.forEach(emp => {
@@ -287,7 +312,18 @@ export class ReportsService {
         } else if (status === "MCO") {
           displayStatus = "C.OFF";
         } else if (status === "On-Leave") {
-          displayStatus = "L";
+          const empLeaves = approvedLeavesByEmployee[empIdStr] || [];
+          const matchedLeave = empLeaves.find(l => {
+            const dVal = new Date(att.date).setHours(0, 0, 0, 0);
+            const startVal = new Date(l.startDate).setHours(0, 0, 0, 0);
+            const endVal = new Date(l.endDate).setHours(0, 0, 0, 0);
+            return dVal >= startVal && dVal <= endVal;
+          });
+          if (matchedLeave) {
+            displayStatus = `L:${matchedLeave.code}:${matchedLeave.name}`;
+          } else {
+            displayStatus = "L";
+          }
         } else if (status === "Half-Day") {
           displayStatus = "HD";
         } else if (status === "Holiday") {

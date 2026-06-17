@@ -154,11 +154,12 @@ export class PayrollService {
     const perDaySalary = grossEarnings / totalWorkingDays;
     const lopDeduction = Math.round(perDaySalary * totalUnpaidDays);
 
-    // Fetch approved, unreimbursed expenses in this month
+    // Fetch approved, unreimbursed expenses in this month that are set to be included in payroll
     const approvedExpenses = await ExpenseClaim.find({
       employee: employeeId,
       status: "Approved",
       isReimbursed: false,
+      includeInPayroll: true,
       expenseDate: { $gte: payPeriodStart, $lte: payPeriodEnd }
     }).lean();
 

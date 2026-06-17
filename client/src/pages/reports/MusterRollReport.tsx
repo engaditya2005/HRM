@@ -70,7 +70,8 @@ const MusterRollReport = () => {
   }, [fetchReport]);
 
   const getStatusStyle = (status: string) => {
-    switch (status) {
+    const baseStatus = status.startsWith("L:") ? "L" : status;
+    switch (baseStatus) {
       case "P":
         return "bg-emerald-500 text-white font-bold";
       case "A":
@@ -108,7 +109,12 @@ const MusterRollReport = () => {
       item.name,
       item.department,
       item.designation,
-      ...item.dailyStatus
+      ...item.dailyStatus.map(status => {
+        if (status.startsWith("L:")) {
+          return status.split(":")[1];
+        }
+        return status;
+      })
     ]);
 
     const csvContent = [
@@ -122,6 +128,119 @@ const MusterRollReport = () => {
     const monthName = months.find(m => m.value === selectedMonth)?.fullName || "";
     link.setAttribute("href", url);
     link.setAttribute("download", `Muster_Roll_Attendance_${monthName}_${selectedYear}.csv`);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleExportExcel = () => {
+    if (data.length === 0) return;
+
+    const monthName = months.find(m => m.value === selectedMonth)?.fullName || "";
+
+    const getExcelStyle = (status: string) => {
+      const baseStatus = status.startsWith("L:") ? "L" : status;
+      switch (baseStatus) {
+        case "P":
+          return "background-color: #10b981; color: #ffffff; font-weight: bold; text-align: center;";
+        case "A":
+          return "background-color: #f43f5e; color: #ffffff; font-weight: bold; text-align: center;";
+        case "OFF":
+          return "background-color: #f59e0b; color: #ffffff; font-weight: bold; text-align: center;";
+        case "C.OFF":
+          return "background-color: #f97316; color: #ffffff; font-weight: bold; text-align: center;";
+        case "L":
+          return "background-color: #3b82f6; color: #ffffff; font-weight: bold; text-align: center;";
+        case "HD":
+          return "background-color: #06b6d4; color: #ffffff; font-weight: bold; text-align: center;";
+        case "H":
+          return "background-color: #8b5cf6; color: #ffffff; font-weight: bold; text-align: center;";
+        case "-":
+          return "background-color: #f1f5f9; color: #94a3b8; text-align: center;";
+        default:
+          return "text-align: center;";
+      }
+    };
+
+    const getStatusText = (status: string) => {
+      if (status.startsWith("L:")) {
+        const [_, code] = status.split(":");
+        return code;
+      }
+      return status;
+    };
+
+    // Construct XML/HTML Excel table
+    let html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta http-equiv="content-type" content="application/vnd.ms-excel; charset=UTF-8">
+        <!--[if gte mso 9]>
+        <xml>
+          <x:ExcelWorkbook>
+            <x:ExcelWorksheets>
+              <x:ExcelWorksheet>
+                <x:Name>Muster Roll</x:Name>
+                <x:WorksheetOptions>
+                  <x:DisplayGridlines/>
+                </x:WorksheetOptions>
+              </x:ExcelWorksheet>
+            </x:ExcelWorksheets>
+          </x:ExcelWorkbook>
+        </xml>
+        <![endif]-->
+        <style>
+          table { border-collapse: collapse; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px; font-family: Calibri, Arial, sans-serif; font-size: 10pt; }
+          th { background-color: #f1f5f9; color: #1e293b; font-weight: bold; text-align: center; }
+          .title { font-size: 14pt; font-weight: bold; color: #1e293b; text-align: left; }
+        </style>
+      </head>
+      <body>
+        <table>
+          <tr>
+            <td colspan="${daysArray.length + 5}" class="title" style="border: none;">${monthName.toUpperCase()} ${selectedYear} ATTENDANCE MUSTER ROLL REPORT</td>
+          </tr>
+          <tr></tr>
+          <tr>
+            <th>S.No.</th>
+            <th>Employee ID</th>
+            <th>Employee Name</th>
+            <th>Department</th>
+            <th>Designation</th>
+            ${daysArray.map(d => `<th>${d}</th>`).join("")}
+          </tr>
+    `;
+
+    data.forEach(item => {
+      html += `
+        <tr>
+          <td style="text-align: center; background-color: #f8fafc;">${item.sNo}</td>
+          <td style="text-align: center; background-color: #f8fafc; font-weight: 500;">${item.employeeId}</td>
+          <td style="font-weight: bold; background-color: #f8fafc;">${item.name}</td>
+          <td style="background-color: #f8fafc;">${item.department}</td>
+          <td style="background-color: #f8fafc;">${item.designation}</td>
+          ${item.dailyStatus.map(status => {
+            const style = getExcelStyle(status);
+            const text = getStatusText(status);
+            return `<td style="${style}">${text || "-"}</td>`;
+          }).join("")}
+        </tr>
+      `;
+    });
+
+    html += `
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Muster_Roll_Attendance_${monthName}_${selectedYear}.xls`);
     link.style.visibility = "hidden";
     document.body.appendChild(link);
     link.click();
@@ -155,8 +274,12 @@ const MusterRollReport = () => {
             ))}
           </select>
 
-          <Button onClick={handleExport} disabled={data.length === 0} className="flex items-center gap-2">
+          <Button onClick={handleExport} disabled={data.length === 0} variant="outline" className="flex items-center gap-2">
             <Download className="h-4 w-4" /> Export CSV
+          </Button>
+
+          <Button onClick={handleExportExcel} disabled={data.length === 0} className="flex items-center gap-2">
+            <Download className="h-4 w-4" /> Export Excel
           </Button>
         </div>
       </div>
@@ -242,13 +365,23 @@ const MusterRollReport = () => {
                     <td className="px-4 py-2.5 border-r border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {row.designation}
                     </td>
-                    {row.dailyStatus.map((status, dayIdx) => (
-                      <td key={dayIdx} className="px-1 py-1.5 border-r border-slate-200 dark:border-slate-700 text-center">
-                        <div className={`w-8 h-8 mx-auto flex items-center justify-center rounded text-[10px] shadow-sm uppercase tracking-tighter ${getStatusStyle(status)}`}>
-                          {status}
-                        </div>
-                      </td>
-                    ))}
+                    {row.dailyStatus.map((status, dayIdx) => {
+                      const isLeave = status.startsWith("L:");
+                      const displayCode = isLeave ? status.split(":")[1] : status;
+                      const leaveName = isLeave ? status.split(":")[2] : null;
+                      const tooltip = leaveName ? `${leaveName} (${displayCode})` : undefined;
+
+                      return (
+                        <td key={dayIdx} className="px-1 py-1.5 border-r border-slate-200 dark:border-slate-700 text-center">
+                          <div
+                            title={tooltip}
+                            className={`w-8 h-8 mx-auto flex items-center justify-center rounded text-[10px] shadow-sm uppercase tracking-tighter transition-all ${isLeave ? 'cursor-help font-bold' : ''} ${getStatusStyle(status)}`}
+                          >
+                            {displayCode}
+                          </div>
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))
               )}

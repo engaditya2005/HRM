@@ -39,6 +39,8 @@ interface ExpenseClaim {
   approvedBy?: { name: string; email: string };
   approvedAt?: string;
   revisionHistory?: { changedAt: string; oldStatus: string; note?: string }[];
+  includeInPayroll?: boolean;
+  isReimbursed?: boolean;
 }
 
 const SERVER_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
@@ -94,7 +96,9 @@ const ExpenseManagement = () => {
     if (!actionModal.claim) return;
     setProcessing(true);
     try {
-      await api.patch(`/expenses/${actionModal.claim._id}/approve`);
+      await api.patch(`/expenses/${actionModal.claim._id}/approve`, {
+        includeInPayroll: actionModal.claim.includeInPayroll !== false
+      });
       toast.success('Expense claim approved!');
       setActionModal({ open: false, action: 'approve', claim: null });
       fetchClaims();
@@ -123,6 +127,18 @@ const ExpenseManagement = () => {
       toast.error(err?.response?.data?.message || 'Failed to reject claim');
     } finally {
       setProcessing(false);
+    }
+  };
+
+  /* ─── Pay Direct ─── */
+  const handlePayDirect = async (claimId: string) => {
+    if (!window.confirm('Are you sure you want to mark this claim as paid directly? This will exclude it from payroll.')) return;
+    try {
+      await api.patch(`/expenses/${claimId}/pay-direct`);
+      toast.success('Marked as paid directly!');
+      fetchClaims();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to mark as paid');
     }
   };
 
@@ -228,6 +244,18 @@ const ExpenseManagement = () => {
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{claim.title}</p>
                       <Badge variant="info" size="sm">{claim.category}</Badge>
                       {getStatusBadge(claim.status)}
+                      {claim.includeInPayroll !== false ? (
+                        <Badge variant="success" size="sm">
+                          With Salary
+                        </Badge>
+                      ) : (
+                        <Badge variant="info" size="sm">
+                          Direct Payout
+                        </Badge>
+                      )}
+                      {claim.isReimbursed && (
+                        <Badge variant="default" size="sm">Reimbursed</Badge>
+                      )}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Expense Date: {format(new Date(claim.expenseDate), 'dd MMM yyyy')} &nbsp;·&nbsp;
@@ -262,6 +290,16 @@ const ExpenseManagement = () => {
                     >
                       Details
                     </Button>
+                    {/* Pay direct for approved but unpaid */}
+                    {claim.status === 'Approved' && !claim.isReimbursed && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handlePayDirect(claim._id)}
+                      >
+                        Pay Direct
+                      </Button>
+                    )}
                     {/* Approve / Reject (only for pending) */}
                     {claim.status === 'Pending' && (
                       <>
@@ -307,6 +345,8 @@ const ExpenseManagement = () => {
                 ['Amount',       `₹${detailModal.claim.amount.toLocaleString('en-IN')}`],
                 ['Expense Date', format(new Date(detailModal.claim.expenseDate), 'dd MMM yyyy')],
                 ['Status',       detailModal.claim.status],
+                ['Payout Mode',  detailModal.claim.includeInPayroll !== false ? 'With Salary' : 'Direct Payout'],
+                ['Reimbursed',   detailModal.claim.isReimbursed ? 'Yes' : 'No'],
                 ['Submitted',    format(new Date(detailModal.claim.submittedAt || detailModal.claim.createdAt), 'dd MMM yyyy')],
               ].map(([label, value]) => (
                 <div key={label} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800">
@@ -404,9 +444,41 @@ const ExpenseManagement = () => {
             </div>
 
             {actionModal.action === 'approve' ? (
-              <p className="text-sm text-slate-500">
-                Are you sure you want to approve this expense claim? This will mark it for reimbursement in the next payroll cycle.
-              </p>
+              <div className="space-y-4">
+                <p className="text-sm text-slate-500">
+                  Are you sure you want to approve this expense claim?
+                </p>
+                <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
+                  <div className="space-y-0.5">
+                    <label className="text-sm font-semibold text-slate-800 dark:text-slate-200">Reimburse with Salary</label>
+                    <p className="text-xs text-slate-400">Include in next payroll cycle</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionModal(prev => {
+                        if (!prev.claim) return prev;
+                        return {
+                          ...prev,
+                          claim: {
+                            ...prev.claim,
+                            includeInPayroll: prev.claim.includeInPayroll === false ? true : false
+                          }
+                        };
+                      });
+                    }}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      actionModal.claim.includeInPayroll !== false ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        actionModal.claim.includeInPayroll !== false ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
             ) : (
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">

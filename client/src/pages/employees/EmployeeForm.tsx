@@ -86,7 +86,7 @@ const EmployeeFormPage = () => {
       employmentType: 'Full-Time',
       gender: 'Male',
       geofenceEnabled: true,
-      probationPeriod: '3 months',
+      probationPeriod: ''
     },
   });
 
@@ -135,7 +135,7 @@ const EmployeeFormPage = () => {
       designation: getEntityId(employee.designation),
       branch: getEntityId(employee.branch),
       geofenceEnabled,
-      probationPeriod: (employee as any).probationPeriod || '3 months',
+      probationPeriod: (employee as any).probationPeriod || '',
     });
   }, [employeeByIdQuery.data, employeeByIdQuery.isError, isEditing, navigate, reset]);
 

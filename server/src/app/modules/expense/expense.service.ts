@@ -70,6 +70,9 @@ export class ExpenseService {
     if (payload.receiptOriginalName) claim.receiptOriginalName = payload.receiptOriginalName;
     if (payload.expenseDate)         claim.expenseDate         = payload.expenseDate;
     if (payload.category)            claim.category            = payload.category;
+    if (payload.includeInPayroll !== undefined) {
+      claim.includeInPayroll = payload.includeInPayroll;
+    }
 
     // Reset for re-review
     claim.status          = "Pending";
@@ -153,7 +156,7 @@ export class ExpenseService {
   /* =============================
           APPROVE CLAIM
      ============================= */
-  static async approveClaim(claimId: string, approvedBy: Types.ObjectId) {
+  static async approveClaim(claimId: string, approvedBy: Types.ObjectId, includeInPayroll?: boolean) {
     const claim = await ExpenseClaim.findById(claimId);
 
     if (!claim) {
@@ -174,6 +177,9 @@ export class ExpenseService {
     claim.status     = "Approved";
     claim.approvedBy = approvedBy;
     claim.approvedAt = new Date();
+    if (includeInPayroll !== undefined) {
+      claim.includeInPayroll = includeInPayroll;
+    }
 
     await claim.save();
     return claim;
@@ -260,5 +266,42 @@ export class ExpenseService {
         reimbursementPayroll: payrollId,
       }
     );
+  }
+
+  /* =============================
+     MARK CLAIM AS PAID DIRECTLY
+     (Outside payroll)
+     ============================= */
+  static async markAsPaidDirectly(claimId: string, approvedBy: Types.ObjectId) {
+    const claim = await ExpenseClaim.findById(claimId);
+
+    if (!claim) {
+      throw new AppError(
+        HttpStatusCode.NotFound,
+        "Not Found",
+        "Expense claim not found"
+      );
+    }
+
+    if (claim.status !== "Approved") {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Bad Request",
+        "Only approved claims can be marked as paid"
+      );
+    }
+
+    if (claim.isReimbursed) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Bad Request",
+        "Expense claim is already reimbursed"
+      );
+    }
+
+    claim.isReimbursed = true;
+    claim.includeInPayroll = false;
+    await claim.save();
+    return claim;
   }
 }

@@ -166,7 +166,8 @@ export class ExpenseController {
   static approveClaim = catchAsync(async (req, res) => {
     const claim = await ExpenseService.approveClaim(
       req.params.id as string,
-      res.locals.user._id
+      res.locals.user._id,
+      req.body?.includeInPayroll
     );
 
     sendResponse(res, {
@@ -217,6 +218,23 @@ export class ExpenseController {
       success: true,
       message: "Pending expense count fetched",
       data: { count },
+    });
+  });
+
+  /* =============================
+     ADMIN/HR: Mark Claim as Paid Directly
+     ============================= */
+  static markAsPaidDirectly = catchAsync(async (req, res) => {
+    const claim = await ExpenseService.markAsPaidDirectly(
+      req.params.id as string,
+      res.locals.user._id
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Expense claim marked as paid directly",
+      data: claim,
     });
   });
 }

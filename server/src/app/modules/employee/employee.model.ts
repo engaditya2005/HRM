@@ -167,7 +167,7 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       default: "full-time",
     },
     probationEndDate: { type: Date },
-    probationPeriod: { type: String, default: "3 months" },
+    probationPeriod: { type: String, default: null },
 
     salary: {
       type: salarySubSchema,

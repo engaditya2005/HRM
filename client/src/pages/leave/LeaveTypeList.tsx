@@ -594,17 +594,19 @@ const LeaveTypeList = () => {
             {...register('status')}
           />
 
-          <div className="flex items-center gap-3 py-2">
-            <input
-              type="checkbox"
-              id="isCompOff"
-              className="w-4 h-4 rounded border-slate-300 text-primary cursor-pointer"
-              {...register('isCompOff')}
-            />
-            <label htmlFor="isCompOff" className="text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-              Is Comp-Off Leave?
-            </label>
-          </div>
+          {['Comp-Off', ''].includes(selectedTemplate) && (
+            <div className="flex items-center gap-3 py-2">
+              <input
+                type="checkbox"
+                id="isCompOff"
+                className="w-4 h-4 rounded border-slate-300 text-primary cursor-pointer"
+                {...register('isCompOff')}
+              />
+              <label htmlFor="isCompOff" className="text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                Is Comp-Off Leave?
+              </label>
+            </div>
+          )}
 
           {!isCompOffValue && (
             <div className="pt-4 border-t border-slate-200 dark:border-slate-700">

@@ -34,13 +34,12 @@ export const OfferLetterModal = ({
     email: "",
     ctc: "",
     employmentType: "",
-    probationPeriod: "3 months",
+    probationPeriod: "",
     offerValidity: "7 days",
     greetingLine: "We are pleased to extend this offer of employment to you at",
     closingLine: "We look forward to welcoming you to our family. Should you have any questions, please feel free to reach out to the HR department.",
     terms: [
       "This offer is contingent upon successful completion of background verification and submission of all required documents.",
-      "The first {probationPeriod} shall be considered a probationary period, during which your performance will be reviewed.",
       "You will be entitled to leaves and benefits as per company policy in effect from time to time.",
       "This offer letter is valid for {offerValidity} from the date of issuance. Please sign and return a copy as acceptance.",
       "The employment is subject to the terms outlined in the formal Employment Agreement provided on or before your joining date.",
@@ -73,7 +72,7 @@ export const OfferLetterModal = ({
       email: emp.email || "",
       ctc: emp.ctc ? `₹${Number(emp.ctc).toLocaleString("en-IN")} per annum` : "",
       employmentType: emp.employmentType || "Full-Time",
-      probationPeriod: emp.probationPeriod || prev.probationPeriod || "3 months",
+      probationPeriod: emp.probationPeriod || "",
     }));
   }, [employee, propCompanyName]);
 
@@ -233,7 +232,15 @@ export const OfferLetterModal = ({
                 ["CTC (Annual)", "ctc"],
                 ["Employment Type", "employmentType"],
                 ["Probation Period", "probationPeriod"],
-              ].map(([label, fieldKey]) => (
+              ]
+                .filter(([, fieldKey]) => {
+                  // Hide CTC row if value is empty
+                  if (fieldKey === "ctc" && !fields.ctc) return false;
+                  // Hide Probation Period row if value is empty
+                  if (fieldKey === "probationPeriod" && !fields.probationPeriod) return false;
+                  return true;
+                })
+                .map(([label, fieldKey]) => (
                 <tr key={label}>
                   <td className="border border-slate-300 px-3 py-2 font-semibold bg-blue-50 text-blue-900 w-2/5">{label}</td>
                   <td className="border border-slate-300 px-3 py-2">
@@ -249,6 +256,21 @@ export const OfferLetterModal = ({
             Terms & Conditions
           </div>
           <ul className="list-disc ml-5 space-y-1 text-sm">
+            {/* Conditionally add probation period term only if probation is set */}
+            {fields.probationPeriod && (
+              <li>
+                {editMode ? (
+                  <textarea
+                    value={`The first ${fields.probationPeriod} shall be considered a probationary period, during which your performance will be reviewed.`}
+                    readOnly
+                    className="border border-blue-300 rounded px-1 py-0.5 text-sm w-full resize-none focus:outline-none focus:ring-1 focus:ring-blue-400 bg-blue-50"
+                    rows={2}
+                  />
+                ) : (
+                  `The first ${fields.probationPeriod} shall be considered a probationary period, during which your performance will be reviewed.`
+                )}
+              </li>
+            )}
             {fields.terms.map((term, i) => (
               <li key={i}>
                 {editMode ? (

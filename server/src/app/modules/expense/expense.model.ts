@@ -26,6 +26,7 @@ export interface IExpenseClaim extends Document {
   // Payroll integration
   isReimbursed: boolean;
   reimbursementPayroll?: mongoose.Types.ObjectId;
+  includeInPayroll: boolean;
 
   submittedAt: Date;
 
@@ -107,6 +108,10 @@ const expenseSchema = new Schema<IExpenseClaim>(
     reimbursementPayroll: {
       type: Schema.Types.ObjectId,
       ref: "Payroll",
+    },
+    includeInPayroll: {
+      type: Boolean,
+      default: true,
     },
 
     submittedAt: {

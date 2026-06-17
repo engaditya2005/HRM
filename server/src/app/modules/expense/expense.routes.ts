@@ -142,5 +142,15 @@ export function createExpenseRoutes(_cache: CacheService): Router {
     ExpenseController.rejectClaim
   );
 
+  /**
+   * PATCH /api/expenses/:id/pay-direct
+   * HR/Admin marks the claim as paid directly
+   */
+  router.patch(
+    "/:id/pay-direct",
+    adminOrHR,
+    ExpenseController.markAsPaidDirectly
+  );
+
   return router;
 }
