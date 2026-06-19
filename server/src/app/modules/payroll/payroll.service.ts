@@ -119,12 +119,12 @@ export class PayrollService {
       const monthlyCTC = employee.ctc / 12;
 
       // Extract structure values (HRA, DA, Special treated as fixed Rupees)
-      const hraFixed        = structure?.hraPercent             ?? 6000;
-      const daFixed         = structure?.daPercent              ?? 1500;
-      const specialFixed    = structure?.specialAllowancePercent ?? 2250;
-      const conveyance      = structure?.conveyanceAllowance     ?? 1600;
-      const medical         = structure?.medicalAllowance        ?? 1250;
-      const otherAllowances = structure?.otherAllowances         ?? 0;
+      const hraFixed = structure?.hraPercent ?? 6000;
+      const daFixed = structure?.daPercent ?? 1500;
+      const specialFixed = structure?.specialAllowancePercent ?? 2250;
+      const conveyance = structure?.conveyanceAllowance ?? 1600;
+      const medical = structure?.medicalAllowance ?? 1250;
+      const otherAllowances = structure?.otherAllowances ?? 0;
 
       const totalFixed = conveyance + medical + otherAllowances + hraFixed + daFixed + specialFixed;
 
@@ -423,6 +423,67 @@ export class PayrollService {
   }
 
   /* =============================
+          BULK APPROVE PAYROLLS
+     ============================= */
+  static async bulkApprovePayrolls(ids: (string | Types.ObjectId)[], approvedBy: Types.ObjectId, companyId: Types.ObjectId) {
+    const objectIds = ids.map(id => new Types.ObjectId(id.toString()));
+    const result = await Payroll.updateMany(
+      {
+        _id: { $in: objectIds },
+        company: companyId,
+        paymentStatus: { $ne: "Paid" }
+      },
+      {
+        paymentStatus: "Processing",
+        approvedBy,
+        approvedAt: new Date(),
+      }
+    );
+    return result;
+  }
+
+  /* =============================
+          BULK DELETE PAYROLLS
+     ============================= */
+  static async bulkDeletePayrolls(ids: (string | Types.ObjectId)[], companyId: Types.ObjectId) {
+    const objectIds = ids.map(id => new Types.ObjectId(id.toString()));
+    const result = await Payroll.deleteMany({
+      _id: { $in: objectIds },
+      company: companyId,
+      paymentStatus: { $ne: "Paid" }
+    });
+    return result;
+  }
+
+  /* =============================
+          BULK MARK AS PAID
+     ============================= */
+  static async bulkMarkAsPaid(
+    ids: (string | Types.ObjectId)[],
+    paymentDetails: {
+      paymentMethod: string;
+      transactionId?: string;
+    },
+    companyId: Types.ObjectId
+  ) {
+    const objectIds = ids.map(id => new Types.ObjectId(id.toString()));
+    const result = await Payroll.updateMany(
+      {
+        _id: { $in: objectIds },
+        company: companyId,
+        paymentStatus: { $ne: "Paid" }
+      },
+      {
+        paymentStatus: "Paid",
+        paymentMethod: paymentDetails.paymentMethod,
+        paymentDate: new Date(),
+        transactionId: paymentDetails.transactionId,
+      }
+    );
+    return result;
+  }
+
+  /* =============================
           GET EMPLOYEE PAYSLIPS
      ============================= */
   static async getEmployeePayslips(
@@ -436,7 +497,12 @@ export class PayrollService {
     }
 
     const payslips = await Payroll.find(filter)
-      .select("month year netSalary paymentStatus paymentDate")
+      .select(
+        "month year netSalary paymentStatus paymentDate " +
+        "basicSalary hra da conveyanceAllowance medicalAllowance specialAllowance otherAllowances overtime bonus incentive grossEarnings " +
+        "pf esi professionalTax tds loanDeduction advanceDeduction otherDeductions totalDeductions " +
+        "expenseReimbursement totalWorkingDays daysWorked lop paidLeaves holidays"
+      )
       .sort({ year: -1, month: -1 })
       .lean();
 
@@ -546,11 +612,11 @@ export class PayrollService {
     return results;
   }
 
-  static async exportPayrollsToCSV(filter: Record<string, any>) {
+  static async exportPayrollsToCSV(filter: Record<string, any>, bankFormat?: string) {
     const payrolls = await Payroll.find(filter)
       .populate({
         path: "employee",
-        select: "employeeId firstName lastName bankName accountNumber ifscCode department designation",
+        select: "employeeId firstName lastName bankName accountNumber ifscCode department designation email",
         populate: [
           { path: "department", select: "name" },
           { path: "designation", select: "title" }
@@ -558,79 +624,277 @@ export class PayrollService {
       })
       .lean();
 
-    const headers = [
-      "Employee ID",
-      "Employee Name",
-      "Department",
-      "Designation",
-      "Bank Name",
-      "Account Number",
-      "IFSC Code",
-      "Month",
-      "Year",
-      "Basic Salary",
-      "HRA",
-      "DA",
-      "Conveyance Allowance",
-      "Medical Allowance",
-      "Special Allowance",
-      "Other Allowances",
-      "Overtime",
-      "Bonus",
-      "Incentive",
-      "Gross Earnings",
-      "PF",
-      "ESI",
-      "Professional Tax",
-      "TDS",
-      "LOP/Other Deductions",
-      "Reimbursements",
-      "Total Deductions",
-      "Net Salary",
-      "Status"
-    ];
+    let headers: string[] = [];
+    let rows: any[][] = [];
+
+    const formatString = (val: any) => {
+      const str = String(val ?? "").trim();
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    if (bankFormat === "HDFC") {
+      headers = [
+        "Beneficiary Account No",
+        "Beneficiary Name",
+        "Amount",
+        "IFSC Code",
+        "Email ID"
+      ];
+      rows = payrolls.map(p => {
+        const emp = (p.employee || {}) as any;
+        const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+        return [
+          formatString(p.accountNumber || emp.accountNumber || ""),
+          formatString(empName),
+          p.netSalary || 0,
+          formatString(emp.ifscCode || ""),
+          formatString(emp.email || "")
+        ];
+      });
+    } else if (bankFormat === "ICICI") {
+      headers = [
+        "Beneficiary Account No",
+        "Beneficiary Name",
+        "IFSC Code",
+        "Transaction Amount",
+        "Remarks"
+      ];
+      rows = payrolls.map(p => {
+        const emp = (p.employee || {}) as any;
+        const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+        return [
+          formatString(p.accountNumber || emp.accountNumber || ""),
+          formatString(empName),
+          formatString(emp.ifscCode || ""),
+          p.netSalary || 0,
+          formatString(`Salary for ${p.month}/${p.year}`)
+        ];
+      });
+    } else if (bankFormat === "SBI") {
+      headers = [
+        "Beneficiary Account Number",
+        "Amount",
+        "Beneficiary Name",
+        "IFSC Code",
+        "Remarks"
+      ];
+      rows = payrolls.map(p => {
+        const emp = (p.employee || {}) as any;
+        const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+        return [
+          formatString(p.accountNumber || emp.accountNumber || ""),
+          p.netSalary || 0,
+          formatString(empName),
+          formatString(emp.ifscCode || ""),
+          formatString(`Salary for ${p.month}/${p.year}`)
+        ];
+      });
+    } else if (bankFormat === "AXIS") {
+      headers = [
+        "Beneficiary Account No",
+        "Beneficiary Name",
+        "IFSC Code",
+        "Amount",
+        "Remarks"
+      ];
+      rows = payrolls.map(p => {
+        const emp = (p.employee || {}) as any;
+        const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+        return [
+          formatString(p.accountNumber || emp.accountNumber || ""),
+          formatString(empName),
+          formatString(emp.ifscCode || ""),
+          p.netSalary || 0,
+          formatString(`Salary for ${p.month}/${p.year}`)
+        ];
+      });
+    } else {
+      // Standard Format
+      headers = [
+        "Employee ID",
+        "Employee Name",
+        "Department",
+        "Designation",
+        "Bank Name",
+        "Account Number",
+        "IFSC Code",
+        "Month",
+        "Year",
+        "Basic Salary",
+        "HRA",
+        "DA",
+        "Conveyance Allowance",
+        "Medical Allowance",
+        "Special Allowance",
+        "Other Allowances",
+        "Overtime",
+        "Bonus",
+        "Incentive",
+        "Gross Earnings",
+        "PF",
+        "ESI",
+        "Professional Tax",
+        "TDS",
+        "LOP/Other Deductions",
+        "Reimbursements",
+        "Total Deductions",
+        "Net Salary",
+        "Status"
+      ];
+      rows = payrolls.map(p => {
+        const emp = (p.employee || {}) as any;
+        const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+        const dept = emp.department?.name || "";
+        const desig = emp.designation?.title || "";
+        return [
+          formatString(emp.employeeId || ""),
+          formatString(empName),
+          formatString(dept),
+          formatString(desig),
+          formatString(p.bankName || emp.bankName || ""),
+          formatString(p.accountNumber || emp.accountNumber || ""),
+          formatString(emp.ifscCode || ""),
+          p.month,
+          p.year,
+          p.basicSalary || 0,
+          p.hra || 0,
+          p.da || 0,
+          p.conveyanceAllowance || 0,
+          p.medicalAllowance || 0,
+          p.specialAllowance || 0,
+          p.otherAllowances || 0,
+          p.overtime || 0,
+          p.bonus || 0,
+          p.incentive || 0,
+          p.grossEarnings || 0,
+          p.pf || 0,
+          p.esi || 0,
+          p.professionalTax || 0,
+          p.tds || 0,
+          p.otherDeductions || 0,
+          p.expenseReimbursement || 0,
+          p.totalDeductions || 0,
+          p.netSalary || 0,
+          formatString(p.paymentStatus || "Pending")
+        ];
+      });
+    }
 
     let csvContent = headers.join(",") + "\n";
+    for (const r of rows) {
+      csvContent += r.join(",") + "\n";
+    }
 
-    for (const p of payrolls) {
+    return csvContent;
+  }
+
+  /* =============================
+          EXPORT PF ECR REPORT
+     ============================= */
+  static async exportPfEcrReport(filter: Record<string, any>) {
+    // Only fetch payrolls where employee actually has PF deduction (pf > 0)
+    const pfFilter = { ...filter, pf: { $gt: 0 } };
+    const payrolls = await Payroll.find(pfFilter)
+      .populate("employee", "firstName lastName employeeId uanNumber")
+      .lean();
+
+    const rows = payrolls.map(p => {
       const emp = (p.employee || {}) as any;
       const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
-      const dept = emp.department?.name || "";
-      const desig = emp.designation?.title || "";
+      const uan = emp.uanNumber || "";
 
-      const row = [
-        `"${emp.employeeId || ""}"`,
-        `"${empName.replace(/"/g, '""')}"`,
-        `"${dept.replace(/"/g, '""')}"`,
-        `"${desig.replace(/"/g, '""')}"`,
-        `"${(p.bankName || emp.bankName || "").replace(/"/g, '""')}"`,
-        `"${p.accountNumber || emp.accountNumber || ""}"`,
-        `"${(emp.ifscCode || "").replace(/"/g, '""')}"`,
-        p.month,
-        p.year,
-        p.basicSalary || 0,
-        p.hra || 0,
-        p.da || 0,
-        p.conveyanceAllowance || 0,
-        p.medicalAllowance || 0,
-        p.specialAllowance || 0,
-        p.otherAllowances || 0,
-        p.overtime || 0,
-        p.bonus || 0,
-        p.incentive || 0,
-        p.grossEarnings || 0,
-        p.pf || 0,
-        p.esi || 0,
-        p.professionalTax || 0,
-        p.tds || 0,
-        p.otherDeductions || 0,
-        p.expenseReimbursement || 0,
-        p.totalDeductions || 0,
-        p.netSalary || 0,
-        p.paymentStatus || "Pending"
+      // Wages
+      const grossWages = Math.round(p.grossEarnings || 0);
+      const epfWages = Math.round(p.basicSalary || 0); // Usually Basic + DA
+      // EPS/EDLI Wages are capped at 15000 in standard rules
+      const epsWages = epfWages > 15000 ? 15000 : epfWages;
+      const edliWages = epsWages;
+
+      // Contributions
+      // Employee Share (12% of EPF Wages)
+      const epfContriRemitted = Math.round(p.pf || 0);
+      
+      // Employer Pension Share (8.33% of EPS Wages)
+      const epsContriRemitted = Math.round(epsWages * 0.0833);
+      
+      // Employer EPF Share (12% - 8.33% = 3.67% of EPF Wages)
+      const epfEpsDiffRemitted = epfContriRemitted - epsContriRemitted;
+
+      // NCP Days (Loss of Pay days)
+      const ncpDays = p.lop || 0;
+
+      return [
+        uan,
+        empName,
+        grossWages,
+        epfWages,
+        epsWages,
+        edliWages,
+        epfContriRemitted,
+        epsContriRemitted,
+        epfEpsDiffRemitted,
+        ncpDays,
+        0 // Refund of Advances (Default 0)
       ];
+    });
 
-      csvContent += row.join(",") + "\n";
+    // EPFO Unified Portal requires a text file with '#~#' separator and NO headers
+    let txtContent = "";
+    for (const r of rows) {
+      txtContent += r.join("#~#") + "\n";
+    }
+
+    return txtContent;
+  }
+
+  /* =============================
+          EXPORT ESIC REPORT
+     ============================= */
+  static async exportEsicReport(filter: Record<string, any>) {
+    // Only fetch payrolls where employee actually has ESI deduction (esi > 0)
+    const esiFilter = { ...filter, esi: { $gt: 0 } };
+    const payrolls = await Payroll.find(esiFilter)
+      .populate("employee", "firstName lastName employeeId esicNumber")
+      .lean();
+
+    const headers = [
+      "IP Number",
+      "IP Name",
+      "No of Days for which wages paid/payable",
+      "Total Monthly Wages",
+      "Reason Code for Zero working days",
+      "Last Working Day"
+    ];
+
+    const rows = payrolls.map(p => {
+      const emp = (p.employee || {}) as any;
+      const empName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+      const ipNumber = emp.esicNumber || "";
+
+      // ESIC considers total days for which wages are paid
+      const daysPaid = (p.totalWorkingDays || 0) - (p.lop || 0);
+      
+      // ESIC Monthly wages is typically gross earnings
+      const totalWages = Math.round(p.grossEarnings || 0);
+
+      let reasonCode = "";
+      if (daysPaid === 0) {
+        reasonCode = "2"; 
+      }
+
+      return [
+        ipNumber,
+        empName,
+        daysPaid > 0 ? daysPaid : 0,
+        totalWages,
+        reasonCode,
+        "" 
+      ];
+    });
+
+    let csvContent = headers.join(",") + "\n";
+    for (const r of rows) {
+      csvContent += r.join(",") + "\n";
     }
 
     return csvContent;

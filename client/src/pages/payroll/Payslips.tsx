@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Eye, FileText, IndianRupee, Calendar } from 'lucide-react';
+import { Eye, FileText, IndianRupee, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Select, Modal } from '../../components/ui';
 import type { Payroll } from '../../types';
@@ -55,19 +55,7 @@ export default function Payslips() {
 
   useEffect(() => { fetch(); }, [fetch]);
 
-  const handleDownload = async (p: Payroll) => {
-    const tid = toast.loading('Generating PDF…');
-    try {
-      const res = await api.get(`/payroll/${p._id}/payslip`, { responseType: 'blob' });
-      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Payslip_${MONTHS[p.month - 1]?.label}_${p.year}.pdf`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast.success('Downloaded!', { id: tid });
-    } catch { toast.error('Failed to download', { id: tid }); }
-  };
+
 
   const totalNet = payslips.reduce((s, p) => s + p.netSalary, 0);
   const paidCount = payslips.filter(p => p.paymentStatus === 'Paid').length;
@@ -163,12 +151,6 @@ export default function Payslips() {
                     >
                       <Eye className="w-4 h-4" /> View
                     </button>
-                    <button
-                      onClick={() => handleDownload(p)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm hover:opacity-90 transition-opacity font-semibold"
-                    >
-                      <Download className="w-4 h-4" /> PDF
-                    </button>
                   </div>
                 </div>
               </Card>
@@ -202,7 +184,7 @@ export default function Payslips() {
                   </div>
                 ))}
                 <div className="flex justify-between font-bold pt-2 border-t border-border text-emerald-500">
-                  <span>Gross</span><span>{fmt(selected.grossEarnings ?? selected.grossSalary ?? 0)}</span>
+                  <span>Gross</span><span>{fmt(selected.grossEarnings ?? 0)}</span>
                 </div>
                 {selected.expenseReimbursement ? (
                   <div className="flex justify-between font-semibold text-emerald-600">
@@ -220,7 +202,7 @@ export default function Payslips() {
                   </div>
                 ))}
                 <div className="flex justify-between font-bold pt-2 border-t border-border text-red-500">
-                  <span>Total</span><span>-{fmt(selected.totalDeductions)}</span>
+                  <span>Total</span><span>-{fmt(selected.totalDeductions ?? 0)}</span>
                 </div>
               </div>
             </div>
@@ -244,9 +226,6 @@ export default function Payslips() {
               </div>
             )}
             <div className="flex justify-end gap-3 pt-2 border-t border-border">
-              <Button variant="outline" onClick={() => handleDownload(selected)}>
-                <Download className="w-4 h-4 mr-2" /> Download PDF
-              </Button>
               <Button onClick={() => { setViewModal(false); setSelected(null); }}>Close</Button>
             </div>
           </div>

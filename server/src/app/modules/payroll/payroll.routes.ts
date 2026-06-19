@@ -19,21 +19,21 @@ export function createPayrollRoutes(_cache: CacheService): Router {
 // Create salary structure
 router.post(
   "/salary-structure",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   SalaryStructureController.create
 );
 
 // Get all salary structures
 router.get(
   "/salary-structure",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   SalaryStructureController.getAll
 );
 
 // Get salary structure by ID
 router.get(
   "/salary-structure/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -49,7 +49,7 @@ router.get(
 // Update salary structure
 router.put(
   "/salary-structure/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -65,7 +65,7 @@ router.put(
 // Delete salary structure
 router.delete(
   "/salary-structure/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -92,7 +92,7 @@ router.get("/my", PayrollController.getMyPayslips);
 // Generate single payroll
 router.post(
   "/generate",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   checkPermission("PAYROLL_GENERATE"),
   validateRequest(
     z.object({
@@ -112,7 +112,7 @@ router.post(
 // Bulk generate payroll
 router.post(
   "/bulk-generate",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   checkPermission("PAYROLL_GENERATE"),
   validateRequest(
     z.object({
@@ -130,22 +130,54 @@ router.post(
 // Get payroll summary
 router.get(
   "/summary",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   PayrollController.getPayrollSummary
 );
 
 // Export payroll to CSV
 router.get(
   "/export",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   checkPermission("PAYROLL_VIEW"),
   PayrollController.exportPayrollToCSV
+);
+
+// Download PF ECR Report
+router.get(
+  "/reports/pf-ecr",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
+  checkPermission("PAYROLL_VIEW"),
+  validateRequest(
+    z.object({
+      query: z.object({
+        month: z.string().regex(/^\d+$/).transform(Number),
+        year: z.string().regex(/^\d+$/).transform(Number),
+      }),
+    })
+  ),
+  PayrollController.exportPfEcrReport
+);
+
+// Download ESIC Report
+router.get(
+  "/reports/esic",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
+  checkPermission("PAYROLL_VIEW"),
+  validateRequest(
+    z.object({
+      query: z.object({
+        month: z.string().regex(/^\d+$/).transform(Number),
+        year: z.string().regex(/^\d+$/).transform(Number),
+      }),
+    })
+  ),
+  PayrollController.exportEsicReport
 );
 
 // Get all payrolls
 router.get(
   "/",
-  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   checkPermission("PAYROLL_VIEW"),
   PayrollController.getAllPayrolls
 );
@@ -184,7 +216,7 @@ router.get(
 // Update payroll
 router.put(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   checkPermission("PAYROLL_UPDATE"),
   validateRequest(
     z.object({
@@ -201,7 +233,7 @@ router.put(
 // Approve payroll
 router.patch(
   "/:id/approve",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -217,7 +249,7 @@ router.patch(
 // Mark as paid
 router.patch(
   "/:id/paid",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -237,7 +269,7 @@ router.patch(
 // Delete payroll
 router.delete(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({
@@ -248,6 +280,62 @@ router.delete(
     })
   ),
   PayrollController.deletePayroll
+);
+
+// Bulk Approve
+router.post(
+  "/bulk-approve",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      body: z.object({
+        ids: z.array(
+          z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+            message: "Invalid payroll ID",
+          })
+        ).min(1, "At least one payroll ID is required"),
+      }),
+    })
+  ),
+  PayrollController.bulkApprovePayrolls
+);
+
+// Bulk Delete
+router.post(
+  "/bulk-delete",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      body: z.object({
+        ids: z.array(
+          z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+            message: "Invalid payroll ID",
+          })
+        ).min(1, "At least one payroll ID is required"),
+      }),
+    })
+  ),
+  PayrollController.bulkDeletePayrolls
+);
+
+// Bulk Mark as Paid
+router.post(
+  "/bulk-paid",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      body: z.object({
+        ids: z.array(
+          z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+            message: "Invalid payroll ID",
+          })
+        ).min(1, "At least one payroll ID is required"),
+        paymentMethod: z.enum(["Bank Transfer", "Cash", "Cheque"]),
+        transactionId: z.string().optional(),
+      }),
+    })
+  ),
+  PayrollController.bulkMarkAsPaid
 );
 
   return router;

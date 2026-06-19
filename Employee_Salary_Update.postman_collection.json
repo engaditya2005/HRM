@@ -1,0 +1,98 @@
+{
+	"info": {
+		"_postman_id": "8a0c2174-8d9b-4395-8e7d-304b73f27fa0",
+		"name": "HRM Employee Salary Update",
+		"description": "Collection for updating Employee Salary structure and basic configurations in HRM2 system.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Update Employee Salary",
+			"request": {
+				"method": "PATCH",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"salaryStructureId\": \"custom\",\n  \"ctc\": 360000,\n  \"salary\": {\n    \"basic\": 18000,\n    \"hra\": 5000,\n    \"conveyance\": 1600,\n    \"medical\": 1250,\n    \"special\": 4150\n  },\n  \"employerPF\": \"12% Variable\",\n  \"employerPFIncluded\": false,\n  \"employerESI\": \"3.25% Variable\",\n  \"employerESIIncluded\": false,\n  \"employeePF\": \"12% Variable\",\n  \"employeeESI\": \"0.75% Variable\",\n  \"salaryEffectiveDate\": \"2026-06\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/employees/{{employeeId}}",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"employees",
+						"{{employeeId}}"
+					]
+				},
+				"description": "Updates the employee salary structure, basic salary, allowances, and EPF/ESI calculation rules. Replace {{employeeId}} with the actual MongoDB ObjectId of the employee."
+			},
+			"response": []
+		},
+		{
+			"name": "Get Employee Details",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:5000/api/employees/{{employeeId}}",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"employees",
+						"{{employeeId}}"
+					]
+				},
+				"description": "Fetch current details of a specific employee to check their salary and configurations."
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				],
+				"id": "e2ba2837-128a-44fe-9a3b-1b05dfcb7428"
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				],
+				"id": "ec0b7ab8-62d1-4475-b6d8-0b29ffbe9ee6"
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "employeeId",
+			"value": "6a186869fb6d1324d54493ed",
+			"type": "string"
+		}
+	]
+}

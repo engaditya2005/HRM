@@ -33,6 +33,8 @@ export const corsConfig = {
     "Authorization",
     "X-Request-Id",
     "X-Requested-With",
+    "x-company-id",
+    "X-Company-Id",
   ],
   exposedHeaders: [
     "X-Request-Id",

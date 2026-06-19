@@ -8,6 +8,7 @@ import Employee from "../employee/employee.model";
 import { generatePayslipPDF } from "./payslip.generator";
 import { MonthClosingService } from "../monthClosing/monthClosing.service";
 import { Types } from "mongoose";
+import Payroll from "./payroll.model";
 
 export class PayrollController {
   /* =============================
@@ -506,7 +507,7 @@ export class PayrollController {
           EXPORT PAYROLL TO CSV
      ============================= */
   static exportPayrollToCSV = catchAsync(async (req, res) => {
-    const { month, year, paymentStatus, employee } = req.query;
+    const { month, year, paymentStatus, employee, bank } = req.query;
     const loggedInUser = res.locals.user;
 
     const filter: Record<string, any> = {};
@@ -552,11 +553,319 @@ export class PayrollController {
     if (year) filter.year = Number(year);
     if (paymentStatus) filter.paymentStatus = paymentStatus;
 
-    const csvData = await PayrollService.exportPayrollsToCSV(filter);
+    const csvData = await PayrollService.exportPayrollsToCSV(filter, bank as string);
 
-    const filename = `Payroll_Report_${month || "All"}_${year || "All"}.csv`;
+    const bankSuffix = bank ? `_${bank}` : "";
+    const filename = `Payroll_Report${bankSuffix}_${month || "All"}_${year || "All"}.csv`;
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", `attachment; filename=${filename}`);
     res.status(HttpStatusCode.Ok).send(csvData);
+  });
+
+  /* =============================
+          EXPORT PF ECR REPORT
+     ============================= */
+  static exportPfEcrReport = catchAsync(async (req, res) => {
+    const { month, year } = req.query;
+    const loggedInUser = res.locals.user;
+
+    const filter: Record<string, any> = {
+      month: Number(month),
+      year: Number(year),
+    };
+
+    // Tenant isolation
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+      filter.company = loggedInUser.company;
+    }
+
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      filter.branch = loggedInUser.branch;
+    }
+
+    const txtData = await PayrollService.exportPfEcrReport(filter);
+
+    const filename = `PF_ECR_Report_${month}_${year}.txt`;
+    res.setHeader("Content-Type", "text/plain");
+    res.setHeader("Content-Disposition", `attachment; filename=${filename}`);
+    res.status(HttpStatusCode.Ok).send(txtData);
+  });
+
+  /* =============================
+          EXPORT ESIC REPORT
+     ============================= */
+  static exportEsicReport = catchAsync(async (req, res) => {
+    const { month, year } = req.query;
+    const loggedInUser = res.locals.user;
+
+    const filter: Record<string, any> = {
+      month: Number(month),
+      year: Number(year),
+    };
+
+    // Tenant isolation
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+      filter.company = loggedInUser.company;
+    }
+
+    if (
+      loggedInUser.role === "JUNIOR_ADMIN" ||
+      loggedInUser.role === "BRANCH_ADMIN" ||
+      (loggedInUser.role === "HR" && loggedInUser.branch)
+    ) {
+      filter.branch = loggedInUser.branch;
+    }
+
+    const csvData = await PayrollService.exportEsicReport(filter);
+
+    const filename = `ESIC_Report_${month}_${year}.csv`;
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", `attachment; filename=${filename}`);
+    res.status(HttpStatusCode.Ok).send(csvData);
+  });
+
+  /* =============================
+          BULK APPROVE PAYROLLS
+     ============================= */
+  static bulkApprovePayrolls = catchAsync(async (req, res) => {
+    const { ids } = req.body;
+    const loggedInUser = res.locals.user;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "List of payroll IDs is required"
+      );
+    }
+
+    const objectIds = ids.map(id => new Types.ObjectId(id.toString()));
+    const payrolls = await Payroll.find({ _id: { $in: objectIds } });
+    if (payrolls.length === 0) {
+      throw new AppError(
+        HttpStatusCode.NotFound,
+        "Request Failed",
+        "No payrolls found for the provided IDs"
+      );
+    }
+
+    const companyId =
+      loggedInUser.role === "SUPER_ADMIN"
+        ? (req.headers["x-company-id"] || req.body.company || req.query.company)
+        : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Company context is required"
+      );
+    }
+    const finalCompanyId = new Types.ObjectId((companyId?._id || companyId).toString());
+
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+      const isAuthorized = payrolls.every(
+        (p) => p.company?.toString() === finalCompanyId.toString()
+      );
+      if (!isAuthorized) {
+        throw new AppError(
+          HttpStatusCode.Forbidden,
+          "Forbidden",
+          "Access denied"
+        );
+      }
+    }
+
+    const uniquePeriods = Array.from(new Set(payrolls.map(p => `${p.month}-${p.year}`)));
+    for (const period of uniquePeriods) {
+      const [m, y] = period.split('-').map(Number);
+      const isLocked = await MonthClosingService.isLocked(
+        finalCompanyId,
+        m,
+        y
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          `Cannot approve payrolls because the month of ${m}/${y} is closed/locked.`
+        );
+      }
+    }
+
+    const result = await PayrollService.bulkApprovePayrolls(ids, loggedInUser._id, finalCompanyId);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Payrolls approved successfully",
+      data: result,
+    });
+  });
+
+  /* =============================
+          BULK DELETE PAYROLLS
+     ============================= */
+  static bulkDeletePayrolls = catchAsync(async (req, res) => {
+    const { ids } = req.body;
+    const loggedInUser = res.locals.user;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "List of payroll IDs is required"
+      );
+    }
+
+    const objectIds = ids.map(id => new Types.ObjectId(id.toString()));
+    const payrolls = await Payroll.find({ _id: { $in: objectIds } });
+    if (payrolls.length === 0) {
+      throw new AppError(
+        HttpStatusCode.NotFound,
+        "Request Failed",
+        "No payrolls found for the provided IDs"
+      );
+    }
+
+    const companyId =
+      loggedInUser.role === "SUPER_ADMIN"
+        ? (req.headers["x-company-id"] || req.body.company || req.query.company)
+        : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Company context is required"
+      );
+    }
+    const finalCompanyId = new Types.ObjectId((companyId?._id || companyId).toString());
+
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+      const isAuthorized = payrolls.every(
+        (p) => p.company?.toString() === finalCompanyId.toString()
+      );
+      if (!isAuthorized) {
+        throw new AppError(
+          HttpStatusCode.Forbidden,
+          "Forbidden",
+          "Access denied"
+        );
+      }
+    }
+
+    const uniquePeriods = Array.from(new Set(payrolls.map(p => `${p.month}-${p.year}`)));
+    for (const period of uniquePeriods) {
+      const [m, y] = period.split('-').map(Number);
+      const isLocked = await MonthClosingService.isLocked(
+        finalCompanyId,
+        m,
+        y
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          `Cannot delete payrolls because the month of ${m}/${y} is closed/locked.`
+        );
+      }
+    }
+
+    const result = await PayrollService.bulkDeletePayrolls(ids, finalCompanyId);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Payrolls deleted successfully",
+      data: result,
+    });
+  });
+
+  /* =============================
+          BULK MARK AS PAID
+     ============================= */
+  static bulkMarkAsPaid = catchAsync(async (req, res) => {
+    const { ids, paymentMethod, transactionId } = req.body;
+    const loggedInUser = res.locals.user;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "List of payroll IDs is required"
+      );
+    }
+
+    const objectIds = ids.map(id => new Types.ObjectId(id.toString()));
+    const payrolls = await Payroll.find({ _id: { $in: objectIds } });
+    if (payrolls.length === 0) {
+      throw new AppError(
+        HttpStatusCode.NotFound,
+        "Request Failed",
+        "No payrolls found for the provided IDs"
+      );
+    }
+
+    const companyId =
+      loggedInUser.role === "SUPER_ADMIN"
+        ? (req.headers["x-company-id"] || req.body.company || req.query.company)
+        : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "Company context is required"
+      );
+    }
+    const finalCompanyId = new Types.ObjectId((companyId?._id || companyId).toString());
+
+    if (loggedInUser.role !== "SUPER_ADMIN") {
+      const isAuthorized = payrolls.every(
+        (p) => p.company?.toString() === finalCompanyId.toString()
+      );
+      if (!isAuthorized) {
+        throw new AppError(
+          HttpStatusCode.Forbidden,
+          "Forbidden",
+          "Access denied"
+        );
+      }
+    }
+
+    const uniquePeriods = Array.from(new Set(payrolls.map(p => `${p.month}-${p.year}`)));
+    for (const period of uniquePeriods) {
+      const [m, y] = period.split('-').map(Number);
+      const isLocked = await MonthClosingService.isLocked(
+        finalCompanyId,
+        m,
+        y
+      );
+      if (isLocked) {
+        throw new AppError(
+          HttpStatusCode.BadRequest,
+          "Request Failed",
+          `Cannot mark payrolls as paid because the month of ${m}/${y} is closed/locked.`
+        );
+      }
+    }
+
+    const result = await PayrollService.bulkMarkAsPaid(
+      ids,
+      { paymentMethod, transactionId },
+      finalCompanyId
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Payrolls marked as paid successfully",
+      data: result,
+    });
   });
 }

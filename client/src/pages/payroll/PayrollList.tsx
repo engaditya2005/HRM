@@ -53,7 +53,7 @@ const PayrollList = () => {
   const fetchPayrolls = useCallback(async () => {
     setIsLoading(true);
     try {
-      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN')) {
+      if (hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR')) {
         const params = new URLSearchParams({
           month: filters.month.toString(),
           year: filters.year.toString(),
@@ -243,7 +243,7 @@ const PayrollList = () => {
           >
             <Eye className="w-4 h-4" />
           </button>
-          {payroll.status === 'Pending' && hasRole('SUPER_ADMIN', 'ADMIN') && (
+          {payroll.status === 'Pending' && hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -255,7 +255,7 @@ const PayrollList = () => {
               <CheckCircle className="w-4 h-4" />
             </button>
           )}
-          {payroll.status === 'Approved' && hasRole('SUPER_ADMIN', 'ADMIN') && (
+          {payroll.status === 'Approved' && hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -426,7 +426,7 @@ const PayrollList = () => {
       </Card>
 
       {/* All Payrolls (Admin Only) */}
-      {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN') && (
+      {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
         <>
           <Card className="animate-fadeIn" style={{ animationDelay: '400ms' }}>
             <div className="flex flex-col md:flex-row gap-4 mb-4">

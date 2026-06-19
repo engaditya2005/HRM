@@ -235,12 +235,12 @@ export default function PayrollHistory() {
                               <button onClick={() => handleDownload(p)} className="p-1.5 rounded hover:bg-muted text-muted-foreground" title="Download">
                                 <Download className="w-4 h-4" />
                               </button>
-                              {((status === 'Pending' || (status as string) === 'Draft')) && hasRole('SUPER_ADMIN', 'ADMIN') && (
+                              {((status === 'Pending' || (status as string) === 'Draft')) && hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
                                 <button onClick={() => handleApprove(p)} className="p-1.5 rounded hover:bg-emerald-500/10 text-emerald-500" title="Approve">
                                   <CheckCircle className="w-4 h-4" />
                                 </button>
                               )}
-                              {status === 'Processing' && hasRole('SUPER_ADMIN', 'ADMIN') && (
+                              {status === 'Processing' && hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
                                 <button onClick={() => handleMarkPaid(p)} className="p-1.5 rounded hover:bg-primary/10 text-primary" title="Mark Paid">
                                   <CreditCard className="w-4 h-4" />
                                 </button>

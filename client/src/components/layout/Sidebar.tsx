@@ -227,14 +227,18 @@ const AppSidebar = () => {
           // Payroll collapsible section
           if (section.title === "__PAYROLL__") {
             const payrollSubItems = [
-              ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN)
+              ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
                 ? [
                   { icon: LayoutDashboardIcon, label: "Payroll Dashboard", path: "/payroll/dashboard" },
                   { icon: Layers, label: "Salary Structure", path: "/payroll/salary-structure" },
                   { icon: Zap, label: "Generate Payroll", path: "/payroll/generate" },
                   { icon: History, label: "Payroll History", path: "/payroll/history" },
-                  { icon: Receipt, label: "Payslips", path: "/payroll/payslips" },
+                  { icon: FileText, label: "Compliance Reports", path: "/payroll/compliance-reports" },
+                  // { icon: Receipt, label: "Payslips", path: "/payroll/payslips" },
                 ]
+                : []),
+              ...(hasRole(ROLES.EMPLOYEE)
+                ? [{ icon: Receipt, label: "My Payslips", path: "/payroll/payslips" }]
                 : []),
               ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
                 ? [{ icon: Receipt, label: "Expense Management", path: "/expenses" }]

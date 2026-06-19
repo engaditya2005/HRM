@@ -290,6 +290,7 @@ export class EmployeeService {
       "biometricAttendanceEnabled",
       "isOfferAccepted",
       "ctc",
+      "basicSalary",
       "salaryType",
       "employerPF",
       "employerPFIncluded",
@@ -308,6 +309,8 @@ export class EmployeeService {
       "customDeductions",
       "customEarnings",
       "salaryEffectiveDate",
+      "uanNumber",
+      "esicNumber",
       "probationPeriod"
     ] as const;
     for (const field of flatFields) {
@@ -368,6 +371,12 @@ export class EmployeeService {
         (merged.conveyance ?? 0) +
         (merged.medical ?? 0) +
         (merged.special ?? 0);
+
+      if (input.salary.basic !== undefined) {
+        updateData.basicSalary = input.salary.basic;
+      }
+    } else if (input.basicSalary !== undefined) {
+      updateData["salary.basic"] = input.basicSalary;
     }
 
     if (input.bankDetails) {

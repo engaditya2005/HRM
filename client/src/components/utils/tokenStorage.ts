@@ -38,6 +38,8 @@ export const tokenStorage = {
     }
     if (tokens.refreshToken) {
       writeStorageValue(REFRESH_TOKEN_KEY, tokens.refreshToken);
+    } else {
+      removeStorageValue(REFRESH_TOKEN_KEY);
     }
   },
 

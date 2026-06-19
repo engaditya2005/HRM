@@ -199,13 +199,13 @@ export class AuthService {
     };
 
     const accessToken = jwt.sign(tokenPayload, env.JWT_SECRET, {
-      expiresIn: "30m",
+      expiresIn: "2h",
     });
 
     const tokens: IAuthTokens = {
       accessToken,
       refreshToken: "",
-      expiresIn: "30m",
+      expiresIn: "2h",
     };
 
     logger.warn(

@@ -13,7 +13,8 @@ export function createMonthClosingRoutes(_cache: CacheService): Router {
   const adminOnly = authorizeRoles(
     USER_ROLES.SUPER_ADMIN,
     USER_ROLES.ADMIN,
-    USER_ROLES.JUNIOR_ADMIN
+    USER_ROLES.JUNIOR_ADMIN,
+    USER_ROLES.HR
   );
 
   // Only Super Admin can reopen

@@ -10,11 +10,11 @@ import { useAuthStore } from '../../store/authStore';
 
 const MONTHS = [
   { value: '1', label: 'January' }, { value: '2', label: 'February' },
-  { value: '3', label: 'March' },   { value: '4', label: 'April' },
-  { value: '5', label: 'May' },     { value: '6', label: 'June' },
-  { value: '7', label: 'July' },    { value: '8', label: 'August' },
-  { value: '9', label: 'September' },{ value: '10', label: 'October' },
-  { value: '11', label: 'November' },{ value: '12', label: 'December' },
+  { value: '3', label: 'March' }, { value: '4', label: 'April' },
+  { value: '5', label: 'May' }, { value: '6', label: 'June' },
+  { value: '7', label: 'July' }, { value: '8', label: 'August' },
+  { value: '9', label: 'September' }, { value: '10', label: 'October' },
+  { value: '11', label: 'November' }, { value: '12', label: 'December' },
 ];
 
 export default function GeneratePayroll() {
@@ -41,11 +41,15 @@ export default function GeneratePayroll() {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [result, setResult] = useState<{ success: number; failed: number; skipped: number; errors?: string[] } | null>(null);
+  const [generatedEmployeeIds, setGeneratedEmployeeIds] = useState<Set<string>>(new Set());
+  const [searchTerm, setSearchTerm] = useState('');
+  const [deptFilter, setDeptFilter] = useState('');
+  const [genPage, setGenPage] = useState(1);
 
   const fetchEmployees = useCallback(async () => {
     setIsLoadingEmp(true);
     try {
-      const res = await api.get('/employees?limit=100&isActive=true&isOfferAccepted=true');
+      const res = await api.get('/employees?limit=1000&isActive=true&isOfferAccepted=true');
       const data = res.data?.data?.employees ?? res.data?.data?.data ?? res.data?.data ?? [];
       const emps = Array.isArray(data) ? data : [];
       setEmployees(emps);
@@ -54,9 +58,31 @@ export default function GeneratePayroll() {
     finally { setIsLoadingEmp(false); }
   }, [api]);
 
+  const fetchGeneratedPayrolls = useCallback(async (month: number, year: number) => {
+    try {
+      const res = await api.get(`/payroll?month=${month}&year=${year}&limit=1000`);
+      const payrolls = res.data?.data?.payrolls ?? res.data?.data?.data ?? res.data?.data ?? [];
+      const ids = new Set<string>(
+        (Array.isArray(payrolls) ? payrolls : []).map((p: any) => {
+          const emp = p.employee;
+          return typeof emp === 'object' ? emp._id : emp;
+        }).filter(Boolean)
+      );
+      setGeneratedEmployeeIds(ids);
+    } catch { /* silent */ }
+  }, [api]);
+
   useEffect(() => {
     fetchEmployees();
   }, [fetchEmployees]);
+
+  useEffect(() => {
+    fetchGeneratedPayrolls(bulkForm.month, bulkForm.year);
+  }, [fetchGeneratedPayrolls, bulkForm.month, bulkForm.year]);
+
+  useEffect(() => {
+    setGenPage(1);
+  }, [bulkForm.month, bulkForm.year, searchTerm, deptFilter]);
 
   const handleBulkGenerate = async () => {
     if (selectedEmployees.length === 0) {
@@ -66,8 +92,8 @@ export default function GeneratePayroll() {
     setIsGenerating(true);
     setResult(null);
     try {
-      const payload: any = { 
-        month: bulkForm.month, 
+      const payload: any = {
+        month: bulkForm.month,
         year: bulkForm.year,
         employeeIds: selectedEmployees
       };
@@ -104,10 +130,31 @@ export default function GeneratePayroll() {
     );
   }
 
-
-
   const monthLabel = MONTHS[(tab === 'bulk' ? bulkForm : singleForm).month - 1]?.label;
   const yearVal = (tab === 'bulk' ? bulkForm : singleForm).year;
+
+  const pendingEmps = employees.filter(e => !generatedEmployeeIds.has(e._id));
+  const generatedEmps = employees.filter(e => generatedEmployeeIds.has(e._id));
+
+  const filteredPendingEmps = pendingEmps.filter(emp => {
+    const nameStr = `${emp.firstName} ${emp.lastName} ${emp.employeeId}`.toLowerCase();
+    const matchesSearch = nameStr.includes(searchTerm.toLowerCase());
+    const deptName = typeof emp.department === 'object' && emp.department ? (emp.department as any).name : '—';
+    const matchesDept = !deptFilter || deptName === deptFilter;
+    return matchesSearch && matchesDept;
+  });
+
+  const filteredGeneratedEmps = generatedEmps.filter(emp => {
+    const nameStr = `${emp.firstName} ${emp.lastName} ${emp.employeeId}`.toLowerCase();
+    const matchesSearch = nameStr.includes(searchTerm.toLowerCase());
+    const deptName = typeof emp.department === 'object' && emp.department ? (emp.department as any).name : '—';
+    const matchesDept = !deptFilter || deptName === deptFilter;
+    return matchesSearch && matchesDept;
+  });
+
+  const genPerPage = 10;
+  const totalGenPages = Math.ceil(filteredGeneratedEmps.length / genPerPage);
+  const displayedGenEmps = filteredGeneratedEmps.slice((genPage - 1) * genPerPage, genPage * genPerPage);
 
   return (
     <div className="space-y-6">
@@ -123,11 +170,10 @@ export default function GeneratePayroll() {
           <button
             key={key}
             onClick={() => { setTab(key); setResult(null); }}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
-              tab === key
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all ${tab === key
                 ? 'bg-primary text-primary-foreground shadow-md'
                 : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
+              }`}
           >
             <Icon className="w-4 h-4" />
             {label}
@@ -195,72 +241,174 @@ export default function GeneratePayroll() {
           </Card>
 
           {tab === 'bulk' && (
-            <Card className="p-6 space-y-4 border border-border/60 animate-fadeIn" style={{ animationDelay: '200ms' }}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/60">
-                <div>
-                  <h3 className="font-semibold text-foreground text-base">Select Employees ({selectedEmployees.length} selected)</h3>
-                  <p className="text-muted-foreground text-xs mt-0.5">Select the active employees you want to generate payroll for</p>
+            <>
+              <Card className="p-6 space-y-4 border border-border/60 animate-fadeIn" style={{ animationDelay: '200ms' }}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/60">
+                  <div>
+                    <h3 className="font-semibold text-foreground text-base">Select Employees ({selectedEmployees.length} selected)</h3>
+                    <p className="text-muted-foreground text-xs mt-0.5">Select the active employees you want to generate payroll for</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const filteredIds = filteredPendingEmps.map(e => e._id);
+                        setSelectedEmployees(prev => {
+                          const next = [...prev];
+                          filteredIds.forEach(id => {
+                            if (!next.includes(id)) next.push(id);
+                          });
+                          return next;
+                        });
+                      }}
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      Select All
+                    </button>
+                    <span className="text-muted-foreground/30 text-xs">|</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const filteredIds = filteredPendingEmps.map(e => e._id);
+                        setSelectedEmployees(prev => prev.filter(id => !filteredIds.includes(id)));
+                      }}
+                      className="text-xs font-semibold text-muted-foreground hover:underline"
+                    >
+                      Deselect All
+                    </button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEmployees(employees.map(e => e._id))}
-                    className="text-xs font-semibold text-primary hover:underline"
-                  >
-                    Select All
-                  </button>
-                  <span className="text-muted-foreground/30 text-xs">|</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEmployees([])}
-                    className="text-xs font-semibold text-muted-foreground hover:underline"
-                  >
-                    Deselect All
-                  </button>
-                </div>
-              </div>
 
-              {isLoadingEmp ? (
-                <div className="py-8 text-center text-muted-foreground text-sm animate-pulse">Loading employee list...</div>
-              ) : employees.length === 0 ? (
-                <div className="py-8 text-center text-muted-foreground text-sm">No active employees found.</div>
-              ) : (
-                <div className="max-h-80 overflow-y-auto border border-border/60 rounded-xl divide-y divide-border/40">
-                  {employees.map(emp => {
-                    const isChecked = selectedEmployees.includes(emp._id);
-                    const dept = typeof emp.department === 'object' && emp.department ? (emp.department as any).name : '—';
-                    const desig = typeof emp.designation === 'object' && emp.designation ? (emp.designation as any).title : '—';
-                    return (
-                      <div
-                        key={emp._id}
-                        onClick={() => {
-                          setSelectedEmployees(prev =>
-                            isChecked ? prev.filter(id => id !== emp._id) : [...prev, emp._id]
-                          );
-                        }}
-                        className={`flex items-center gap-3 px-4 py-3 hover:bg-muted/40 cursor-pointer transition-colors ${isChecked ? 'bg-primary/5' : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => {}} // handled by row onClick
-                          className="rounded border-border text-primary focus:ring-primary w-4 h-4"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-foreground text-sm truncate">{emp.firstName} {emp.lastName}</p>
-                          <p className="text-xs text-muted-foreground truncate">{emp.employeeId} • {desig}</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">
+                {/* Filters row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <input
+                    type="text"
+                    placeholder="🔍 Search employee name or ID..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="px-3 py-2 text-sm border border-border/60 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background"
+                  />
+                  <select
+                    value={deptFilter}
+                    onChange={(e) => setDeptFilter(e.target.value)}
+                    className="px-3 py-2 text-sm border border-border/60 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-foreground"
+                  >
+                    <option value=""> All Departments</option>
+                    {Array.from(
+                      new Set(
+                        employees
+                          .map(emp => typeof emp.department === 'object' && emp.department ? (emp.department as any).name : '')
+                          .filter(Boolean)
+                      )
+                    ).sort().map(dept => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {isLoadingEmp ? (
+                  <div className="py-8 text-center text-muted-foreground text-sm animate-pulse">Loading employee list...</div>
+                ) : employees.length === 0 ? (
+                  <div className="py-8 text-center text-muted-foreground text-sm">No active employees found.</div>
+                ) : (
+                  <div className="max-h-80 overflow-y-auto border border-border/60 rounded-xl divide-y divide-border/40">
+                    {filteredPendingEmps.length === 0 && (
+                      <div className="py-5 text-center text-sm text-muted-foreground">
+                        No matching pending employees found.
+                      </div>
+                    )}
+                    {filteredPendingEmps.map(emp => {
+                      const isChecked = selectedEmployees.includes(emp._id);
+                      const dept = typeof emp.department === 'object' && emp.department ? (emp.department as any).name : '—';
+                      const desig = typeof emp.designation === 'object' && emp.designation ? (emp.designation as any).title : '—';
+                      return (
+                        <div
+                          key={emp._id}
+                          onClick={() => {
+                            setSelectedEmployees(prev =>
+                              isChecked ? prev.filter(id => id !== emp._id) : [...prev, emp._id]
+                            );
+                          }}
+                          className={`flex items-center gap-3 px-4 py-3 hover:bg-muted/40 cursor-pointer transition-colors ${isChecked ? 'bg-primary/5' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => { }}
+                            className="rounded border-border text-primary focus:ring-primary w-4 h-4"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-foreground text-sm truncate">{emp.firstName} {emp.lastName}</p>
+                            <p className="text-xs text-muted-foreground truncate">{emp.employeeId} • {desig}</p>
+                          </div>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground shrink-0">
                             {dept}
                           </span>
                         </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </Card>
+
+              {/* Already Generated — separate card outside the selection box */}
+              {filteredGeneratedEmps.length > 0 && (
+                <Card className="p-5 border border-emerald-500/20 bg-emerald-500/5 animate-fadeIn">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      <h3 className="font-semibold text-emerald-700 text-sm">
+                        Already Generated ({filteredGeneratedEmps.length})
+                      </h3>
+                      <span className="text-xs text-emerald-600/70 ml-1">— These will be skipped automatically</span>
+                    </div>
+
+                    {/* Pagination Controls */}
+                    {totalGenPages > 1 && (
+                      <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                        <button
+                          type="button"
+                          disabled={genPage === 1}
+                          onClick={() => setGenPage(prev => Math.max(prev - 1, 1))}
+                          className="px-2 py-1 text-xs font-semibold rounded bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          Prev
+                        </button>
+                        <span className="text-xs text-emerald-700 font-medium">
+                          Page {genPage} of {totalGenPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={genPage === totalGenPages}
+                          onClick={() => setGenPage(prev => Math.min(prev + 1, totalGenPages))}
+                          className="px-2 py-1 text-xs font-semibold rounded bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          Next
+                        </button>
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    {displayedGenEmps.map(emp => {
+                      const dept = typeof emp.department === 'object' && emp.department ? (emp.department as any).name : '—';
+                      const desig = typeof emp.designation === 'object' && emp.designation ? (emp.designation as any).title : '—';
+                      return (
+                        <div key={emp._id} className="flex items-center gap-3 px-3 py-2 rounded-lg bg-white/50 dark:bg-black/10">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <span className="font-semibold text-foreground text-sm">{emp.firstName} {emp.lastName}</span>
+                            <span className="text-xs text-muted-foreground ml-2">{emp.employeeId} • {desig}</span>
+                          </div>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground shrink-0">
+                            {dept}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
               )}
-            </Card>
+            </>
           )}
 
           {/* Result */}

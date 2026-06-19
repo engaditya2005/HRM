@@ -32,13 +32,14 @@ const statusColor: Record<string, string> = {
 export default function PayrollDashboard() {
   const api = useApiClient();
   const { hasRole } = useAuthStore();
-  const isAdmin = hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN');
+  const isAdmin = hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR');
 
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [viewModal, setViewModal] = useState(false);
   const [selectedPayroll, setSelectedPayroll] = useState<Payroll | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [filters, setFilters] = useState({
     month: new Date().getMonth() + 1,
@@ -54,8 +55,13 @@ export default function PayrollDashboard() {
   const [closingAction, setClosingAction] = useState<'close' | 'reopen'>('close');
   const [closingLoading, setClosingLoading] = useState(false);
 
+  // ── Bank Payout Export State ──
+  const [bankModal, setBankModal] = useState(false);
+  const [selectedBank, setSelectedBank] = useState('HDFC');
+
   const fetchData = useCallback(async () => {
     setIsLoading(true);
+    setSelectedIds([]);
     try {
       const params = new URLSearchParams({
         month: filters.month.toString(),
@@ -79,6 +85,10 @@ export default function PayrollDashboard() {
   }, [api, filters.month, filters.year, filters.status, isAdmin]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [filters]);
 
   const handleMarkPaid = async (p: Payroll) => {
     try {
@@ -121,19 +131,21 @@ export default function PayrollDashboard() {
     } catch { toast.error('Failed', { id: tid }); }
   };
 
-  const handleExportCSV = async () => {
+  const handleExportCSV = async (bank?: string) => {
     const tid = toast.loading('Exporting Payroll Report…');
     try {
       const params = new URLSearchParams({
         month: filters.month.toString(),
         year: filters.year.toString(),
         ...(filters.status && { paymentStatus: filters.status }),
+        ...(bank && { bank }),
       });
       const res = await api.get(`/payroll/export?${params}`, { responseType: 'blob' });
       const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Payroll_Report_${MONTHS[filters.month - 1]?.label}_${filters.year}.csv`;
+      const bankSuffix = bank ? `_${bank}` : '';
+      a.download = `Payroll_Report${bankSuffix}_${MONTHS[filters.month - 1]?.label}_${filters.year}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -177,6 +189,91 @@ export default function PayrollDashboard() {
     const name = `${emp?.firstName || ''} ${emp?.lastName || ''} ${emp?.employeeId || ''}`.toLowerCase();
     return name.includes(filters.search.toLowerCase());
   });
+
+  const handleSelectOne = (id: string) => {
+    setSelectedIds(prev =>
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = () => {
+    if (selectedIds.length === filteredPayrolls.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredPayrolls.map(p => p._id));
+    }
+  };
+
+  const handleBulkApprove = async () => {
+    if (selectedIds.length === 0) return;
+    const eligiblePayrolls = filteredPayrolls.filter(p => selectedIds.includes(p._id) && (p.paymentStatus === 'Pending' || (p.paymentStatus as string) === 'Draft'));
+    if (eligiblePayrolls.length === 0) {
+      toast.error('No pending or draft payrolls selected');
+      return;
+    }
+    const idsToApprove = eligiblePayrolls.map(p => p._id);
+    const firstPayroll = eligiblePayrolls[0];
+    const companyId = typeof firstPayroll.company === 'object' ? firstPayroll.company?._id : firstPayroll.company;
+    const tid = toast.loading('Approving payrolls in bulk…');
+    try {
+      await api.post('/payroll/bulk-approve', { ids: idsToApprove }, {
+        headers: { 'x-company-id': companyId }
+      });
+      toast.success(`Approved ${idsToApprove.length} payrolls!`, { id: tid });
+      setSelectedIds([]);
+      fetchData();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'Failed to bulk approve', { id: tid });
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    const eligiblePayrolls = filteredPayrolls.filter(p => selectedIds.includes(p._id) && p.paymentStatus !== 'Paid');
+    if (eligiblePayrolls.length === 0) {
+      toast.error('No deletable payrolls selected (Paid payrolls cannot be deleted)');
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to delete ${eligiblePayrolls.length} selected payroll records?`)) return;
+    const idsToDelete = eligiblePayrolls.map(p => p._id);
+    const firstPayroll = eligiblePayrolls[0];
+    const companyId = typeof firstPayroll.company === 'object' ? firstPayroll.company?._id : firstPayroll.company;
+    const tid = toast.loading('Deleting payrolls in bulk…');
+    try {
+      await api.post('/payroll/bulk-delete', { ids: idsToDelete }, {
+        headers: { 'x-company-id': companyId }
+      });
+      toast.success(`Deleted ${idsToDelete.length} payrolls!`, { id: tid });
+      setSelectedIds([]);
+      fetchData();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'Failed to bulk delete', { id: tid });
+    }
+  };
+
+  const handleBulkMarkPaid = async () => {
+    if (selectedIds.length === 0) return;
+    const eligiblePayrolls = filteredPayrolls.filter(p => selectedIds.includes(p._id) && p.paymentStatus === 'Processing');
+    if (eligiblePayrolls.length === 0) {
+      toast.error('No processing payrolls selected');
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to mark ${eligiblePayrolls.length} selected payrolls as Paid?`)) return;
+    const idsToPay = eligiblePayrolls.map(p => p._id);
+    const firstPayroll = eligiblePayrolls[0];
+    const companyId = typeof firstPayroll.company === 'object' ? firstPayroll.company?._id : firstPayroll.company;
+    const tid = toast.loading('Marking payrolls as Paid…');
+    try {
+      await api.post('/payroll/bulk-paid', { ids: idsToPay, paymentMethod: 'Bank Transfer' }, {
+        headers: { 'x-company-id': companyId }
+      });
+      toast.success(`Marked ${idsToPay.length} payrolls as Paid!`, { id: tid });
+      setSelectedIds([]);
+      fetchData();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'Failed to bulk mark as paid', { id: tid });
+    }
+  };
 
   const statCards = [
     {
@@ -236,7 +333,7 @@ export default function PayrollDashboard() {
                 <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 text-xs font-semibold">
                   <Lock className="w-3.5 h-3.5" /> Month Closed
                 </span>
-                {hasRole('SUPER_ADMIN', 'ADMIN') && (
+                {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -351,10 +448,18 @@ export default function PayrollDashboard() {
             <Button
               variant="outline"
               className="border-emerald-500/50 text-emerald-600 hover:bg-emerald-500/10 font-semibold"
-              onClick={handleExportCSV}
+              onClick={() => handleExportCSV()}
               title="Export to Excel"
             >
               <Download className="w-4 h-4 mr-1.5" /> Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              className="border-blue-500/50 text-blue-600 hover:bg-blue-500/10 font-semibold"
+              onClick={() => setBankModal(true)}
+              title="Export Bank Payout"
+            >
+              <CreditCard className="w-4 h-4 mr-1.5" /> Bank Payout
             </Button>
           </div>
         </Card>
@@ -362,16 +467,54 @@ export default function PayrollDashboard() {
 
       {/* Payroll Summary Table */}
       <Card className="animate-fadeIn overflow-hidden" style={{ animationDelay: '480ms' }}>
-        <div className="px-5 py-4 border-b border-border/60">
+        <div className="px-5 py-4 border-b border-border/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <h2 className="text-base font-semibold text-foreground">
             Payroll Summary ({MONTHS[filters.month - 1]?.label} {filters.year})
           </h2>
+          {isAdmin && (
+            <div className="flex flex-wrap gap-2 items-center">
+              <span className="text-xs text-muted-foreground mr-2 font-medium bg-muted px-2.5 py-1 rounded-lg">
+                Selected: {selectedIds.length}
+              </span>
+              <button
+                onClick={handleBulkApprove}
+                disabled={selectedIds.length === 0}
+                className={`px-3 py-1.5 text-xs font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg flex items-center gap-1 transition-colors ${selectedIds.length === 0 ? 'opacity-50 cursor-not-allowed bg-green-600/60' : ''}`}
+              >
+                <CheckCircle className="w-3.5 h-3.5" /> Approve
+              </button>
+              <button
+                onClick={handleBulkMarkPaid}
+                disabled={selectedIds.length === 0}
+                className={`px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center gap-1 transition-colors ${selectedIds.length === 0 ? 'opacity-50 cursor-not-allowed bg-blue-600/60' : ''}`}
+              >
+                <CreditCard className="w-3.5 h-3.5" /> Pay
+              </button>
+              <button
+                onClick={handleBulkDelete}
+                disabled={selectedIds.length === 0}
+                className={`px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg flex items-center gap-1 transition-colors ${selectedIds.length === 0 ? 'opacity-50 cursor-not-allowed bg-red-600/60' : ''}`}
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/50 text-muted-foreground text-xs uppercase tracking-wider">
+                {isAdmin && (
+                  <th className="px-5 py-3 text-center w-10">
+                    <input
+                      type="checkbox"
+                      className="rounded border-border text-primary focus:ring-primary w-4 h-4 cursor-pointer"
+                      checked={filteredPayrolls.length > 0 && selectedIds.length === filteredPayrolls.length}
+                      onChange={handleSelectAll}
+                    />
+                  </th>
+                )}
                 <th className="px-5 py-3 text-left font-semibold">Employee</th>
                 <th className="px-5 py-3 text-left font-semibold">Department</th>
                 <th className="px-5 py-3 text-right font-semibold">Gross Salary</th>
@@ -385,7 +528,7 @@ export default function PayrollDashboard() {
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    {Array.from({ length: 7 }).map((_, j) => (
+                    {Array.from({ length: isAdmin ? 8 : 7 }).map((_, j) => (
                       <td key={j} className="px-5 py-4">
                         <div className="h-4 bg-muted rounded" />
                       </td>
@@ -394,7 +537,7 @@ export default function PayrollDashboard() {
                 ))
               ) : filteredPayrolls.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-16 text-center text-muted-foreground">
+                  <td colSpan={isAdmin ? 8 : 7} className="px-5 py-16 text-center text-muted-foreground">
                     <IndianRupee className="w-10 h-10 mx-auto mb-3 opacity-30" />
                     <p className="font-medium">No payroll records found</p>
                     <p className="text-xs mt-1">Generate payroll to see records here</p>
@@ -406,6 +549,16 @@ export default function PayrollDashboard() {
                   const status = p.paymentStatus || 'Pending';
                   return (
                     <tr key={p._id} className="hover:bg-muted/30 transition-colors">
+                      {isAdmin && (
+                        <td className="px-5 py-3.5 text-center">
+                          <input
+                            type="checkbox"
+                            className="rounded border-border text-primary focus:ring-primary w-4 h-4 cursor-pointer"
+                            checked={selectedIds.includes(p._id)}
+                            onChange={() => handleSelectOne(p._id)}
+                          />
+                        </td>
+                      )}
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary text-xs font-bold shrink-0">
@@ -446,32 +599,36 @@ export default function PayrollDashboard() {
                           >
                             <Download className="w-4 h-4" />
                           </button>
-                          {((status === 'Pending' || (status as string) === 'Draft')) && hasRole('SUPER_ADMIN', 'ADMIN') && (
+                          {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
                             <>
-                              <button
-                                onClick={() => handleApprove(p)}
-                                className="p-1.5 rounded-lg hover:bg-emerald-500/10 text-emerald-500 transition-colors"
-                                title="Approve"
-                              >
-                                <CheckCircle className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(p)}
-                                className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500 transition-colors"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              {((status as string) === 'Pending' || (status as string) === 'Draft') && (
+                                <button
+                                  onClick={() => handleApprove(p)}
+                                  className="p-1.5 rounded-lg hover:bg-emerald-500/10 text-emerald-500 transition-colors"
+                                  title="Approve"
+                                >
+                                  <CheckCircle className="w-4 h-4" />
+                                </button>
+                              )}
+                              {status === 'Processing' && (
+                                <button
+                                  onClick={() => handleMarkPaid(p)}
+                                  className="p-1.5 rounded-lg hover:bg-primary/10 text-primary transition-colors"
+                                  title="Mark as Paid"
+                                >
+                                  <CreditCard className="w-4 h-4" />
+                                </button>
+                              )}
+                              {status !== 'Paid' && (
+                                <button
+                                  onClick={() => handleDelete(p)}
+                                  className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500 transition-colors"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
                             </>
-                          )}
-                          {status === 'Processing' && hasRole('SUPER_ADMIN', 'ADMIN') && (
-                            <button
-                              onClick={() => handleMarkPaid(p)}
-                              className="p-1.5 rounded-lg hover:bg-primary/10 text-primary transition-colors"
-                              title="Mark as Paid"
-                            >
-                              <CreditCard className="w-4 h-4" />
-                            </button>
                           )}
                         </div>
                       </td>
@@ -635,6 +792,47 @@ export default function PayrollDashboard() {
           })()}
         </Modal>
       )}
+
+      {/* Bank Payout Modal */}
+      <Modal
+        isOpen={bankModal}
+        onClose={() => setBankModal(false)}
+        title="Export Bank Payout Sheet"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Select the target bank format to download a simplified transfer sheet containing only the beneficiary accounts, names, IFSC, and net salaries.
+          </p>
+          <div>
+            <Select
+              label="Select Bank Template"
+              options={[
+                { value: 'HDFC', label: 'HDFC Bank Bulk Upload' },
+                { value: 'ICICI', label: 'ICICI Bank CMS Sheet' },
+                { value: 'SBI', label: 'SBI Corporate Banking' },
+                { value: 'AXIS', label: 'Axis Bank Payout Sheet' },
+              ]}
+              value={selectedBank}
+              onChange={(e) => setSelectedBank(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="ghost" onClick={() => setBankModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={async () => {
+                setBankModal(false);
+                await handleExportCSV(selectedBank);
+              }}
+            >
+              <Download className="w-4 h-4 mr-1.5" /> Download Template
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

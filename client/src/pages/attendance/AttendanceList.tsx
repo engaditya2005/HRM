@@ -83,6 +83,7 @@ const AttendanceList = () => {
     userRole === "BRANCH_ADMIN" ||
     userRole === "HR";
   const canSearchEmployee =
+    userRole === "ADMIN" ||
     userRole === "JUNIOR_ADMIN" ||
     userRole === "BRANCH_ADMIN" ||
     userRole === "HR";

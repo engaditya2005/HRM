@@ -35,9 +35,12 @@ app.use(
       "Authorization",
       "Cache-Control",
       "Pragma",
+      "x-company-id",
+      "X-Company-Id",
     ],
   })
 );
+
 
 app.options(/.*/, cors());
 

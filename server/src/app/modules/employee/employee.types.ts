@@ -102,6 +102,8 @@ export interface IEmployeeDocument extends Document {
   customDeductions?: { name: string; calculation: string; amount: number }[];
   customEarnings?: { name: string; amount: number }[];
   salaryEffectiveDate?: string;
+  uanNumber?: string;   // Universal Account Number (EPFO - PF)
+  esicNumber?: string;  // ESIC Dispensary/IP Number (ESI)
   isActive: boolean;
   isDeleted: boolean;
   deletedAt?: Date;
@@ -237,6 +239,8 @@ export interface IUpdateEmployeeInput {
   customDeductions?: { name: string; calculation: string; amount: number }[];
   customEarnings?: { name: string; amount: number }[];
   salaryEffectiveDate?: string;
+  uanNumber?: string;
+  esicNumber?: string;
   isActive?: boolean;
   biometricId?: string | null;
   biometricDeviceSN?: string | null;

@@ -252,6 +252,18 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       type: String,
       default: "",
     },
+    // PF & ESI Government Registration Numbers
+    uanNumber: {
+      type: String,
+      trim: true,
+      default: null,
+      sparse: true, // allows multiple null but unique non-null values
+    },
+    esicNumber: {
+      type: String,
+      trim: true,
+      default: null,
+    },
     bankDetails: { type: bankDetailsSubSchema },
     beneficiaryName: { type: String, trim: true },
     bankName: { type: String, trim: true },

@@ -406,6 +406,8 @@ export interface Employee {
   employeeTDS?: string;
   customDeductions?: { name: string; calculation: string; amount: number }[];
   salaryEffectiveDate?: string;
+  uanNumber?: string | null;   // Universal Account Number (EPFO - PF)
+  esicNumber?: string | null;  // ESIC IP / Dispensary Number
   createdAt: string;
   updatedAt: string;
 }

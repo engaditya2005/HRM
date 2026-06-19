@@ -141,7 +141,7 @@ type FormState = typeof DEFAULT_FORM;
 export default function SalaryStructurePage() {
   const api = useApiClient();
   const { hasRole } = useAuthStore();
-  const canEdit = hasRole('SUPER_ADMIN', 'ADMIN');
+  const canEdit = hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR');
 
   // Routing hooks
   const { employeeId } = useParams<{ employeeId?: string }>();
@@ -203,6 +203,8 @@ export default function SalaryStructurePage() {
     employeeTDS: 'None',
     customDeductions: [] as { name: string; calculation: string; amount: number }[],
     salaryEffectiveDate: new Date().toISOString().slice(0, 7), // e.g. "2026-06"
+    uanNumber: '',
+    esicNumber: '',
     customSalary: {
       basic: 0,
       hra: 0,
@@ -331,6 +333,8 @@ export default function SalaryStructurePage() {
               employeeTDS: emp.employeeTDS || 'None',
               customDeductions: emp.customDeductions || [],
               salaryEffectiveDate: effDate,
+              uanNumber: (emp as any).uanNumber || '',
+              esicNumber: (emp as any).esicNumber || '',
               customSalary
             });
           } else {
@@ -1404,6 +1408,49 @@ export default function SalaryStructurePage() {
                 >
                   + Add Deduction
                 </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Government Registration Numbers */}
+          <div className="px-4 pt-4 pb-2 space-y-3">
+            <div className="bg-muted/40 border-y border-border/30 -mx-4 px-4 py-2 flex items-center mb-3">
+              <span className="text-xs font-bold text-foreground tracking-wider uppercase">Government Registration Numbers</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Assigned by government. Needed for PF &amp; ESI compliance reports uploaded to EPFO/ESIC portal.
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-foreground block mb-1">
+                  UAN Number
+                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">(12-digit · EPFO/PF)</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={12}
+                  placeholder="e.g. 101234567890"
+                  value={assignForm.uanNumber}
+                  onChange={(e) => setAssignForm(f => ({ ...f, uanNumber: e.target.value.replace(/\D/g, '').slice(0, 12) }))}
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 font-mono tracking-widest"
+                />
+                {assignForm.uanNumber && assignForm.uanNumber.length > 0 && assignForm.uanNumber.length !== 12 && (
+                  <p className="text-[10px] text-amber-500 mt-1">UAN must be exactly 12 digits</p>
+                )}
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-foreground block mb-1">
+                  ESIC IP Number
+                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">(Insurance No. · ESIC)</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={17}
+                  placeholder="e.g. 31-00-123456-000-0001"
+                  value={assignForm.esicNumber}
+                  onChange={(e) => setAssignForm(f => ({ ...f, esicNumber: e.target.value }))}
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 font-mono"
+                />
               </div>
             </div>
           </div>
@@ -2700,6 +2747,52 @@ export default function SalaryStructurePage() {
                     </button>
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+
+          {/* TABLE SECTION 4: GOVERNMENT REGISTRATION NUMBERS */}
+          <div className="space-y-3">
+            <div className="bg-muted/50 px-4 py-2 border-y border-border/40 -mx-6">
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Government Registration Numbers</h3>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              These numbers are assigned by government bodies. Enter them here so they appear correctly in PF/ESI compliance reports.
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              {/* UAN Number */}
+              <div>
+                <label className="text-xs font-semibold text-foreground block mb-1">
+                  UAN Number
+                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">(Universal Account Number — EPFO/PF)</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={12}
+                  placeholder="12-digit UAN e.g. 101234567890"
+                  value={assignForm.uanNumber}
+                  onChange={(e) => setAssignForm(f => ({ ...f, uanNumber: e.target.value.replace(/\D/g, '').slice(0, 12) }))}
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 font-mono tracking-widest"
+                />
+                {assignForm.uanNumber && assignForm.uanNumber.length !== 12 && (
+                  <p className="text-[10px] text-amber-500 mt-1">UAN must be exactly 12 digits</p>
+                )}
+              </div>
+
+              {/* ESIC Number */}
+              <div>
+                <label className="text-xs font-semibold text-foreground block mb-1">
+                  ESIC IP Number
+                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">(Insurance Person Number — ESIC)</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={17}
+                  placeholder="e.g. 31-00-123456-000-0001"
+                  value={assignForm.esicNumber}
+                  onChange={(e) => setAssignForm(f => ({ ...f, esicNumber: e.target.value }))}
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 font-mono"
+                />
               </div>
             </div>
           </div>

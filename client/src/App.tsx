@@ -31,6 +31,7 @@ import SalaryStructurePage from "./pages/payroll/SalaryStructure";
 import GeneratePayroll from "./pages/payroll/GeneratePayroll";
 import PayrollHistory from "./pages/payroll/PayrollHistory";
 import PayslipsPage from "./pages/payroll/Payslips";
+import ComplianceReports from "./pages/payroll/ComplianceReports";
 import MyExpenses from "./pages/expenses/MyExpenses";
 import ExpenseManagement from "./pages/expenses/ExpenseManagement";
 import DepartmentList from "./pages/organization/DepartmentList";
@@ -228,7 +229,7 @@ function App() {
               <Route
                 path="payroll"
                 element={
-                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <PayrollList />
                   </RoleRoute>
                 }
@@ -236,7 +237,7 @@ function App() {
               <Route
                 path="payroll/dashboard"
                 element={
-                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <PayrollDashboard />
                   </RoleRoute>
                 }
@@ -244,7 +245,7 @@ function App() {
               <Route
                 path="payroll/salary-structure"
                 element={
-                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <SalaryStructurePage />
                   </RoleRoute>
                 }
@@ -252,7 +253,7 @@ function App() {
               <Route
                 path="payroll/salary-structure/assign/:employeeId"
                 element={
-                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <SalaryStructurePage />
                   </RoleRoute>
                 }
@@ -260,7 +261,7 @@ function App() {
               <Route
                 path="payroll/generate"
                 element={
-                  <RoleRoute permissions={["PAYROLL_GENERATE"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+                  <RoleRoute permissions={["PAYROLL_GENERATE"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <GeneratePayroll />
                   </RoleRoute>
                 }
@@ -268,15 +269,23 @@ function App() {
               <Route
                 path="payroll/history"
                 element={
-                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN]}>
+                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
                     <PayrollHistory />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="payroll/compliance-reports"
+                element={
+                  <RoleRoute permissions={["PAYROLL_VIEW"]} roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR]}>
+                    <ComplianceReports />
                   </RoleRoute>
                 }
               />
               <Route
                 path="payroll/payslips"
                 element={
-                  <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.EMPLOYEE]}>
+                  <RoleRoute roles={[ROLES.EMPLOYEE]}>
                     <PayslipsPage />
                   </RoleRoute>
                 }

@@ -97,6 +97,7 @@ export const updateEmployeeSchema = z.object({
   biometricAttendanceEnabled: z.boolean().optional(),
   isOfferAccepted: z.boolean().optional(),
   ctc: z.number().optional(),
+  basicSalary: z.number().optional(),
   salaryType: z.string().optional(),
   salaryStructureId: z.string().optional(),
   employerPF: z.string().optional(),
@@ -120,6 +121,8 @@ export const updateEmployeeSchema = z.object({
     amount: z.number().optional()
   })).optional(),
   salaryEffectiveDate: z.string().optional(),
+  uanNumber: z.string().trim().max(12).optional().nullable(), // 12-digit UAN
+  esicNumber: z.string().trim().max(17).optional().nullable(), // ESIC IP Number
   salary: salarySchema.partial().optional(),
   bankDetails: bankDetailsSchema.optional(),
   address: addressSchema.optional(),
