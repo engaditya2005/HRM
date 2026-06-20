@@ -50,7 +50,7 @@ const DesignationList = () => {
   const fetchDesignations = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get('/designations');
+      const response = await api.get('/designations?limit=10000');
       const payload = response.data?.data;
 
       if (Array.isArray(payload?.designations)) {

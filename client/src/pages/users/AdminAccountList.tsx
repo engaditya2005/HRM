@@ -86,7 +86,7 @@ const AdminAccountList = () => {
         setIsLoading(true);
         try {
             // Fetch users with admin-like roles for the current company/branch
-            const response = await api.get('/users?role=JUNIOR_ADMIN,HR,MANAGER');
+            const response = await api.get('/users?role=JUNIOR_ADMIN,HR,MANAGER&limit=10000');
             const data = response.data.data;
 
             if (Array.isArray(data)) {

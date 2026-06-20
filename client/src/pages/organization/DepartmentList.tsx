@@ -47,7 +47,7 @@ const DepartmentList = () => {
   const fetchDepartments = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get('/departments');
+      const response = await api.get('/departments?limit=10000');
       const payload = response.data?.data;
 
       if (Array.isArray(payload?.departments)) {

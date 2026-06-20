@@ -57,6 +57,7 @@ const PayrollList = () => {
         const params = new URLSearchParams({
           month: filters.month.toString(),
           year: filters.year.toString(),
+          limit: '10000',
           ...(filters.status && { status: filters.status }),
         });
         const response = await api.get(`/payroll?${params}`);

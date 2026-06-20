@@ -22,6 +22,10 @@ export interface ITenant extends Document {
   employeeCount?: number;
   isActive: boolean;
   isDeleted: boolean;
+  isOvertimeEnabled?: boolean;
+  otMinMinutes?: number;
+  otApprovalRequired?: boolean;
+  otMultiplier?: number;
   createdBy: mongoose.Types.ObjectId;
 }
 
@@ -115,6 +119,22 @@ const tenantSchema = new Schema<ITenant>(
     isDeleted: {
       type: Boolean,
       default: false,
+    },
+    isOvertimeEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    otMinMinutes: {
+      type: Number,
+      default: 60,
+    },
+    otApprovalRequired: {
+      type: Boolean,
+      default: true,
+    },
+    otMultiplier: {
+      type: Number,
+      default: 1.5,
     },
     createdBy: {
       type: Schema.Types.ObjectId,

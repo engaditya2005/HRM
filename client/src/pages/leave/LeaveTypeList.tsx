@@ -100,7 +100,7 @@ const LeaveTypeList = () => {
   const fetchLeaveTypes = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await api.get('/leave-types');
+      const res = await api.get('/leave-types?limit=10000');
       const data = res.data.data;
       setLeaveTypes(Array.isArray(data?.leaveTypes) ? data.leaveTypes : []);
     } catch (error: unknown) {

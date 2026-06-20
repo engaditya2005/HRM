@@ -103,6 +103,10 @@ export const TenantValidations = {
       latitude: z.number().optional(),
       longitude: z.number().optional(),
       radius: z.number().min(1).optional(),
+      isOvertimeEnabled: z.boolean().optional(),
+      otMinMinutes: z.number().min(0).optional(),
+      otApprovalRequired: z.boolean().optional(),
+      otMultiplier: z.number().min(1).optional(),
     }),
   }),
 };

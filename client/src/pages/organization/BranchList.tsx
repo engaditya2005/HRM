@@ -119,7 +119,7 @@ const BranchList = () => {
   const fetchBranches = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get(API_ROUTES.BRANCHES.BASE);
+      const response = await api.get(`${API_ROUTES.BRANCHES.BASE}?limit=10000`);
       const payload = response.data?.data;
 
       if (Array.isArray(payload?.branches)) {

@@ -406,7 +406,7 @@ const ShiftList = () => {
     const fetchShifts = async () => {
         setIsLoading(true);
         try {
-            const res = await api.get('/shifts');
+            const res = await api.get('/shifts?limit=10000');
             const data = res.data.data;
             if (data && Array.isArray(data.shifts)) setShifts(data.shifts);
             else if (Array.isArray(data)) setShifts(data);

@@ -101,7 +101,7 @@ const LeaveList = () => {
 
   const fetchLeaveTypes = useCallback(async () => {
     try {
-      const res = await api.get('/leave-types?status=Active');
+      const res = await api.get('/leave-types?status=Active&limit=10000');
       const data = res.data.data;
       setLeaveTypes(Array.isArray(data?.leaveTypes) ? data.leaveTypes : []);
     } catch {
@@ -122,7 +122,7 @@ const LeaveList = () => {
     setIsLoading(true);
     try {
       if (canViewAllLeaves) {
-        const response = await api.get('/leaves');
+        const response = await api.get('/leaves?limit=10000');
         const data = response.data.data;
         if (data && Array.isArray(data.leaves)) {
           setLeaves(data.leaves);

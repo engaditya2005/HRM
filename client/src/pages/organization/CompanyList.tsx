@@ -61,7 +61,7 @@ const CompanyList = () => {
   const fetchCompanies = async () => {
     setIsLoading(true);
     try {
-      const response = await api.get(API_ROUTES.TENANTS.BASE);
+      const response = await api.get(`${API_ROUTES.TENANTS.BASE}?limit=10000`);
       const payload = response.data?.data;
       if (Array.isArray(payload?.tenants)) {
         setCompanies(payload.tenants);

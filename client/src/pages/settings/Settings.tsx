@@ -12,6 +12,7 @@ import {
   Monitor,
   CheckCircle2,
   Camera,
+  Clock,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -104,6 +105,12 @@ const Settings = () => {
   const [isCompanyLoading, setIsCompanyLoading] = useState(false);
   const [isCompanySaving, setIsCompanySaving] = useState(false);
 
+  /* company overtime settings */
+  const [isOvertimeEnabled, setIsOvertimeEnabled] = useState(false);
+  const [otMinMinutes, setOtMinMinutes] = useState(60);
+  const [otApprovalRequired, setOtApprovalRequired] = useState(true);
+  const [otMultiplier, setOtMultiplier] = useState(1.5);
+
   /* notification prefs */
   const [notifPrefs, setNotifPrefs] = useState(() => {
     try {
@@ -161,6 +168,10 @@ const Settings = () => {
 
         setCompanyAddress(company?.address || '');
         setCompanyRadius(company?.radius || 10);
+        setIsOvertimeEnabled(company?.isOvertimeEnabled ?? false);
+        setOtMinMinutes(company?.otMinMinutes ?? 60);
+        setOtApprovalRequired(company?.otApprovalRequired ?? true);
+        setOtMultiplier(company?.otMultiplier ?? 1.5);
 
         if (company?.latitude && company?.longitude) {
           setCompanyLocation({ lat: company.latitude, lng: company.longitude });
@@ -246,6 +257,28 @@ const Settings = () => {
     }
   };
 
+  const [isOvertimeSaving, setIsOvertimeSaving] = useState(false);
+
+  const onOvertimeSave = async () => {
+    if (!isCompanyAdmin && !isSuperAdmin) return;
+    setIsOvertimeSaving(true);
+    try {
+      const payload = {
+        isOvertimeEnabled,
+        otMinMinutes,
+        otApprovalRequired,
+        otMultiplier,
+      };
+      await api.put(API_ROUTES.TENANTS.SELF, payload);
+      toast.success('Overtime settings updated successfully ✓');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      toast.error(err.response?.data?.message || 'Failed to update overtime settings');
+    } finally {
+      setIsOvertimeSaving(false);
+    }
+  };
+
   const saveNotifPrefs = () => {
     localStorage.setItem(NOTIF_KEY, JSON.stringify(notifPrefs));
     toast.success('Notification preferences saved ✓');
@@ -258,8 +291,24 @@ const Settings = () => {
   // };
 
   const handleThemeChange = (theme: string) => {
-    setAppearance((prev: typeof defaultAppearance) => ({ ...prev, theme }));
+    const updated = { ...appearance, theme };
+    setAppearance(updated);
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(updated));
     applyTheme(theme);
+  };
+
+  const handleLanguageChange = (lang: string) => {
+    const updated = { ...appearance, language: lang };
+    setAppearance(updated);
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(updated));
+    toast.success('Language updated successfully ✓');
+  };
+
+  const handleDateFormatChange = (format: string) => {
+    const updated = { ...appearance, dateFormat: format };
+    setAppearance(updated);
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(updated));
+    toast.success('Date format updated successfully ✓');
   };
 
   /* ══ Tabs config ══════════════════════════════════════════ */
@@ -269,6 +318,7 @@ const Settings = () => {
     isSuperAdmin && { id: 'security', label: 'Security', icon: Lock },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'appearance', label: 'Appearance', icon: Palette },
+    (isSuperAdmin || isCompanyAdmin) && { id: 'overtime', label: 'Overtime Settings', icon: Clock },
   ].filter(Boolean) as Array<{ id: string; label: string; icon: typeof User }>;
 
   const notifItems = [
@@ -699,7 +749,7 @@ const Settings = () => {
                   ]}
                   value={appearance.language}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                    setAppearance((prev: typeof defaultAppearance) => ({ ...prev, language: e.target.value }))
+                    handleLanguageChange(e.target.value)
                   }
                 />
 
@@ -713,7 +763,7 @@ const Settings = () => {
                   ]}
                   value={appearance.dateFormat}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                    setAppearance((prev: typeof defaultAppearance) => ({ ...prev, dateFormat: e.target.value }))
+                    handleDateFormatChange(e.target.value)
                   }
                 />
               </div>
@@ -723,6 +773,108 @@ const Settings = () => {
                   Save Changes
                 </Button>
               </div> */}
+            </Card>
+          )}
+
+          {/* ── Overtime Settings ─────────────────────────── */}
+          {activeTab === 'overtime' && (isSuperAdmin || isCompanyAdmin) && (
+            <Card className="animate-fadeIn" style={{ animationDelay: '150ms' }}>
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-md shadow-teal-500/20">
+                  <Clock className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold">Overtime Settings</h2>
+                  <p className="text-xs text-muted-foreground">Configure overtime parameters and approval workflow</p>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                {/* Enable Overtime Switch */}
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
+                  <div>
+                    <p className="text-sm font-medium">Enable Overtime Calculation</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Automatically calculate extra hours worked by employees</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOvertimeEnabled}
+                    onClick={() => setIsOvertimeEnabled(!isOvertimeEnabled)}
+                    className={cn(
+                      'relative w-11 h-6 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500',
+                      isOvertimeEnabled ? 'bg-teal-500' : 'bg-muted-foreground/30'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-300',
+                        isOvertimeEnabled ? 'translate-x-5' : 'translate-x-0'
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {isOvertimeEnabled && (
+                  <div className="space-y-5 animate-fadeIn">
+                    <Separator />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <Input
+                        label="Minimum Overtime Threshold (Minutes)"
+                        type="number"
+                        min={0}
+                        placeholder="e.g. 60"
+                        hint="Minimum extra minutes required to qualify for overtime"
+                        value={otMinMinutes}
+                        onChange={(e) => setOtMinMinutes(Number(e.target.value) || 0)}
+                      />
+                      <Input
+                        label="Overtime Rate Multiplier"
+                        type="number"
+                        step="0.1"
+                        min={1.0}
+                        placeholder="e.g. 1.5"
+                        hint="Multiplier applied to employee's hourly base salary (e.g. 1.5x)"
+                        value={otMultiplier}
+                        onChange={(e) => setOtMultiplier(Number(e.target.value) || 1.0)}
+                      />
+                    </div>
+
+                    <Separator />
+
+                    {/* Require Approval Switch */}
+                    <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
+                      <div>
+                        <p className="text-sm font-medium">Require Manager Approval</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Overtime hours must be approved by a manager before adding to payroll</p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={otApprovalRequired}
+                        onClick={() => setOtApprovalRequired(!otApprovalRequired)}
+                        className={cn(
+                          'relative w-11 h-6 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500',
+                          otApprovalRequired ? 'bg-teal-500' : 'bg-muted-foreground/30'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-300',
+                            otApprovalRequired ? 'translate-x-5' : 'translate-x-0'
+                          )}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end pt-6">
+                <Button onClick={onOvertimeSave} isLoading={isOvertimeSaving} leftIcon={<Save className="w-4 h-4" />}>
+                  Save Settings
+                </Button>
+              </div>
             </Card>
           )}
         </div>

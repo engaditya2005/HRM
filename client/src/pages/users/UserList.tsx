@@ -154,7 +154,8 @@ const UserList = () => {
         : hasRole(ROLES.ADMIN)
           ? ''
           : '';
-      const response = await api.get(`/users${query}`);
+      const connector = query ? '&' : '?';
+      const response = await api.get(`/users${query}${connector}limit=10000`);
       const users = response.data?.data?.users;
       setUsers(Array.isArray(users) ? users : []);
     } catch {

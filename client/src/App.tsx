@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -54,6 +55,26 @@ import {
 } from "./components/utils/AuthGuards";
 
 function App() {
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('hrm_appearance');
+      const appearance = saved ? JSON.parse(saved) : null;
+      const theme = appearance?.theme || 'light';
+      const html = document.documentElement;
+      
+      if (theme === 'dark') {
+        html.classList.add('dark');
+      } else if (theme === 'light') {
+        html.classList.remove('dark');
+      } else {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        html.classList.toggle('dark', prefersDark);
+      }
+    } catch (e) {
+      console.error('Error loading theme:', e);
+    }
+  }, []);
+
   return (
     <AppProviders>
       <Router>

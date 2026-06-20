@@ -284,7 +284,20 @@ export class TenantService {
     return tenant;
   }
 
-  async updateMyTenant(ctx: ITenantContext, payload: Pick<UpdateTenantPayload, "address" | "latitude" | "longitude" | "radius">) {
+  async updateMyTenant(
+    ctx: ITenantContext,
+    payload: Pick<
+      UpdateTenantPayload,
+      | "address"
+      | "latitude"
+      | "longitude"
+      | "radius"
+      | "isOvertimeEnabled"
+      | "otMinMinutes"
+      | "otApprovalRequired"
+      | "otMultiplier"
+    >
+  ) {
     if (!ctx.tenantId) {
       throw new AppError(
         HttpStatusCode.BadRequest,
