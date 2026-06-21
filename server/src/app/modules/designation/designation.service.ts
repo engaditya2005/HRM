@@ -16,6 +16,7 @@ export class DesignationService {
       company: payload.company,
       branch: branchScope,
       code: payload.code?.toUpperCase(),
+      isDeleted: false,
     });
 
     if (existingDesignation) {
@@ -115,6 +116,7 @@ export class DesignationService {
         branch: branchScope,
         code: payload.code.toUpperCase(),
         _id: { $ne: _id },
+        isDeleted: false,
       });
 
       if (existingDesignation) {

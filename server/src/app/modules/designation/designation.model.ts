@@ -83,7 +83,10 @@ const designationSchema = new Schema<IDesignation>(
 /*           INDEXES             */
 /* ============================= */
 
-designationSchema.index({ company: 1, branch: 1, code: 1 }, { unique: true });
+designationSchema.index(
+  { company: 1, branch: 1, code: 1 },
+  { unique: true, partialFilterExpression: { isDeleted: false } }
+);
 designationSchema.index({ company: 1 });
 
 const Designation = mongoose.model<IDesignation>("Designation", designationSchema);
