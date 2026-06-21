@@ -19,13 +19,25 @@ async function dropOldIndex() {
       console.log(`   - ${idx.name}: ${JSON.stringify(idx.key)}`);
     });
 
-    // Try to drop the old index
+    // Try to drop the old index company_1_branch_1_code_1
     try {
       await collection.dropIndex("company_1_branch_1_code_1");
       console.log("\n✅ Old index 'company_1_branch_1_code_1' dropped successfully!");
     } catch (err) {
       if (err.code === 27) {
         console.log("\n⚠️  Index 'company_1_branch_1_code_1' not found (already dropped)");
+      } else {
+        console.error("\n❌ Error dropping index:", err.message);
+      }
+    }
+
+    // Try to drop the old index company_1_code_1
+    try {
+      await collection.dropIndex("company_1_code_1");
+      console.log("\n✅ Old index 'company_1_code_1' dropped successfully!");
+    } catch (err) {
+      if (err.code === 27) {
+        console.log("\n⚠️  Index 'company_1_code_1' not found (already dropped)");
       } else {
         console.error("\n❌ Error dropping index:", err.message);
       }
