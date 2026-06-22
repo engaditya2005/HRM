@@ -68,7 +68,7 @@ export class ReportsService {
               $cond: [{ $eq: ["$status", "Holiday"] }, 1, 0]
             }
           },
-          overtimeHours: { $sum: "$overtimeHours" },
+          overtimeHours: { $sum: "$otApprovedHours" },
         }
       },
       {
@@ -175,6 +175,7 @@ export class ReportsService {
         weeklyOff,
         holiday,
         paidDays,
+        overtimeHours: Number((record.overtimeHours || 0).toFixed(2)),
         attendancePercentage: `${attendancePercentage}%`
       };
     });

@@ -513,6 +513,10 @@ export interface Attendance {
   punches?: Punch[];
   breakDuration?: number;
   manualStatusOverride?: boolean;
+  otStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  otApprovedHours?: number;
+  otApprovedBy?: string;
+  otNotes?: string;
   createdAt: string;
 }
 

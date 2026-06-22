@@ -88,6 +88,22 @@ const AttendanceList = () => {
     userRole === "BRANCH_ADMIN" ||
     userRole === "HR";
   const [employeeSearch, setEmployeeSearch] = useState("");
+
+  // ── Overtime States ──
+  const [isOvertimeEnabled, setIsOvertimeEnabled] = useState(false);
+  const [activeTab, setActiveTab] = useState<"attendance" | "overtime">("attendance");
+  const [overtimeRequests, setOvertimeRequests] = useState<any[]>([]);
+  const [otFilter, setOtFilter] = useState<"PENDING" | "APPROVED" | "REJECTED">("PENDING");
+  const [otPage, setOtPage] = useState(1);
+  const [otTotalPages, setOtTotalPages] = useState(0);
+  const [otLoading, setOtLoading] = useState(false);
+  const [otActionModal, setOtActionModal] = useState<{
+    open: boolean;
+    action: "approve" | "reject";
+    request: any | null;
+  }>({ open: false, action: "approve", request: null });
+  const [otApprovedHoursInput, setOtApprovedHoursInput] = useState<string>("");
+  const [otManagerNotes, setOtManagerNotes] = useState<string>("");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -356,15 +372,85 @@ const AttendanceList = () => {
     }
   };
 
+  // ── Overtime Handlers ──
+  const fetchTenantConfig = useCallback(async () => {
+    try {
+      const res = await api.get('/tenants/self');
+      setIsOvertimeEnabled(res.data?.data?.isOvertimeEnabled ?? false);
+    } catch (err) {
+      console.error("Failed to fetch tenant configuration", err);
+    }
+  }, [api]);
+
+  const fetchOvertimeRequests = useCallback(async () => {
+    setOtLoading(true);
+    try {
+      const params = new URLSearchParams({
+        status: otFilter,
+        page: String(otPage),
+        limit: "10",
+      });
+      const res = await api.get(`/attendance/overtime/requests?${params}`);
+      if (res.data?.success) {
+        setOvertimeRequests(res.data.data.requests || []);
+        setOtTotalPages(res.data.data.totalPages || 0);
+      }
+    } catch (err) {
+      console.error("Failed to fetch overtime requests", err);
+    } finally {
+      setOtLoading(false);
+    }
+  }, [api, otFilter, otPage]);
+
+  const handleOvertimeAction = async () => {
+    const req = otActionModal.request;
+    if (!req) return;
+
+    try {
+      const payload: any = {
+        status: otActionModal.action === 'approve' ? 'APPROVED' : 'REJECTED',
+        notes: otManagerNotes,
+      };
+
+      if (otActionModal.action === 'approve') {
+        const hours = parseFloat(otApprovedHoursInput);
+        if (isNaN(hours) || hours < 0) {
+          toast.error("Please enter a valid number of approved hours");
+          return;
+        }
+        payload.approvedHours = hours;
+      }
+
+      const res = await api.patch(`/attendance/overtime/${req._id}/status`, payload);
+      if (res.data?.success) {
+        toast.success(`Overtime request ${otActionModal.action === 'approve' ? 'approved' : 'rejected'} successfully!`);
+        setOtActionModal({ open: false, action: 'approve', request: null });
+        setOtApprovedHoursInput('');
+        setOtManagerNotes('');
+        fetchOvertimeRequests();
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || `Failed to ${otActionModal.action} overtime request`);
+    }
+  };
+
+  useEffect(() => {
+    if (isOvertimeEnabled && activeTab === 'overtime') {
+      fetchOvertimeRequests();
+    }
+  }, [isOvertimeEnabled, activeTab, fetchOvertimeRequests]);
+
   useEffect(() => {
     fetchAttendances();
     fetchTodayAttendance();
+    fetchTenantConfig();
     if (canManageAttendance) {
       fetchDepartments();
     }
   }, [
     fetchAttendances,
     fetchTodayAttendance,
+    fetchTenantConfig,
     fetchDepartments,
     canManageAttendance,
   ]);
@@ -795,6 +881,132 @@ const AttendanceList = () => {
     }
   };
 
+  const overtimeColumns = [
+    {
+      key: "employee",
+      header: "Employee",
+      render: (request: any) => {
+        const initials = `${request.employee?.firstName?.charAt(0) || ""}${request.employee?.lastName?.charAt(0) || ""}`;
+        return (
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
+              {initials || "EE"}
+            </div>
+            <div>
+              <p className="font-bold text-slate-900 dark:text-slate-100">
+                {request.employee ? `${request.employee.firstName} ${request.employee.lastName}` : "Unknown"}
+              </p>
+              <p className="text-xs text-slate-500">{request.employee?.employeeId || ""}</p>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "date",
+      header: "Date",
+      render: (request: any) => (
+        <span className="text-slate-700 dark:text-slate-300 font-medium">
+          {request.date ? format(new Date(request.date), "dd MMMM yyyy") : "-"}
+        </span>
+      ),
+    },
+    {
+      key: "workedHours",
+      header: "Worked Hours",
+      render: (request: any) => {
+        const wh = request.totalHours !== undefined ? request.totalHours : request.workingHours;
+        return (
+          <span className="text-slate-700 dark:text-slate-300 font-medium">
+            {wh !== undefined ? `${wh.toFixed(2)} hrs` : "-"}
+          </span>
+        );
+      },
+    },
+    {
+      key: "calculatedOT",
+      header: "Calculated OT",
+      render: (request: any) => (
+        <span className="text-amber-600 dark:text-amber-400 font-bold">
+          {request.overtimeHours !== undefined ? `${request.overtimeHours.toFixed(2)} hrs` : "0.00 hrs"}
+        </span>
+      ),
+    },
+    {
+      key: "approvedOT",
+      header: "Approved OT",
+      render: (request: any) => {
+        if (request.otStatus === "PENDING") {
+          return <span className="text-slate-400 italic">Pending Approval</span>;
+        }
+        if (request.otStatus === "REJECTED") {
+          return <span className="text-rose-500 line-through">0.00 hrs</span>;
+        }
+        return (
+          <span className="text-green-600 dark:text-green-400 font-bold">
+            {request.otApprovedHours !== undefined ? `${request.otApprovedHours.toFixed(2)} hrs` : "0.00 hrs"}
+          </span>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (request: any) => {
+        const status = request.otStatus;
+        let variant: "warning" | "success" | "danger" | "info" = "warning";
+        if (status === "APPROVED") variant = "success";
+        if (status === "REJECTED") variant = "danger";
+        return (
+          <Badge variant={variant}>
+            {status}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      render: (request: any) => {
+        if (request.otStatus !== "PENDING") {
+          return (
+            <span className="text-xs text-slate-400 italic">
+              Processed
+            </span>
+          );
+        }
+        return (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-green-500/50 text-green-600 hover:bg-green-50"
+              onClick={() => {
+                setOtActionModal({ open: true, action: "approve", request });
+                setOtApprovedHoursInput(String(request.overtimeHours || "0"));
+                setOtManagerNotes("");
+              }}
+            >
+              Approve
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-red-500/50 text-red-600 hover:bg-red-50"
+              onClick={() => {
+                setOtActionModal({ open: true, action: "reject", request });
+                setOtApprovedHoursInput("0");
+                setOtManagerNotes("");
+              }}
+            >
+              Reject
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+
   const columns = [
     {
       key: "employee",
@@ -1122,7 +1334,34 @@ const AttendanceList = () => {
         )}
       </div>
 
-      {isEmployee && (
+      {isOvertimeEnabled && !isEmployee && (
+        <div className="flex border-b border-slate-200 dark:border-slate-700 gap-2 mb-4">
+          <button
+            onClick={() => setActiveTab("attendance")}
+            className={`px-4 py-2.5 font-bold text-sm transition-all border-b-2 -mb-[2px] ${
+              activeTab === "attendance"
+                ? "border-primary text-primary"
+                : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+            }`}
+          >
+            Attendance Logs
+          </button>
+          <button
+            onClick={() => setActiveTab("overtime")}
+            className={`px-4 py-2.5 font-bold text-sm transition-all border-b-2 -mb-[2px] ${
+              activeTab === "overtime"
+                ? "border-primary text-primary"
+                : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+            }`}
+          >
+            Overtime Requests
+          </button>
+        </div>
+      )}
+
+      {activeTab === "attendance" ? (
+        <>
+          {isEmployee && (
         <Card className="animate-fadeIn" style={{ animationDelay: "150ms" }}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
@@ -1607,6 +1846,164 @@ const AttendanceList = () => {
             </div>
           </>
         )}
+      </>
+    ) : (
+          <div className="space-y-6">
+            {/* Overtime Filters Card */}
+            <Card>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => { setOtFilter("PENDING"); setOtPage(1); }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                      otFilter === "PENDING"
+                        ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                        : "bg-background text-slate-600 border-border hover:bg-slate-50 dark:text-slate-300"
+                    }`}
+                  >
+                    Pending
+                  </button>
+                  <button
+                    onClick={() => { setOtFilter("APPROVED"); setOtPage(1); }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                      otFilter === "APPROVED"
+                        ? "bg-green-500/10 text-green-600 border-green-500/20"
+                        : "bg-background text-slate-600 border-border hover:bg-slate-50 dark:text-slate-300"
+                    }`}
+                  >
+                    Approved
+                  </button>
+                  <button
+                    onClick={() => { setOtFilter("REJECTED"); setOtPage(1); }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                      otFilter === "REJECTED"
+                        ? "bg-red-500/10 text-red-600 border-red-500/20"
+                        : "bg-background text-slate-600 border-border hover:bg-slate-50 dark:text-slate-300"
+                    }`}
+                  >
+                    Rejected
+                  </button>
+                </div>
+              </div>
+            </Card>
+
+            {/* Overtime Requests Table */}
+            <div className="animate-fadeIn">
+              <Table
+                data={overtimeRequests}
+                columns={overtimeColumns}
+                isLoading={otLoading}
+                emptyMessage={`No ${otFilter.toLowerCase()} overtime requests found`}
+              />
+
+              {otTotalPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 bg-white dark:bg-slate-900 px-4 py-3 rounded-xl border border-border shadow-sm">
+                  <div className="text-sm text-slate-500 font-medium">
+                    Showing Page <span className="font-bold text-slate-700 dark:text-slate-300">{otPage}</span> of{" "}
+                    <span className="font-bold text-slate-700 dark:text-slate-300">{otTotalPages}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={otPage === 1}
+                      onClick={() => setOtPage((prev) => Math.max(prev - 1, 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={otPage === otTotalPages}
+                      onClick={() => setOtPage((prev) => Math.min(prev + 1, otTotalPages))}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+      {/* ── Overtime Action Modal ── */}
+      <Modal
+        isOpen={otActionModal.open}
+        onClose={() => {
+          setOtActionModal({ open: false, action: "approve", request: null });
+          setOtApprovedHoursInput("");
+          setOtManagerNotes("");
+        }}
+        title={otActionModal.action === "approve" ? "Approve Overtime Request" : "Reject Overtime Request"}
+        size="md"
+      >
+        <div className="space-y-4">
+          <div className="bg-slate-50 dark:bg-slate-800 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm space-y-1">
+            <p className="text-slate-500 font-medium">
+              Employee: <span className="text-slate-800 dark:text-slate-200 font-bold">{otActionModal.request?.employee ? `${otActionModal.request.employee.firstName} ${otActionModal.request.employee.lastName}` : ""}</span>
+            </p>
+            <p className="text-slate-500 font-medium">
+              Date: <span className="text-slate-800 dark:text-slate-200 font-bold">{otActionModal.request?.date ? format(new Date(otActionModal.request.date), "dd MMMM yyyy") : ""}</span>
+            </p>
+            <p className="text-slate-500 font-medium">
+              Calculated Overtime: <span className="text-slate-800 dark:text-slate-200 font-bold">{otActionModal.request?.overtimeHours?.toFixed(2) || "0.00"} hrs</span>
+            </p>
+          </div>
+
+          {otActionModal.action === "approve" && (
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Approved Overtime Hours
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max={otActionModal.request?.overtimeHours || undefined}
+                value={otApprovedHoursInput}
+                onChange={(e) => setOtApprovedHoursInput(e.target.value)}
+                placeholder="Enter approved hours"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+              <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                Prefilled with calculated overtime hours. You can reduce this if required.
+              </p>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              Manager Remarks
+            </label>
+            <textarea
+              rows={3}
+              value={otManagerNotes}
+              onChange={(e) => setOtManagerNotes(e.target.value)}
+              placeholder="Add details/comments (optional)..."
+              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setOtActionModal({ open: false, action: "approve", request: null });
+                setOtApprovedHoursInput("");
+                setOtManagerNotes("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={otActionModal.action === "approve" ? "primary" : "danger"}
+              onClick={handleOvertimeAction}
+            >
+              {otActionModal.action === "approve" ? "Approve" : "Reject"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Status Change Reason Modal */}
       <Modal

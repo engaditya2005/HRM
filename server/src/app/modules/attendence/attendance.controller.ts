@@ -561,4 +561,60 @@ export class AttendanceController {
       data: result,
     });
   });
+
+  static getOvertimeRequests = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+    const companyId = loggedInUser.role === "SUPER_ADMIN" ? req.query.company : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Company is required");
+    }
+
+    const result = await AttendanceService.getOvertimeRequests(
+      new Types.ObjectId(String(companyId)),
+      req.query as any
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Overtime requests fetched successfully",
+      data: result,
+    });
+  });
+
+  static updateOvertimeStatus = catchAsync(async (req, res) => {
+    const { id } = req.params;
+    const { status, approvedHours, notes } = req.body;
+    const loggedInUser = res.locals.user;
+
+    const attendance = await Attendance.findById(id);
+    if (!attendance) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Attendance record not found");
+    }
+
+    if (
+      loggedInUser.role !== "SUPER_ADMIN" &&
+      attendance.company?.toString() !== loggedInUser.company?.toString()
+    ) {
+      throw new AppError(HttpStatusCode.Forbidden, "Forbidden", "Access denied");
+    }
+
+    const result = await AttendanceService.updateOvertimeStatus(
+      new Types.ObjectId(id as string),
+      {
+        status,
+        approvedHours,
+        notes,
+        managerId: loggedInUser._id,
+      }
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: `Overtime request ${status.toLowerCase()} successfully`,
+      data: result,
+    });
+  });
 }

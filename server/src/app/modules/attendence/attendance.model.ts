@@ -57,6 +57,12 @@ export interface IAttendance extends Document {
   isEarlyLeave: boolean;
   earlyLeaveMinutes?: number;
 
+  // Overtime Details
+  otStatus?: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+  otApprovedHours?: number;
+  otApprovedBy?: mongoose.Types.ObjectId;
+  otNotes?: string;
+
   // Regularization
   isRegularized: boolean;
   regularizationReason?: string;
@@ -206,6 +212,22 @@ const attendanceSchema = new Schema<IAttendance>(
       type: Number,
       default: 0,
     },
+
+    // Overtime Details
+    otStatus: {
+      type: String,
+      enum: ["NONE", "PENDING", "APPROVED", "REJECTED"],
+      default: "NONE",
+    },
+    otApprovedHours: {
+      type: Number,
+      default: 0,
+    },
+    otApprovedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+    },
+    otNotes: String,
 
     // Regularization
     isRegularized: {

@@ -251,5 +251,35 @@ router.post(
   AttendanceController.bulkMarkAttendance
 );
 
+// Get overtime requests
+router.get(
+  "/overtime/requests",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_VIEW"),
+  AttendanceController.getOvertimeRequests
+);
+
+// Update overtime request status
+router.patch(
+  "/overtime/:id/status",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "BRANCH_ADMIN"),
+  allowBranchAdminOr("ATTENDANCE_MARK"),
+  validateRequest(
+    z.object({
+      params: z.object({
+        id: z.string().refine((val) => mongoose.Types.ObjectId.isValid(val), {
+          message: "Invalid attendance record ID",
+        }),
+      }),
+      body: z.object({
+        status: z.enum(["APPROVED", "REJECTED"]),
+        approvedHours: z.number().min(0).optional(),
+        notes: z.string().optional(),
+      }),
+    })
+  ),
+  AttendanceController.updateOvertimeStatus
+);
+
   return router;
 }

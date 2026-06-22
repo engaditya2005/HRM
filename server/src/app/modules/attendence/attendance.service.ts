@@ -536,6 +536,29 @@ export class AttendanceService {
           updateData.earlyLeaveMinutes = Math.floor((officeEndTime.getTime() - nowLocal.getTime()) / 60000);
         }
       }
+
+      // Overtime Evaluation
+      const tenant = await Tenant.findById(employee.company).lean();
+      if (tenant?.isOvertimeEnabled) {
+        const minOtMinutes = tenant.otMinMinutes ?? 60;
+        const isOtEligible = (overtimeHours * 60) >= minOtMinutes;
+
+        if (isOtEligible && overtimeHours > 0) {
+          if (tenant.otApprovalRequired) {
+            updateData.otStatus = "PENDING";
+            updateData.otApprovedHours = 0;
+          } else {
+            updateData.otStatus = "APPROVED";
+            updateData.otApprovedHours = overtimeHours;
+          }
+        } else {
+          updateData.otStatus = "NONE";
+          updateData.otApprovedHours = 0;
+        }
+      } else {
+        updateData.otStatus = "NONE";
+        updateData.otApprovedHours = 0;
+      }
     }
 
     return await Attendance.findByIdAndUpdate(attendance._id, updateData, { new: true });
@@ -710,6 +733,14 @@ export class AttendanceService {
 
       // Get shift
       const employee = await Employee.findById(employeeId).populate('workShift').lean();
+      if (!employee) return null;
+
+      // Skip today's MCO check if overtime is enabled
+      const tenant = await Tenant.findById(employee.company).lean();
+      const isToday = date.getTime() === today.getTime();
+      if (tenant?.isOvertimeEnabled && isToday) {
+        return null;
+      }
       const rosterForDay = await Roster.findOne({ employee: employeeId, rosterDate: date, isDeleted: false }).lean();
       let shift: any = null;
       if (rosterForDay?.status === "Scheduled" && rosterForDay.shift) {
@@ -1409,5 +1440,101 @@ export class AttendanceService {
     }
 
     return { markedCount, skippedCount };
+  }
+
+  /* =============================
+          OVERTIME MANAGEMENT
+     ============================= */
+  static async getOvertimeRequests(
+    companyId: Types.ObjectId,
+    queryParams: {
+      status?: string;
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      page?: number;
+      limit?: number;
+    }
+  ) {
+    const page = Number(queryParams.page) || 1;
+    const limit = Number(queryParams.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const filter: any = {
+      company: companyId,
+      otStatus: { $in: ["PENDING", "APPROVED", "REJECTED"] },
+    };
+
+    if (queryParams.status) {
+      filter.otStatus = queryParams.status;
+    }
+
+    if (queryParams.employeeId) {
+      filter.employee = new Types.ObjectId(queryParams.employeeId);
+    }
+
+    if (queryParams.startDate && queryParams.endDate) {
+      filter.date = {
+        $gte: getStartOfDayInTimeZone(new Date(queryParams.startDate), STORAGE_TIMEZONE),
+        $lte: getStartOfDayInTimeZone(new Date(queryParams.endDate), STORAGE_TIMEZONE),
+      };
+    }
+
+    const [requests, total] = await Promise.all([
+      Attendance.find(filter)
+        .populate("employee", "firstName lastName employeeId email")
+        .sort({ date: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Attendance.countDocuments(filter),
+    ]);
+
+    return {
+      requests,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  static async updateOvertimeStatus(
+    attendanceId: Types.ObjectId,
+    updatePayload: {
+      status: "APPROVED" | "REJECTED";
+      approvedHours?: number;
+      notes?: string;
+      managerId: Types.ObjectId;
+    }
+  ) {
+    const attendance = await Attendance.findById(attendanceId);
+    if (!attendance) {
+      throw new AppError(HttpStatusCode.NotFound, "Request Failed", "Attendance record not found");
+    }
+
+    if (attendance.otStatus === "NONE") {
+      throw new AppError(
+        HttpStatusCode.BadRequest,
+        "Request Failed",
+        "This attendance record does not have any overtime logs to approve"
+      );
+    }
+
+    const approvedHours =
+      updatePayload.status === "APPROVED"
+        ? updatePayload.approvedHours !== undefined
+          ? updatePayload.approvedHours
+          : attendance.overtimeHours || 0
+        : 0;
+
+    attendance.otStatus = updatePayload.status;
+    attendance.otApprovedHours = approvedHours;
+    attendance.otApprovedBy = updatePayload.managerId;
+    if (updatePayload.notes) {
+      attendance.otNotes = updatePayload.notes;
+    }
+
+    await attendance.save();
+    return attendance;
   }
 }

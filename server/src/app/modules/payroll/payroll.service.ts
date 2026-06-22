@@ -8,6 +8,7 @@ import { HttpStatusCode } from "axios";
 import AppError from "../../errors/AppError";
 import SalaryStructure from "./salaryStructure.model";
 import { SalaryStructureService } from "./salaryStructure.service";
+import Tenant from "../tenant/tenant.model";
 
 export class PayrollService {
   /* =============================
@@ -141,17 +142,39 @@ export class PayrollService {
       medicalAllowance,
       specialAllowance,
       otherAllowances,
-      grossEarnings,
+      grossEarnings: baseGrossEarnings,
       pf,
       esi,
       professionalTax,
       tds,
     } = components;
 
+    // Fetch tenant to check overtime settings
+    const tenant = await Tenant.findById(employee.company).lean();
+
+    // Sum up approved overtime hours
+    let approvedOtHours = 0;
+    if (tenant?.isOvertimeEnabled) {
+      attendances.forEach((att) => {
+        if (att.otStatus === "APPROVED") {
+          approvedOtHours += att.otApprovedHours || 0;
+        }
+      });
+    }
+
+    let overtimePay = 0;
+    if (approvedOtHours > 0) {
+      const workingDays = totalWorkingDays;
+      const hourlyRate = basicSalary / (workingDays * 8);
+      const multiplier = tenant?.otMultiplier ?? 1.5;
+      overtimePay = Math.round(approvedOtHours * hourlyRate * multiplier);
+    }
+
+    const finalGrossEarnings = baseGrossEarnings + overtimePay;
     const totalDeductions = pf + esi + professionalTax + tds;
 
     // Calculate per day salary and apply LOP
-    const perDaySalary = grossEarnings / totalWorkingDays;
+    const perDaySalary = baseGrossEarnings / totalWorkingDays;
     const lopDeduction = Math.round(perDaySalary * totalUnpaidDays);
 
     // Fetch approved, unreimbursed expenses in this month that are set to be included in payroll
@@ -165,7 +188,7 @@ export class PayrollService {
 
     const expenseReimbursement = approvedExpenses.reduce((sum, claim) => sum + (claim.amount || 0), 0);
 
-    const netSalary = grossEarnings - totalDeductions - lopDeduction + expenseReimbursement;
+    const netSalary = finalGrossEarnings - totalDeductions - lopDeduction + expenseReimbursement;
 
     const payroll = await Payroll.create({
       employee: employeeId,
@@ -182,10 +205,10 @@ export class PayrollService {
       medicalAllowance,
       specialAllowance,
       otherAllowances: 0,
-      overtime: 0,
+      overtime: overtimePay,
       bonus: 0,
       incentive: 0,
-      grossEarnings,
+      grossEarnings: finalGrossEarnings,
       pf,
       esi,
       professionalTax,
