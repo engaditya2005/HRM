@@ -118,7 +118,7 @@ router.patch(
 // Delete shift
 router.delete(
   "/:id",
-  authorizeRoles("SUPER_ADMIN", "ADMIN"),
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "BRANCH_ADMIN", "JUNIOR_ADMIN", "HR"),
   validateRequest(
     z.object({
       params: z.object({

@@ -162,9 +162,17 @@ const paginationValidationSchema = z.object({
   query: z.object({
     page: z.string().optional(),
     limit: z.string().optional(),
-    role: z.string().optional().refine((val) => !val || VALID_ROLES.includes(val), {
-      message: `Role must be one of: ${VALID_ROLES.join(', ')}`,
-    }),
+    role: z.string().optional().refine(
+      (val) => {
+        if (!val) return true;
+        const roles = val.split(',').map((r) => r.trim());
+        return roles.every((r) => VALID_ROLES.includes(r));
+      },
+      {
+        message: `Role must be one of: ${VALID_ROLES.join(', ')}`,
+      }
+    ),
+    // role: z.string().optional().refine((val) => !val || VALID_ROLES.includes(val), {
     isActive: z.string().optional(),
     company: z.string().optional().refine((val) => !val || mongoose.Types.ObjectId.isValid(val), {
       message: 'Company ID is invalid',

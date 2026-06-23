@@ -59,7 +59,7 @@ export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
       query.isOfferAccepted = filters.isOfferAccepted;
     }
 
-    return this.findPaginated(
+    const paginatedResult = await this.findPaginated(
       ctx,
       query,
       {
@@ -69,6 +69,34 @@ export class EmployeeRepository extends BaseRepository<IEmployeeDocument> {
       },
       ["branch", "department", "designation"]
     );
+
+    const scopedQuery = this.scopedFilter(ctx, query);
+    if (pagination.search) {
+      const searchRegex = new RegExp(pagination.search, "i");
+      const searchFields = ["firstName", "lastName", "employeeId", "email", "phone"];
+      (scopedQuery as any).$or = searchFields.map((field) => ({
+        [field]: searchRegex,
+      }));
+    }
+
+    const today = new Date();
+    const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59, 999);
+
+    const [activeCount, fullTimeCount, newThisMonthCount] = await Promise.all([
+      this.model.countDocuments({ ...scopedQuery, isActive: true, isOfferAccepted: true }),
+      this.model.countDocuments({ ...scopedQuery, employmentType: { $in: ["Full-Time", "full-time"] } }),
+      this.model.countDocuments({ ...scopedQuery, createdAt: { $gte: startOfMonth, $lte: endOfMonth } }),
+    ]);
+
+    return {
+      ...paginatedResult,
+      stats: {
+        active: activeCount,
+        fullTime: fullTimeCount,
+        newThisMonth: newThisMonthCount,
+      },
+    };
   }
 
 

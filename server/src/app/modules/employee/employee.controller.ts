@@ -55,7 +55,8 @@ export class EmployeeController {
       res,
       result.data,
       result.pagination,
-      "Employees retrieved successfully"
+      "Employees retrieved successfully",
+      result.stats
     );
   });
 

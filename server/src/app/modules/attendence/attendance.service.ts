@@ -1036,17 +1036,40 @@ export class AttendanceService {
     const limit = query.limit || 31;
     const skip = (page - 1) * limit;
 
-    const finalFilter = {
+    const empScopeQuery: any = {
+      isDeleted: false,
+      isActive: true,
+      isOfferAccepted: true,
+    };
+    if (filter.company) empScopeQuery.company = filter.company;
+    if (filter.branch) empScopeQuery.branch = filter.branch;
+    if (filter.department) empScopeQuery.department = filter.department;
+
+    const validEmployees = await Employee.find(empScopeQuery).select("_id").lean();
+    const validEmployeeIds = validEmployees.map((e) => e._id);
+
+    const finalFilter: any = {
       ...filter,
       date: { $gte: startDate, $lte: endDate },
     };
+
+    if (filter.employee) {
+      const isEmployeeValid = validEmployeeIds.some(
+        (id) => id.toString() === filter.employee.toString()
+      );
+      if (!isEmployeeValid) {
+        finalFilter.employee = new Types.ObjectId();
+      }
+    } else {
+      finalFilter.employee = { $in: validEmployeeIds };
+    }
 
     const attendances = (await Attendance.find(finalFilter)
       .select("-__v")
       .populate({
         path: "employee",
-        select: "employeeId firstName lastName email",
-        match: { isDeleted: { $ne: true } }  // ← exclude deleted employees
+        select: "employeeId firstName lastName email isOfferAccepted",
+        match: { isDeleted: { $ne: true }, isOfferAccepted: true }
       })
       .populate("company", "name code")
       .populate("branch", "name code")
@@ -1055,7 +1078,7 @@ export class AttendanceService {
       .skip(skip)
       .sort({ date: -1 })
       .lean()
-    ).filter((a: any) => a.employee !== null); // ← remove records of deleted employees
+    ).filter((a: any) => a.employee !== null);
 
     const total = await Attendance.countDocuments(finalFilter);
 

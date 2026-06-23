@@ -46,13 +46,15 @@ export class ApiResponse {
     res: Response,
     data: T[],
     pagination: IApiResponse["pagination"],
-    message: string = "Success"
+    message: string = "Success",
+    meta?: Record<string, unknown>
   ): Response {
     const body: IApiResponse<T[]> = {
       success: true,
       message,
       data,
       pagination,
+      meta,
       requestId: res.req.requestId,
     };
     return res.status(200).json(body);

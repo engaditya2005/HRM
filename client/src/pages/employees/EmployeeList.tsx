@@ -1147,7 +1147,7 @@ const EmployeeList = () => {
               Active
             </p>
             <p className="text-2xl font-bold text-green-500 mt-1">
-              {employees.filter((e) => e.isActive).length}
+              {employeesQuery.data?.stats?.active ?? 0}
             </p>
           </Card>
           <Card
@@ -1160,11 +1160,7 @@ const EmployeeList = () => {
               Full-Time
             </p>
             <p className="text-2xl font-bold text-primary mt-1">
-              {
-                employees.filter(
-                  (e) => e.employmentType?.toLowerCase?.() === "full-time",
-                ).length
-              }
+              {employeesQuery.data?.stats?.fullTime ?? 0}
             </p>
           </Card>
           <Card
@@ -1177,13 +1173,7 @@ const EmployeeList = () => {
               New This Month
             </p>
             <p className="text-2xl font-bold text-blue-500 mt-1">
-              {
-                employees.filter(
-                  (e) =>
-                    new Date(e.createdAt).getMonth() ===
-                    new Date().getMonth(),
-                ).length
-              }
+              {employeesQuery.data?.stats?.newThisMonth ?? 0}
             </p>
           </Card>
         </>

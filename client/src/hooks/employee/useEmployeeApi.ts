@@ -17,6 +17,11 @@ type EmployeeListResult = {
   total: number;
   page: number;
   totalPages: number;
+  stats?: {
+    active: number;
+    fullTime: number;
+    newThisMonth: number;
+  };
 };
 
 type DropdownOption = {
@@ -44,6 +49,7 @@ const fetchEmployees = async (params: EmployeeListParams): Promise<EmployeeListR
   const response = await api.get(`/employees?${queryParams.toString()}`);
   const payload = response.data?.data;
   const pagination = response.data?.pagination;
+  const meta = response.data?.meta;
 
   if (Array.isArray(payload?.employees)) {
     return {
@@ -51,6 +57,7 @@ const fetchEmployees = async (params: EmployeeListParams): Promise<EmployeeListR
       total: Number(payload.total ?? 0),
       page: Number(payload.page ?? params.page),
       totalPages: Number(payload.totalPages ?? 0),
+      stats: payload.stats || meta,
     };
   }
 
@@ -60,6 +67,7 @@ const fetchEmployees = async (params: EmployeeListParams): Promise<EmployeeListR
       total: pagination ? Number(pagination.total ?? payload.length) : payload.length,
       page: pagination ? Number(pagination.page ?? params.page) : params.page,
       totalPages: pagination ? Number(pagination.totalPages ?? 1) : 1,
+      stats: meta,
     };
   }
 
@@ -69,6 +77,7 @@ const fetchEmployees = async (params: EmployeeListParams): Promise<EmployeeListR
       total: Number(payload.total ?? payload.data.length),
       page: Number(payload.page ?? params.page),
       totalPages: Number(payload.totalPages ?? 1),
+      stats: meta,
     };
   }
 

@@ -61,6 +61,7 @@ export async function runAttendanceCheck(daysAgo = 1): Promise<{ markedCount: nu
     const activeEmployees = await Employee.find({
       company: tenant._id,
       isActive: true,
+      isOfferAccepted: true,
       isDeleted: false,
     })
       .select("_id company branch department")

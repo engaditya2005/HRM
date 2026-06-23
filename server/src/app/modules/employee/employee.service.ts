@@ -264,7 +264,7 @@ export class EmployeeService {
     ctx: ITenantContext,
     filters: IEmployeeListFilter,
     pagination: IPaginationOptions
-  ): Promise<IPaginatedResult<IEmployeeDocument>> {
+  ): Promise<IPaginatedResult<IEmployeeDocument> & { stats?: any }> {
     return this.employeeRepo.findWithFilters(ctx, filters, pagination);
   }
 

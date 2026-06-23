@@ -51,7 +51,8 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
     setLoading(true);
     try {
       const [usersRes, branchesRes, companiesRes] = await Promise.all([
-        api.get(`${API_ROUTES.USERS.BASE}?limit=100`),
+        // api.get(`${API_ROUTES.USERS.BASE}?limit=100`),
+        api.get(`${API_ROUTES.USERS.BASE}?limit=100&role=ADMIN,BRANCH_ADMIN,JUNIOR_ADMIN,HR,MANAGER`),
         api.get(`${API_ROUTES.BRANCHES.BASE}?limit=100`),
         currentUser.role === ROLES.SUPER_ADMIN ? api.get(`${API_ROUTES.TENANTS.BASE}?limit=100`) : Promise.resolve(null),
       ]);
@@ -232,9 +233,8 @@ const UserSwitchModal = ({ isOpen, onClose }: UserSwitchModalProps) => {
                           className="flex items-center gap-2 text-left"
                         >
                           <ChevronDown
-                            className={`w-4 h-4 text-slate-400 transition-transform ${
-                              isExpanded ? 'rotate-180' : ''
-                            }`}
+                            className={`w-4 h-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''
+                              }`}
                           />
                           <Building2 className="w-4 h-4 text-teal-400" />
                           <div>
