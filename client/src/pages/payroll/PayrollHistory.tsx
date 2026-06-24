@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Eye, CheckCircle, CreditCard, IndianRupee, Filter } from 'lucide-react';
+import { Download, Eye, IndianRupee, Filter } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Card, Select, Input, Modal } from '../../components/ui';
 import type { Payroll, Employee } from '../../types';
 import { useApiClient } from '../../hooks/useApiClient';
-import { useAuthStore } from '../../store/authStore';
 
 const MONTHS = [
   { value: '1', label: 'January' }, { value: '2', label: 'February' },
@@ -27,7 +26,6 @@ const STATUS_STYLES: Record<string, string> = {
 
 export default function PayrollHistory() {
   const api = useApiClient();
-  const { hasRole } = useAuthStore();
 
   const [payrolls, setPayrolls] = useState<Payroll[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,7 +39,6 @@ export default function PayrollHistory() {
   const [filters, setFilters] = useState({
     month: 0, // 0 = all months
     year: new Date().getFullYear(),
-    status: '',
   });
 
   const fetch = useCallback(async () => {
@@ -51,8 +48,8 @@ export default function PayrollHistory() {
         year: filters.year.toString(),
         page: page.toString(),
         limit: '15',
+        paymentStatus: 'Paid',
         ...(filters.month > 0 && { month: filters.month.toString() }),
-        ...(filters.status && { paymentStatus: filters.status }),
       });
       const res = await api.get(`/payroll?${params}`);
       const data = res.data?.data?.payrolls ?? res.data?.data?.data ?? res.data?.data ?? [];
@@ -80,21 +77,7 @@ export default function PayrollHistory() {
     } catch { toast.error('Failed', { id: tid }); }
   };
 
-  const handleMarkPaid = async (p: Payroll) => {
-    try {
-      await api.patch(`/payroll/${p._id}/paid`, { paymentMethod: 'Bank Transfer' });
-      toast.success('Marked as paid!');
-      fetch();
-    } catch { toast.error('Failed'); }
-  };
 
-  const handleApprove = async (p: Payroll) => {
-    try {
-      await api.patch(`/payroll/${p._id}/approve`);
-      toast.success('Approved!');
-      fetch();
-    } catch { toast.error('Failed'); }
-  };
 
   // Group payrolls by month-year for history view
   const grouped = payrolls.reduce<Record<string, Payroll[]>>((acc, p) => {
@@ -138,22 +121,7 @@ export default function PayrollHistory() {
                 setFilters(f => ({ ...f, year: +e.target.value }))}
             />
           </div>
-          <div className="min-w-[130px]">
-            <Select
-              label="Status"
-              placeholder="All Status"
-              options={[
-                { value: 'Pending', label: 'Pending' },
-                { value: 'Processing', label: 'Processing' },
-                { value: 'Paid', label: 'Paid' },
-                { value: 'Failed', label: 'Failed' },
-              ]}
-              value={filters.status}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                setFilters(f => ({ ...f, status: e.target.value }))}
-            />
-          </div>
-          <Button variant="outline" onClick={() => { setFilters({ month: 0, year: new Date().getFullYear(), status: '' }); setPage(1); }}>
+          <Button variant="outline" onClick={() => { setFilters({ month: 0, year: new Date().getFullYear() }); setPage(1); }}>
             Reset
           </Button>
         </div>
@@ -180,10 +148,7 @@ export default function PayrollHistory() {
                 <h3 className="font-semibold text-foreground">{period}</h3>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="text-emerald-600 font-semibold">
-                    {records.filter(r => r.paymentStatus === 'Paid').length} Paid
-                  </span>
-                  <span className="text-amber-600 font-semibold">
-                    {records.filter(r => r.paymentStatus === 'Pending').length} Pending
+                    {records.length} Paid
                   </span>
                   <span className="font-bold text-foreground">
                     Net: {fmt(records.reduce((s, r) => s + r.netSalary, 0))}
@@ -235,16 +200,6 @@ export default function PayrollHistory() {
                               <button onClick={() => handleDownload(p)} className="p-1.5 rounded hover:bg-muted text-muted-foreground" title="Download">
                                 <Download className="w-4 h-4" />
                               </button>
-                              {((status === 'Pending' || (status as string) === 'Draft')) && hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
-                                <button onClick={() => handleApprove(p)} className="p-1.5 rounded hover:bg-emerald-500/10 text-emerald-500" title="Approve">
-                                  <CheckCircle className="w-4 h-4" />
-                                </button>
-                              )}
-                              {status === 'Processing' && hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
-                                <button onClick={() => handleMarkPaid(p)} className="p-1.5 rounded hover:bg-primary/10 text-primary" title="Mark Paid">
-                                  <CreditCard className="w-4 h-4" />
-                                </button>
-                              )}
                             </div>
                           </td>
                         </tr>
