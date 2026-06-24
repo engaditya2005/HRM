@@ -1,4 +1,4 @@
-import { Users, ArrowLeft, Settings2, LogOut } from 'lucide-react';
+import { Users, ArrowLeft, Settings2, LogOut, Fingerprint } from 'lucide-react';
 import { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { useNavigate } from 'react-router-dom';
@@ -179,6 +179,12 @@ const AppHeader = () => {
               <Settings2 className="w-4 h-4" />
               Profile Settings
             </DropdownMenuItem>
+            {user?.role !== ROLES.SUPER_ADMIN && hasPermission("EMPLOYEE_VIEW") && (
+              <DropdownMenuItem onClick={() => navigate(APP_ROUTES.BIOMETRIC_ENROLLMENT)}>
+                <Fingerprint className="w-4 h-4" />
+                Biometric Enrollment
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
               <LogOut className="w-4 h-4" />

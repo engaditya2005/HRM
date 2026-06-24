@@ -734,7 +734,7 @@ const LeaveList = () => {
           )}
 
           {/* My Leaves */}
-          {!hasRole('SUPER_ADMIN') && (
+          {hasRole('EMPLOYEE') && (
             <Card className="animate-fadeIn" style={{ animationDelay: '350ms' }}>
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
                 My Leave Applications

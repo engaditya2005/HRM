@@ -614,6 +614,7 @@
 
 // export default Dashboard;
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Building2,
   GitBranch,
@@ -622,6 +623,8 @@ import {
   UserCheck,
   CalendarOff,
   Briefcase,
+  AlertTriangle,
+  ArrowRight,
 } from "lucide-react";
 import { Card, Badge } from "../../components/ui";
 import { useAuthStore } from "../../store/authStore";
@@ -729,9 +732,19 @@ const normalizeRole = (role?: string | null) => {
 
 const Dashboard = () => {
   const api = useApiClient();
+  const navigate = useNavigate();
   const { user, hasPermission, isInitializing, isSwitching } = useAuthStore();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [complianceAlert, setComplianceAlert] = useState<{
+    status: "pending" | "urgent" | "overdue" | "none";
+    daysLeft: number;
+    month: number;
+    monthName: string;
+    year: number;
+    pendingTypes: string[];
+  } | null>(null);
+
   const userRole = normalizeRole(user?.role);
   const hasCustomAdminRole = !!user?.adminRole;
 
@@ -741,6 +754,27 @@ const Dashboard = () => {
     userRole === "JUNIOR_ADMIN" || userRole === "BRANCH_ADMIN";
   const isHR = userRole === "HR";
   const isEmployee = userRole === "EMPLOYEE";
+
+  useEffect(() => {
+    if (isInitializing || isSwitching || isEmployee) {
+      return;
+    }
+
+    const fetchComplianceAlerts = async () => {
+      try {
+        const response = await api.get("/payroll/compliance/alerts");
+        if (response.data?.success && response.data?.data?.status !== "none") {
+          setComplianceAlert(response.data.data);
+        } else {
+          setComplianceAlert(null);
+        }
+      } catch (error) {
+        console.error("Error fetching compliance alerts:", error);
+      }
+    };
+
+    fetchComplianceAlerts();
+  }, [api, isInitializing, isSwitching, isEmployee]);
   const canShowAdminEmployees =
     !hasCustomAdminRole || hasPermission("EMPLOYEE_VIEW");
   const canShowAdminBranches =
@@ -831,6 +865,52 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6">
+      {/* Compliance Filing Alerts */}
+      {complianceAlert && (
+        <div className={`p-4 rounded-xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm transition-all ${
+          complianceAlert.status === 'overdue' 
+            ? 'bg-rose-50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/50 text-rose-800 dark:text-rose-400' 
+            : complianceAlert.status === 'urgent'
+              ? 'bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/50 text-amber-800 dark:text-amber-400 animate-pulse'
+              : 'bg-blue-50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/50 text-blue-800 dark:text-blue-400'
+        }`}>
+          <div className="flex items-start gap-3">
+            <div className={`p-2 rounded-lg shrink-0 ${
+              complianceAlert.status === 'overdue'
+                ? 'bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-400'
+                : complianceAlert.status === 'urgent'
+                  ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400'
+                  : 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400'
+            }`}>
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-bold text-sm">
+                {complianceAlert.status === 'overdue' && `Overdue: PF & ESIC filing for ${complianceAlert.monthName} ${complianceAlert.year} is past the due date!`}
+                {complianceAlert.status === 'urgent' && `Urgent: Only ${complianceAlert.daysLeft} days left to file ${complianceAlert.pendingTypes.join(' & ')} for ${complianceAlert.monthName} ${complianceAlert.year}!`}
+                {complianceAlert.status === 'pending' && `Action Required: ${complianceAlert.pendingTypes.join(' & ')} filing for ${complianceAlert.monthName} ${complianceAlert.year} is pending. Due Date: 15th of this month.`}
+              </p>
+              <p className="text-xs opacity-90 mt-0.5">
+                Ensure compliance files are uploaded to the EPFO/ESIC government portal to avoid penalties.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => navigate('/payroll/compliance-reports')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border shrink-0 ${
+              complianceAlert.status === 'overdue'
+                ? 'bg-rose-600 text-white border-rose-500 hover:bg-rose-700'
+                : complianceAlert.status === 'urgent'
+                  ? 'bg-amber-600 text-white border-amber-500 hover:bg-amber-700'
+                  : 'bg-blue-600 text-white border-blue-500 hover:bg-blue-700'
+            }`}
+          >
+            File Now
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Create staff button removed from here */}
 
       {isSuperAdmin && (

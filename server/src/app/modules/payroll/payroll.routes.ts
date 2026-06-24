@@ -174,6 +174,45 @@ router.get(
   PayrollController.exportEsicReport
 );
 
+// Get compliance filings status
+router.get(
+  "/compliance/status",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      query: z.object({
+        month: z.string().regex(/^\d+$/).transform(Number),
+        year: z.string().regex(/^\d+$/).transform(Number),
+      }),
+    })
+  ),
+  PayrollController.getComplianceStatus
+);
+
+// Mark compliance filing as filed
+router.post(
+  "/compliance/mark-filed",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR"),
+  validateRequest(
+    z.object({
+      body: z.object({
+        month: z.number().min(1).max(12),
+        year: z.number(),
+        type: z.enum(["PF", "ESI"]),
+        status: z.enum(["Pending", "Filed"]),
+      }),
+    })
+  ),
+  PayrollController.markComplianceFiled
+);
+
+// Get compliance alerts for Dashboard
+router.get(
+  "/compliance/alerts",
+  authorizeRoles("SUPER_ADMIN", "ADMIN", "JUNIOR_ADMIN", "HR", "BRANCH_ADMIN"),
+  PayrollController.getComplianceAlerts
+);
+
 // Get all payrolls
 router.get(
   "/",

@@ -629,6 +629,94 @@ export class PayrollController {
   });
 
   /* =============================
+        GET COMPLIANCE STATUS
+     ============================= */
+  static getComplianceStatus = catchAsync(async (req, res) => {
+    const { month, year } = req.query;
+    const loggedInUser = res.locals.user;
+
+    const companyId = loggedInUser.role === "SUPER_ADMIN" 
+      ? (req.headers["x-company-id"] as string) 
+      : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Company context is required");
+    }
+
+    const result = await PayrollService.getComplianceStatus(
+      companyId as any,
+      Number(month),
+      Number(year)
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Compliance status fetched successfully",
+      data: result,
+    });
+  });
+
+  /* =============================
+        MARK COMPLIANCE FILED
+     ============================= */
+  static markComplianceFiled = catchAsync(async (req, res) => {
+    const { month, year, type, status } = req.body;
+    const loggedInUser = res.locals.user;
+
+    const companyId = loggedInUser.role === "SUPER_ADMIN" 
+      ? (req.headers["x-company-id"] as string || req.body.company) 
+      : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Company context is required");
+    }
+
+    const result = await PayrollService.markComplianceFiled(
+      companyId as any,
+      Number(month),
+      Number(year),
+      type,
+      status,
+      loggedInUser._id
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: `${type} status updated successfully`,
+      data: result,
+    });
+  });
+
+  /* =============================
+        GET COMPLIANCE ALERTS
+     ============================= */
+  static getComplianceAlerts = catchAsync(async (req, res) => {
+    const loggedInUser = res.locals.user;
+
+    const companyId = loggedInUser.role === "SUPER_ADMIN" 
+      ? (req.headers["x-company-id"] as string) 
+      : loggedInUser.company;
+
+    if (!companyId) {
+      throw new AppError(HttpStatusCode.BadRequest, "Request Failed", "Company context is required");
+    }
+
+    const result = await PayrollService.getComplianceAlerts(
+      companyId as any,
+      loggedInUser.branch as any
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Compliance alerts fetched successfully",
+      data: result,
+    });
+  });
+
+  /* =============================
           BULK APPROVE PAYROLLS
      ============================= */
   static bulkApprovePayrolls = catchAsync(async (req, res) => {

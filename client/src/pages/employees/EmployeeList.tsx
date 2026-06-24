@@ -262,8 +262,8 @@ const EmployeeList = () => {
       await deleteEmployeeMutation.mutateAsync(deleteModal.employee._id);
       toast.success("Employee deleted successfully");
       setDeleteModal({ open: false, employee: null });
-    } catch {
-      toast.error("Failed to delete employee");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to delete employee");
     }
   };
 
@@ -736,9 +736,10 @@ const EmployeeList = () => {
       setStaffEditingUser(null);
       resetStaffForm();
       void employeesQuery.refetch();
-    } catch {
+    } catch (err: any) {
       toast.error(
-        isEditing ? "Failed to update staff" : "Failed to create staff",
+        err?.response?.data?.message ||
+          (isEditing ? "Failed to update staff" : "Failed to create staff"),
       );
     }
   };
@@ -750,8 +751,8 @@ const EmployeeList = () => {
       toast.success("Staff deleted successfully");
       setShowStaffDeleteModal(false);
       setStaffDeleteUser(null);
-    } catch {
-      toast.error("Failed to delete staff");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to delete staff");
     }
   };
 

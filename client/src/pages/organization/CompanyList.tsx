@@ -183,8 +183,8 @@ const CompanyList = () => {
       toast.success("Company deleted successfully");
       setDeleteModal({ open: false, company: null });
       fetchCompanies();
-    } catch {
-      toast.error("Failed to delete company");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to delete company");
     }
   };
 

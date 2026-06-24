@@ -2,6 +2,7 @@ import cron from "node-cron";
 import { CacheService } from "../cache/cache.service";
 import { AttendanceJob } from "./attendance.job";
 import { logger } from "../utils/logger.util";
+import { PayrollService } from "../../app/modules/payroll/payroll.service";
 
 interface ScheduledJob {
   name: string;
@@ -30,6 +31,11 @@ export class JobScheduler {
         name: "attendance-cache-warmup",
         schedule: "0 6 * * *", // 6:00 AM every day
         handler: () => attendanceJob.warmupCache(),
+      },
+      {
+        name: "compliance-filing-reminders",
+        schedule: "0 9 5,10,14 * *", // 9:00 AM on the 5th, 10th, and 14th of every month
+        handler: () => PayrollService.sendFilingReminders(),
       },
     ];
   }

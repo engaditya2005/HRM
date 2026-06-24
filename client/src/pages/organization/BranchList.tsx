@@ -316,8 +316,8 @@ const BranchList = () => {
       toast.success("Branch deleted successfully");
       setDeleteModal({ open: false, branch: null });
       fetchBranches();
-    } catch {
-      toast.error("Failed to delete branch");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to delete branch");
     }
   };
 

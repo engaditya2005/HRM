@@ -9,6 +9,8 @@ import AppError from "../../errors/AppError";
 import SalaryStructure from "./salaryStructure.model";
 import { SalaryStructureService } from "./salaryStructure.service";
 import Tenant from "../tenant/tenant.model";
+import ComplianceFiling from "./complianceFiling.model";
+import User from "../user/user.model";
 
 export class PayrollService {
   /* =============================
@@ -921,6 +923,196 @@ export class PayrollService {
     }
 
     return csvContent;
+  }
+
+  /* =============================
+          COMPLIANCE METHODS
+     ============================= */
+  static async getComplianceStatus(companyId: Types.ObjectId, month: number, year: number) {
+    let filing = await ComplianceFiling.findOne({ company: companyId, month, year }).lean();
+    
+    // If no record exists, return default pending statuses
+    if (!filing) {
+      return {
+        company: companyId,
+        month,
+        year,
+        pfStatus: "Pending",
+        esiStatus: "Pending"
+      };
+    }
+    return filing;
+  }
+
+  static async markComplianceFiled(
+    companyId: Types.ObjectId,
+    month: number,
+    year: number,
+    type: "PF" | "ESI",
+    status: "Pending" | "Filed",
+    userId: Types.ObjectId
+  ) {
+    const update: Record<string, any> = {};
+    if (type === "PF") {
+      update.pfStatus = status;
+      update.pfFiledAt = status === "Filed" ? new Date() : null;
+      update.pfFiledBy = status === "Filed" ? userId : null;
+    } else {
+      update.esiStatus = status;
+      update.esiFiledAt = status === "Filed" ? new Date() : null;
+      update.esiFiledBy = status === "Filed" ? userId : null;
+    }
+
+    const filing = await ComplianceFiling.findOneAndUpdate(
+      { company: companyId, month, year },
+      { $set: update },
+      { new: true, upsert: true }
+    );
+
+    return filing;
+  }
+
+  static async getComplianceAlerts(companyId: Types.ObjectId, branchId?: Types.ObjectId) {
+    const today = new Date();
+    // Previous calendar month
+    let prevMonth = today.getMonth(); // 0-indexed, so 5 for June means May (month 5 in 1-indexed is May)
+    let prevYear = today.getFullYear();
+    
+    if (prevMonth === 0) {
+      prevMonth = 12;
+      prevYear -= 1;
+    }
+
+    // Check if company has payrolls for that month with PF or ESI deductions
+    const payrollFilter: Record<string, any> = {
+      company: companyId,
+      month: prevMonth,
+      year: prevYear
+    };
+    if (branchId) payrollFilter.branch = branchId;
+
+    const payrolls = await Payroll.find(payrollFilter).select("pf esi").lean();
+    
+    const hasPf = payrolls.some(p => p.pf > 0);
+    const hasEsi = payrolls.some(p => p.esi > 0);
+
+    // If company doesn't deduct PF/ESI for anyone this month, no alerts needed
+    if (!hasPf && !hasEsi) {
+      return { status: "none", pendingTypes: [] };
+    }
+
+    const filing = await ComplianceFiling.findOne({
+      company: companyId,
+      month: prevMonth,
+      year: prevYear
+    }).lean();
+
+    const pfPending = hasPf && (!filing || filing.pfStatus === "Pending");
+    const esiPending = hasEsi && (!filing || filing.esiStatus === "Pending");
+
+    if (!pfPending && !esiPending) {
+      return { status: "none", pendingTypes: [] };
+    }
+
+    const pendingTypes: string[] = [];
+    if (pfPending) pendingTypes.push("PF");
+    if (esiPending) pendingTypes.push("ESI");
+
+    // Calculate urgency based on current date
+    // Due date is 15th of the current month
+    const dueDate = new Date(today.getFullYear(), today.getMonth(), 15);
+    const diffTime = dueDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    let status: "pending" | "urgent" | "overdue" = "pending";
+    if (diffDays < 0) {
+      status = "overdue";
+    } else if (diffDays <= 5) {
+      status = "urgent";
+    }
+
+    const monthsList = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    return {
+      status,
+      daysLeft: diffDays,
+      month: prevMonth,
+      monthName: monthsList[prevMonth - 1],
+      year: prevYear,
+      pendingTypes
+    };
+  }
+
+  static async sendFilingReminders() {
+    const today = new Date();
+    let prevMonth = today.getMonth(); // 0-indexed, so 5 for June means May (month 5 in 1-indexed)
+    let prevYear = today.getFullYear();
+    if (prevMonth === 0) {
+      prevMonth = 12;
+      prevYear -= 1;
+    }
+
+    const monthsList = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+    const prevMonthName = monthsList[prevMonth - 1];
+
+    // Get all active tenants
+    const companies = await Tenant.find({ isActive: true, isDeleted: false }).lean();
+
+    for (const company of companies) {
+      // Check if PF/ESI is applicable by looking for payrolls for this company in previous month
+      const payrolls = await Payroll.find({
+        company: company._id,
+        month: prevMonth,
+        year: prevYear
+      }).select("pf esi").lean();
+
+      const hasPf = payrolls.some(p => p.pf > 0);
+      const hasEsi = payrolls.some(p => p.esi > 0);
+
+      if (!hasPf && !hasEsi) {
+        // No contributions, no compliance filing required
+        continue;
+      }
+
+      const filing = await ComplianceFiling.findOne({
+        company: company._id,
+        month: prevMonth,
+        year: prevYear
+      }).lean();
+
+      const pfPending = hasPf && (!filing || filing.pfStatus === "Pending");
+      const esiPending = hasEsi && (!filing || filing.esiStatus === "Pending");
+
+      if (pfPending || esiPending) {
+        const pendingTypes = [];
+        if (pfPending) pendingTypes.push("PF");
+        if (esiPending) pendingTypes.push("ESI");
+
+        // Find admins for this company
+        const admins = await User.find({
+          company: company._id,
+          role: "ADMIN",
+          isActive: true,
+          isDeleted: false
+        }).lean();
+
+        for (const admin of admins) {
+          // In real production, this would invoke a Mailer service (e.g. transporter.sendMail)
+          // For now we log it clearly representing a reminder delivery.
+          console.log(
+            `[Compliance Email Reminder] Sent to: ${admin.email} (Admin of ${company.name}). ` +
+            `Message: Reminder: Please submit ${pendingTypes.join(" & ")} returns on the portal. ` +
+            `Filing for ${prevMonthName} ${prevYear} is pending.`
+          );
+        }
+      }
+    }
   }
 }
 

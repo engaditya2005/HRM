@@ -9,12 +9,10 @@ import {
   GitBranch,
   Briefcase,
   Award,
-  Settings,
   UserCircle2,
   Clock,
   CalendarDays,
   Tag,
-  Fingerprint,
   FileText,
   LayoutDashboardIcon,
   Layers,
@@ -47,6 +45,12 @@ const AppSidebar = () => {
   const [payrollOpen, setPayrollOpen] = useState(
     location.pathname.startsWith('/payroll') || location.pathname.startsWith('/expenses')
   );
+  const [reportsOpen, setReportsOpen] = useState(
+    location.pathname.startsWith('/reports')
+  );
+  const [leaveOpen, setLeaveOpen] = useState(
+    location.pathname.startsWith('/leave') || location.pathname.startsWith('/leave-types')
+  );
 
   const menuSections = isSuperAdmin
     ? [
@@ -71,7 +75,7 @@ const AppSidebar = () => {
         title: "Administration",
         items: [
           { icon: Users, label: "Users", path: "/users" },
-          { icon: Settings, label: "Settings", path: "/settings" },
+          // { icon: Settings, label: "Settings", path: "/settings" },
         ],
       },
     ]
@@ -100,7 +104,6 @@ const AppSidebar = () => {
                 path: "/my-profile",
               },
               { icon: UserCheck, label: "Attendance", path: "/attendance" },
-              { icon: CalendarOff, label: "Apply Leave", path: "/leave" },
               {
                 icon: CalendarDays,
                 label: "My Roster",
@@ -112,22 +115,11 @@ const AppSidebar = () => {
           ...(hasPermission("ATTENDANCE_VIEW")
             ? [{ icon: UserCheck, label: "Attendance", path: "/attendance" }]
             : []),
-          ...(hasPermission("EMPLOYEE_VIEW")
-            ? [
-              {
-                icon: Fingerprint,
-                label: "Biometric Enrollment",
-                path: APP_ROUTES.BIOMETRIC_ENROLLMENT,
-              },
-            ]
-            : []),
-          ...(hasPermission("LEAVE_VIEW")
-            ? [{ icon: CalendarOff, label: "Leave", path: "/leave" }]
-            : []),
-          ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
-            ? [{ icon: Tag, label: "Leave Types", path: "/leave-types" }]
-            : []),
         ],
+      },
+      {
+        title: "__LEAVE__",
+        items: [] as any[],
       },
       ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.JUNIOR_ADMIN, ROLES.BRANCH_ADMIN, ROLES.HR) ? [{
         title: "__PAYROLL__",
@@ -186,27 +178,18 @@ const AppSidebar = () => {
             hasPermission("USER_MANAGE")
             ? [{ icon: Users, label: "Users", path: "/users" }]
             : []),
-          ...(!hasRole(ROLES.SUPER_ADMIN) && hasPermission("ROLE_MANAGE")
-            ? [{ icon: Users, label: "Admin Access", path: "/admin-access" }]
-            : []),
-          ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.EMPLOYEE)
-            ? [{ icon: Settings, label: "Settings", path: "/settings" }]
-            : []),
+          // ...(!hasRole(ROLES.SUPER_ADMIN) && hasPermission("ROLE_MANAGE")
+          //   ? [{ icon: Users, label: "Admin Access", path: "/admin-access" }]
+          //   : []),
+          // ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.EMPLOYEE)
+          //   ? [{ icon: Settings, label: "Settings", path: "/settings" }]
+          //   : []),
         ],
       },
-      {
-        title: "Reports",
-        items: [
-          ...(hasPermission("ATTENDANCE_VIEW")
-            ? [
-              { icon: FileText, label: "Monthly Work Summary", path: "/reports/attendance" },
-              { icon: FileText, label: "Master Attendance Report", path: "/reports/master-attendance" },
-              { icon: FileText, label: "Attendance Summary Report", path: "/reports/muster-roll" },
-              { icon: FileText, label: "Punch State Report", path: "/reports/punch-state" },
-            ]
-            : []),
-        ],
-      },
+      ...(hasPermission("ATTENDANCE_VIEW") ? [{
+        title: "__REPORTS__",
+        items: [] as any[],
+      }] : []),
     ];
 
   return (
@@ -224,6 +207,61 @@ const AppSidebar = () => {
 
       <SidebarContent>
         {menuSections.map((section, idx) => {
+          // Leave collapsible section
+          if (section.title === "__LEAVE__") {
+            const leaveSubItems = [
+              ...(hasRole(ROLES.EMPLOYEE)
+                ? [{ icon: CalendarOff, label: "Apply Leave", path: "/leave" }]
+                : []),
+              ...(!hasRole(ROLES.EMPLOYEE) && hasPermission("LEAVE_VIEW")
+                ? [{ icon: CalendarOff, label: "Leave", path: "/leave" }]
+                : []),
+              ...(hasRole(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.BRANCH_ADMIN, ROLES.JUNIOR_ADMIN, ROLES.HR)
+                ? [{ icon: Tag, label: "Leave Types", path: "/leave-types" }]
+                : []),
+            ];
+
+            if (leaveSubItems.length === 0) return null;
+
+            return (
+              <SidebarGroup key={idx}>
+                <SidebarGroupLabel>Leave Management</SidebarGroupLabel>
+                <SidebarMenu>
+                  {/* Collapsible Leave Parent */}
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => setLeaveOpen(o => !o)}
+                      tooltip="Leave Management"
+                      className="cursor-pointer"
+                    >
+                      <CalendarOff className="w-4 h-4" />
+                      <span>Leave Management</span>
+                      <span className="ml-auto">
+                        {leaveOpen
+                          ? <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+                          : <ChevronRight className="w-3.5 h-3.5 opacity-60" />}
+                      </span>
+                    </SidebarMenuButton>
+                    {leaveOpen && (
+                      <div className="ml-4 mt-1 border-l border-sidebar-border/40 pl-3 space-y-0.5">
+                        {leaveSubItems.map(item => (
+                          <NavLink to={item.path} key={item.path}>
+                            {({ isActive }) => (
+                              <SidebarMenuButton isActive={isActive} tooltip={item.label} className="text-sm">
+                                <item.icon className="w-3.5 h-3.5" />
+                                <span>{item.label}</span>
+                              </SidebarMenuButton>
+                            )}
+                          </NavLink>
+                        ))}
+                      </div>
+                    )}
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroup>
+            );
+          }
+
           // Payroll collapsible section
           if (section.title === "__PAYROLL__") {
             const payrollSubItems = [
@@ -266,6 +304,52 @@ const AppSidebar = () => {
                     {payrollOpen && (
                       <div className="ml-4 mt-1 border-l border-sidebar-border/40 pl-3 space-y-0.5">
                         {payrollSubItems.map(item => (
+                          <NavLink to={item.path} key={item.path}>
+                            {({ isActive }) => (
+                              <SidebarMenuButton isActive={isActive} tooltip={item.label} className="text-sm">
+                                <item.icon className="w-3.5 h-3.5" />
+                                <span>{item.label}</span>
+                              </SidebarMenuButton>
+                            )}
+                          </NavLink>
+                        ))}
+                      </div>
+                    )}
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroup>
+            );
+          }
+
+          if (section.title === "__REPORTS__") {
+            const reportsSubItems = [
+              { icon: FileText, label: "Monthly Work Summary", path: "/reports/attendance" },
+              { icon: FileText, label: "Master Attendance Report", path: "/reports/master-attendance" },
+              { icon: FileText, label: "Attendance Summary Report", path: "/reports/muster-roll" },
+              { icon: FileText, label: "Punch State Report", path: "/reports/punch-state" },
+            ];
+            return (
+              <SidebarGroup key={idx}>
+                <SidebarGroupLabel>Reports</SidebarGroupLabel>
+                <SidebarMenu>
+                  {/* Collapsible Reports Parent */}
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => setReportsOpen(o => !o)}
+                      tooltip="Reports"
+                      className="cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>Reports</span>
+                      <span className="ml-auto">
+                        {reportsOpen
+                          ? <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+                          : <ChevronRight className="w-3.5 h-3.5 opacity-60" />}
+                      </span>
+                    </SidebarMenuButton>
+                    {reportsOpen && (
+                      <div className="ml-4 mt-1 border-l border-sidebar-border/40 pl-3 space-y-0.5">
+                        {reportsSubItems.map(item => (
                           <NavLink to={item.path} key={item.path}>
                             {({ isActive }) => (
                               <SidebarMenuButton isActive={isActive} tooltip={item.label} className="text-sm">
