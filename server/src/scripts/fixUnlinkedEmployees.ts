@@ -45,8 +45,7 @@ const fixUnlinkedEmployees = async () => {
         let updated = false;
 
         if (!employee.user || String(employee.user) !== String(user._id)) {
-          employee.user = user._id;
-          await employee.save();
+          await EmployeeModel.updateOne({ _id: employee._id }, { $set: { user: user._id } });
           updated = true;
         }
 
@@ -88,8 +87,7 @@ const fixUnlinkedEmployees = async () => {
 
         await newUser.save();
 
-        employee.user = newUser._id;
-        await employee.save();
+        await EmployeeModel.updateOne({ _id: employee._id }, { $set: { user: newUser._id } });
 
         console.log(`[CREATED] Created and linked user for ${employee.firstName} ${employee.lastName} (${empId}) with password: ${defaultPassword}`);
         createdCount++;
