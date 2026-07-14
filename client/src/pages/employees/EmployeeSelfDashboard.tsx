@@ -10,11 +10,14 @@ import {
   LogOut,
   UserCircle2,
   Coffee,
+  FileText,
+  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Badge, Button, Card, Input, Select } from "../../components/ui";
 import type { Attendance, Employee, Punch } from "../../types";
 import { useEmployeeExtendedApi } from "../../hooks/employee/useEmployeeApi";
+import { OfferLetterModal } from "./OfferLetterModal";
 import { useApiClient } from "../../hooks/useApiClient";
 
 const profileSchema = z.object({
@@ -114,6 +117,14 @@ const normalizeGender = (
 
 const EmployeeSelfDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
+  const [profile, setProfile] = useState<Employee | null>(null);
+  const [documentModalOpen, setDocumentModalOpen] = useState(false);
+  const [initialActivePage, setInitialActivePage] = useState(0);
+
+  const handleViewLetter = (pageIndex: number) => {
+    setInitialActivePage(pageIndex);
+    setDocumentModalOpen(true);
+  };
   const [webAttendanceEnabled, setWebAttendanceEnabled] = useState(true);
   const [isCheckInLoading, setIsCheckInLoading] = useState(false);
   const [isCheckOutLoading, setIsCheckOutLoading] = useState(false);
@@ -195,10 +206,11 @@ const EmployeeSelfDashboard = () => {
     if (!dashboardDataQuery.data) return;
 
     const result = dashboardDataQuery.data;
-    const profile: Employee = result.profile;
+    const profileObj: Employee = result.profile;
+    setProfile(profileObj);
 
     // ── Attendance flags from profile ────────────────────────────────────────
-    setWebAttendanceEnabled((profile as any).webAttendanceEnabled !== false);
+    setWebAttendanceEnabled((profileObj as any).webAttendanceEnabled !== false);
 
     const att = (result.todayAttendance as any) || null;
     setTodayAttendance(att);
@@ -214,22 +226,22 @@ const EmployeeSelfDashboard = () => {
       setTotalBreakUsed(att.totalBreakUsed);
 
     reset({
-      firstName: profile.firstName || "",
-      lastName: profile.lastName || "",
-      phone: profile.phone || "",
-      alternatePhone: profile.alternatePhone || "",
-      dateOfBirth: profile.dateOfBirth ? profile.dateOfBirth.split("T")[0] : "",
-      gender: normalizeGender(profile.gender),
-      maritalStatus: profile.maritalStatus || undefined,
-      bloodGroup: profile.bloodGroup || "",
-      currentAddressStreet: profile.currentAddress?.street || "",
-      currentAddressCity: profile.currentAddress?.city || "",
-      currentAddressState: profile.currentAddress?.state || "",
-      currentAddressPincode: profile.currentAddress?.pincode || "",
-      emergencyContactName: profile.emergencyContact?.name || "",
+      firstName: profileObj.firstName || "",
+      lastName: profileObj.lastName || "",
+      phone: profileObj.phone || "",
+      alternatePhone: profileObj.alternatePhone || "",
+      dateOfBirth: profileObj.dateOfBirth ? profileObj.dateOfBirth.split("T")[0] : "",
+      gender: normalizeGender(profileObj.gender),
+      maritalStatus: profileObj.maritalStatus || undefined,
+      bloodGroup: profileObj.bloodGroup || "",
+      currentAddressStreet: profileObj.currentAddress?.street || "",
+      currentAddressCity: profileObj.currentAddress?.city || "",
+      currentAddressState: profileObj.currentAddress?.state || "",
+      currentAddressPincode: profileObj.currentAddress?.pincode || "",
+      emergencyContactName: profileObj.emergencyContact?.name || "",
       emergencyContactRelationship:
-        profile.emergencyContact?.relationship || "",
-      emergencyContactPhone: profile.emergencyContact?.phone || "",
+        profileObj.emergencyContact?.relationship || "",
+      emergencyContactPhone: profileObj.emergencyContact?.phone || "",
     });
     setIsLoading(false);
   }, [
@@ -1068,6 +1080,63 @@ const EmployeeSelfDashboard = () => {
         </Card>
       </div>
 
+      {/* My Documents Section */}
+      {(profile?.showOfferLetter !== false || (profile?.isOfferAccepted && profile?.showJoiningLetter !== false)) && (
+        <Card className="border border-slate-100 dark:border-slate-800 shadow-sm">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+              <FileText className="w-5 h-5" />
+            </span>
+            My Documents & Letters
+          </h2>
+          <p className="text-xs text-slate-500 mb-4">
+            View, print or download your official company letters and documents.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {profile?.showOfferLetter !== false && (
+              <Card
+                variant="list-item"
+                className="p-4 flex items-center justify-between border border-slate-100 hover:border-blue-200 dark:hover:border-blue-800 transition-all cursor-pointer"
+                onClick={() => handleViewLetter(0)}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-xl">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-slate-900 dark:text-slate-100">Offer Letter</h3>
+                    <p className="text-xs text-slate-500">Official employment offer letter</p>
+                  </div>
+                </div>
+                <Button size="sm" variant="outline" className="border-blue-200 text-blue-600 hover:bg-blue-50">
+                  View & Download
+                </Button>
+              </Card>
+            )}
+            {profile?.isOfferAccepted && profile?.showJoiningLetter !== false && (
+              <Card
+                variant="list-item"
+                className="p-4 flex items-center justify-between border border-slate-100 hover:border-emerald-200 dark:hover:border-emerald-800 transition-all cursor-pointer"
+                onClick={() => handleViewLetter(1)}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-xl">
+                    <Sparkles className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-slate-900 dark:text-slate-100">Joining Letter</h3>
+                    <p className="text-xs text-slate-500">Official joining and appointment letter</p>
+                  </div>
+                </div>
+                <Button size="sm" variant="outline" className="border-emerald-200 text-emerald-600 hover:bg-emerald-50">
+                  View & Download
+                </Button>
+              </Card>
+            )}
+          </div>
+        </Card>
+      )}
+
       <Card>
         <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
           <UserCircle2 className="w-5 h-5" />
@@ -1218,6 +1287,13 @@ const EmployeeSelfDashboard = () => {
           ))}
         </div>
       </Card>
+      <OfferLetterModal
+        isOpen={documentModalOpen}
+        onClose={() => setDocumentModalOpen(false)}
+        employee={profile}
+        viewOnly={true}
+        initialPage={initialActivePage}
+      />
     </div>
   );
 };

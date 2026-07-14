@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { APP_ROUTES } from "../../constants/routes";
 
 const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z.string().min(3, "Email or Employee ID is required"),
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
@@ -98,16 +98,16 @@ const Login = () => {
             </CardHeader>
             <CardContent className="px-5 pb-5 max-lg:pb-8 max-lg:px-6">
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-                {/* Email */}
+                {/* Email / Employee ID */}
                 <div className="space-y-1">
                   <label className="text-sm font-medium text-slate-300">
-                    Email Address
+                    Email Address / Employee ID
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                     <Input
-                      type="email"
-                      placeholder="you@company.com"
+                      type="text"
+                      placeholder="you@company.com or EMP260001"
                       className={cn(
                         "pl-10 bg-slate-800 border-slate-700 text-slate-100 placeholder-slate-500",
                         "focus-visible:ring-teal-500/50 focus-visible:border-teal-500",

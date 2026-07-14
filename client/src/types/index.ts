@@ -340,6 +340,8 @@ export interface Employee {
   employmentType?: 'full-time' | 'part-time' | 'contract' | 'intern' | 'Full-Time' | 'Part-Time' | 'Contract' | 'Intern' | 'Probation';
   employmentStatus?: 'Active' | 'Resigned' | 'Terminated' | 'On-Notice' | 'Absconding';
   isOfferAccepted?: boolean;
+  showOfferLetter?: boolean;
+  showJoiningLetter?: boolean;
   probationPeriod?: string;
   currentAddress?: {
     street?: string;

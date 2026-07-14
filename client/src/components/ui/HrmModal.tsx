@@ -19,17 +19,17 @@ interface HrmModalProps {
 }
 
 const sizeClasses: Record<string, string> = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
-    '2xl': 'max-w-5xl',
-    '3xl': 'max-w-7xl',
+    sm: 'sm:max-w-md w-full',
+    md: 'sm:max-w-lg w-full',
+    lg: 'sm:max-w-2xl w-full',
+    xl: 'sm:max-w-4xl w-full',
+    '2xl': 'sm:max-w-5xl w-full',
+    '3xl': 'sm:max-w-7xl w-full',
 };
 
 export const HrmModal = ({ isOpen, onClose, title, description, size = 'md', children }: HrmModalProps) => (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className={cn(sizeClasses[size], 'bg-card text-card-foreground border-border max-h-[85vh] overflow-y-auto')}>
+        <DialogContent className={cn(sizeClasses[size], 'bg-card text-card-foreground border-border max-h-[95vh] overflow-y-auto')}>
             {title && (
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>

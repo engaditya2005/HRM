@@ -1296,7 +1296,7 @@ const EmployeeList = () => {
             resetStaffForm();
           }}
           title="Update Staff"
-          size="xl"
+          size="lg"
         >
           <div className="space-y-4">
             {/* Row 1: Name + Email */}

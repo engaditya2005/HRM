@@ -311,7 +311,11 @@ export class EmployeeService {
       "salaryEffectiveDate",
       "uanNumber",
       "esicNumber",
-      "probationPeriod"
+      "probationPeriod",
+      "showOfferLetter",
+      "showJoiningLetter",
+      "customOfferLetterText",
+      "customJoiningLetterText"
     ] as const;
     for (const field of flatFields) {
       if (input[field] !== undefined) {

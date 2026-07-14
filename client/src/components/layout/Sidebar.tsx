@@ -110,6 +110,7 @@ const AppSidebar = () => {
                 path: "/my-roster",
               },
               { icon: Receipt, label: "My Expenses", path: "/my-expenses" },
+              { icon: FileText, label: "My Payslips", path: "/payroll/payslips" },
             ]
             : []),
           ...(hasPermission("ATTENDANCE_VIEW")

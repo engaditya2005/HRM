@@ -104,6 +104,10 @@ export interface IEmployeeDocument extends Document {
   salaryEffectiveDate?: string;
   uanNumber?: string;   // Universal Account Number (EPFO - PF)
   esicNumber?: string;  // ESIC Dispensary/IP Number (ESI)
+  showOfferLetter: boolean;
+  showJoiningLetter: boolean;
+  customOfferLetterText?: string;
+  customJoiningLetterText?: string;
   isActive: boolean;
   isDeleted: boolean;
   deletedAt?: Date;
@@ -178,6 +182,10 @@ export interface ICreateEmployeeInput {
   biometricEnrollmentSource?: BiometricEnrollmentSource;
   biometricEnrollmentNotes?: string;
   probationPeriod?: string;
+  showOfferLetter?: boolean;
+  showJoiningLetter?: boolean;
+  customOfferLetterText?: string;
+  customJoiningLetterText?: string;
 }
 
 export interface IUpdateEmployeeInput {
@@ -249,6 +257,10 @@ export interface IUpdateEmployeeInput {
   biometricEnrollmentSource?: BiometricEnrollmentSource | null;
   biometricEnrollmentNotes?: string | null;
   probationPeriod?: string;
+  showOfferLetter?: boolean;
+  showJoiningLetter?: boolean;
+  customOfferLetterText?: string;
+  customJoiningLetterText?: string;
 }
 
 export interface IEmployeeListFilter {

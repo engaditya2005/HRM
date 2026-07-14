@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { Types } from "mongoose";
 import { env } from "core/config/env.config";   
 import User from "../user/user.model";
+import Employee from "../employee/employee.model";
 import { IUserDocument } from "../user/user.types";
 import {
   ILoginInput,
@@ -41,10 +42,26 @@ export class AuthService {
   constructor(private readonly cache: CacheService) {}
 
   async login(input: ILoginInput, ip: string): Promise<IAuthResponse> {
-    const user = await User.findByEmailForAuth(input.email);
+    let user = null;
+    const identifier = input.email ? input.email.trim() : "";
+
+    if (identifier.includes("@")) {
+      user = await User.findByEmailForAuth(identifier.toLowerCase());
+    } else {
+      const employee = await Employee.findOne({
+        employeeId: identifier.toUpperCase(),
+        isDeleted: false,
+      });
+      if (employee && employee.user) {
+        user = await User.findById(employee.user)
+          .select("+password +failedLoginAttempts +lockUntil +refreshTokenHash")
+          .populate("adminRole", "name permissions isActive")
+          .exec();
+      }
+    }
 
     if (!user) {
-      throw new UnauthorizedError("Invalid email or password");
+      throw new UnauthorizedError("Invalid email, employee ID or password");
     }
 
     if (user.isLocked()) {

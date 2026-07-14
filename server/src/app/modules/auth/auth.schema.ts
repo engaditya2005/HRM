@@ -2,7 +2,7 @@ import { z } from "zod";
 import { USER_ROLES } from "shared/constants/roles.constant";
 
 export const loginSchema = z.object({
-  email: z.string().email("Invalid email address").toLowerCase().trim(),
+  email: z.string().min(3, "Email or Employee ID is required").trim(),
   password: z.string().min(1, "Password is required"),
 });
 

@@ -180,7 +180,7 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={handleClose} title="Create Staff" size="xl">
+      <Modal isOpen={isOpen} onClose={handleClose} title="Create Staff" size="lg">
         <div className="space-y-4">
 
           <div className="space-y-4">

@@ -282,6 +282,22 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
       type: Schema.Types.ObjectId,
       ref: "User",
     },
+    showOfferLetter: {
+      type: Boolean,
+      default: true,
+    },
+    showJoiningLetter: {
+      type: Boolean,
+      default: true,
+    },
+    customOfferLetterText: {
+      type: String,
+      default: "",
+    },
+    customJoiningLetterText: {
+      type: String,
+      default: "",
+    },
   },
   baseTenantSchemaOptions
 );
