@@ -44,19 +44,32 @@ export class AuthService {
   async login(input: ILoginInput, ip: string): Promise<IAuthResponse> {
     let user = null;
     const identifier = input.email ? input.email.trim() : "";
+    let passwordAlreadyValidated = false;
 
     if (identifier.includes("@")) {
       user = await User.findByEmailForAuth(identifier.toLowerCase());
     } else {
-      const employee = await Employee.findOne({
+      const employees = await Employee.find({
         employeeId: identifier.toUpperCase(),
         isDeleted: false,
       });
-      if (employee && employee.user) {
-        user = await User.findById(employee.user)
-          .select("+password +failedLoginAttempts +lockUntil +refreshTokenHash")
-          .populate("adminRole", "name permissions isActive")
-          .exec();
+
+      for (const employee of employees) {
+        if (employee.user) {
+          const candidate = await User.findById(employee.user)
+            .select("+password +failedLoginAttempts +lockUntil +refreshTokenHash")
+            .populate("adminRole", "name permissions isActive")
+            .exec();
+          
+          if (candidate && !candidate.isLocked()) {
+            const isPasswordValid = await candidate.comparePassword(input.password);
+            if (isPasswordValid) {
+              user = candidate;
+              passwordAlreadyValidated = true;
+              break;
+            }
+          }
+        }
       }
     }
 
@@ -70,11 +83,13 @@ export class AuthService {
       );
     }
 
-    const isPasswordValid = await user.comparePassword(input.password);
+    if (!passwordAlreadyValidated) {
+      const isPasswordValid = await user.comparePassword(input.password);
 
-    if (!isPasswordValid) {
-      await user.incrementLoginAttempts();
-      throw new UnauthorizedError("Invalid email or password");
+      if (!isPasswordValid) {
+        await user.incrementLoginAttempts();
+        throw new UnauthorizedError("Invalid email or password");
+      }
     }
 
     if (user.failedLoginAttempts > 0) {
