@@ -11,7 +11,8 @@
     "build": "tsc",
     "start": "node -r module-alias/register dist/server.js",
     "reset-admin": "ts-node -r tsconfig-paths/register src/scripts/resetSuperAdmin.ts",
-    "fix-employees": "ts-node -r tsconfig-paths/register src/scripts/fixUnlinkedEmployees.ts"
+    "fix-employees": "ts-node -r tsconfig-paths/register src/scripts/fixUnlinkedEmployees.ts",
+    "check-duplicates": "ts-node -r tsconfig-paths/register src/scripts/checkDuplicates.ts"
   },
   "keywords": [],
   "author": "",
