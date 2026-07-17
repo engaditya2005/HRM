@@ -106,7 +106,18 @@ export class RosterController {
       }
     }
 
-    const result = await RosterService.bulkAssignRoster(payload, loggedInUser._id);
+    const employeeBranchMap: Record<string, string> = {};
+    for (const emp of employees) {
+      if (emp.branch) {
+        employeeBranchMap[emp._id.toString()] = emp.branch.toString();
+      }
+    }
+
+    const result = await RosterService.bulkAssignRoster(
+      payload,
+      loggedInUser._id,
+      employeeBranchMap
+    );
 
     sendResponse(res, {
       statusCode: httpStatus.OK,

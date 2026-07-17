@@ -53,7 +53,11 @@ export class RosterService {
     });
   }
 
-  static async bulkAssignRoster(payload: BulkRosterPayload, createdBy: Types.ObjectId) {
+  static async bulkAssignRoster(
+    payload: BulkRosterPayload,
+    createdBy: Types.ObjectId,
+    employeeBranchMap?: Record<string, string | Types.ObjectId>
+  ) {
     const from = this.normalizeDate(payload.fromDate);
     const to = this.normalizeDate(payload.toDate);
 
@@ -68,6 +72,7 @@ export class RosterService {
     const operations: any[] = [];
 
     for (const employeeId of payload.employees) {
+      const branchId = employeeBranchMap?.[employeeId];
       const currentDate = new Date(from);
       while (currentDate <= to) {
         operations.push({
@@ -80,7 +85,7 @@ export class RosterService {
             update: {
               $set: {
                 company: payload.company,
-                branch: payload.branch,
+                branch: branchId ? new Types.ObjectId(branchId as string) : undefined,
                 shift: payload.shift,
                 status: payload.status || "Scheduled",
                 notes: payload.notes,
