@@ -9,10 +9,10 @@ export interface ISalaryStructure extends Document {
   company: mongoose.Types.ObjectId;
   branch?: mongoose.Types.ObjectId;
 
-  // Earnings — percentages of basic salary
-  hraPercent: number;          // % of basic (e.g. 40)
-  daPercent: number;           // % of basic (e.g. 10)
-  specialAllowancePercent: number; // % of basic (e.g. 15)
+  // Earnings (Fixed ₹ values)
+  hraPercent: number;          // fixed ₹ (e.g. 6000)
+  daPercent: number;           // fixed ₹ (e.g. 1500)
+  specialAllowancePercent: number; // fixed ₹ (e.g. 2250)
 
   // Fixed earnings (absolute amounts)
   conveyanceAllowance: number; // fixed ₹ (e.g. 1600)
@@ -57,24 +57,21 @@ const salaryStructureSchema = new Schema<ISalaryStructure>(
       ref: "Branch",
     },
 
-    // Earnings (% of basic)
+    // Earnings (Fixed ₹ values)
     hraPercent: {
       type: Number,
-      default: 40,
+      default: 4000,
       min: 0,
-      max: 100,
     },
     daPercent: {
       type: Number,
-      default: 10,
+      default: 1500,
       min: 0,
-      max: 100,
     },
     specialAllowancePercent: {
       type: Number,
-      default: 15,
+      default: 2250,
       min: 0,
-      max: 100,
     },
 
     // Fixed earnings

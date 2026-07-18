@@ -85,7 +85,7 @@ export class RosterService {
             update: {
               $set: {
                 company: payload.company,
-                branch: branchId ? new Types.ObjectId(branchId as string) : undefined,
+                ...(branchId ? { branch: new Types.ObjectId(branchId as string) } : {}),
                 shift: payload.shift,
                 status: payload.status || "Scheduled",
                 notes: payload.notes,
