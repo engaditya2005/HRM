@@ -348,7 +348,8 @@ ${joinFields.companyName}                    ${joinFields.fullName}
       <style>
         *{margin:0;padding:0;box-sizing:border-box}
         body{font-family:'Times New Roman',Times,serif;font-size:12pt;color:#1a1a1a;background:white}
-        .page{width:210mm;min-height:297mm;margin:0 auto;padding:20mm 22mm}
+        .page{width:210mm;min-height:297mm;margin:0 auto;padding:15mm 18mm}
+        img{max-height:75px;max-width:220px;width:auto;height:auto;object-fit:contain;margin-bottom:6px;display:block}
         .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24pt;padding-bottom:12pt;border-bottom:2px solid #1e3a5f}
         .company-name{font-size:20pt;font-weight:bold;color:#1e3a5f;letter-spacing:0.5pt}
         .date-ref{text-align:right;font-size:10pt;color:#444}
@@ -580,7 +581,7 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     <div className="flex justify-between items-start border-b-2 border-blue-900 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
-                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-20 max-w-[200px] w-auto mb-2 object-contain" />
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-16 max-h-20 max-w-[220px] w-auto mb-2 object-contain" />
                         )}
                         <div className="text-xl font-bold text-blue-900 tracking-wide">
                           <EF field="companyName" className="font-bold text-blue-900 text-xl" />
@@ -789,7 +790,7 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
-                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-20 max-w-[200px] w-auto mb-2 object-contain" />
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-16 max-h-20 max-w-[220px] w-auto mb-2 object-contain" />
                         )}
                         <div className="text-xl font-bold text-emerald-900 tracking-wide">
                           <EF field="companyName" isJoin className="font-bold text-emerald-900 text-xl" />
