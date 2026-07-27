@@ -308,8 +308,8 @@ ${fields.probationPeriod ? `- The first ${fields.probationPeriod} shall be consi
 
 ${fields.closingLine}
 
-Authorized Signatory                    Candidate Signature
-${fields.companyName}                    ${fields.fullName}
+Authorized Signatory
+${fields.companyName}
 `;
   };
 
@@ -339,8 +339,8 @@ ${joinFields.terms.map((term) => `- ${term}`).join("\n")}
 
 ${joinFields.closingLine}
 
-Authorized Signatory                    Employee Signature
-${joinFields.companyName}                    ${joinFields.fullName}
+Authorized Signatory
+${joinFields.companyName}
 `;
   };
 
@@ -354,7 +354,7 @@ ${joinFields.companyName}                    ${joinFields.fullName}
         *{margin:0;padding:0;box-sizing:border-box}
         body{font-family:'Times New Roman',Times,serif;font-size:12pt;color:#1a1a1a;background:white}
         .page{width:210mm;min-height:297mm;margin:0 auto;padding:15mm 18mm}
-        img{max-height:75px;max-width:220px;width:auto;height:auto;object-fit:contain;margin-bottom:6px;display:block}
+        img{max-height:105px;max-width:260px;width:auto;height:auto;object-fit:contain;margin-bottom:6px;display:block}
         .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24pt;padding-bottom:12pt;border-bottom:2px solid #1e3a5f}
         .company-name{font-size:20pt;font-weight:bold;color:#1e3a5f;letter-spacing:0.5pt}
         .date-ref{text-align:right;font-size:10pt;color:#444}
@@ -586,7 +586,7 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     <div className="flex justify-between items-start border-b-2 border-blue-900 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
-                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-16 max-h-20 max-w-[220px] w-auto mb-2 object-contain" />
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
                         )}
                         <div className="text-xl font-bold text-blue-900 tracking-wide">
                           <EF field="companyName" className="font-bold text-blue-900 text-xl" />
@@ -668,16 +668,11 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       <EF field="closingLine" multiline className="w-full text-sm" />
                     </p>
 
-                    <div className="flex justify-between mt-8">
-                      <div className="text-center">
+                    <div className="mt-8">
+                      <div className="text-center w-32">
                         <div className="border-b border-slate-600 w-32 mb-1"></div>
                         <div className="text-xs text-slate-500">Authorized Signatory</div>
                         <div className="text-xs font-semibold">{fields.companyName}</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="border-b border-slate-600 w-32 mb-1"></div>
-                        <div className="text-xs text-slate-500">Candidate Signature</div>
-                        <div className="text-xs font-semibold">{fields.fullName}</div>
                       </div>
                     </div>
 
@@ -797,7 +792,7 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
-                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-16 max-h-20 max-w-[220px] w-auto mb-2 object-contain" />
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
                         )}
                         <div className="text-xl font-bold text-emerald-900 tracking-wide">
                           <EF field="companyName" isJoin className="font-bold text-emerald-900 text-xl" />
@@ -876,16 +871,11 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       <EF field="closingLine" isJoin multiline className="w-full text-sm" />
                     </p>
 
-                    <div className="flex justify-between mt-8">
-                      <div className="text-center">
+                    <div className="mt-8">
+                      <div className="text-center w-32">
                         <div className="border-b border-slate-600 w-32 mb-1"></div>
                         <div className="text-xs text-slate-500">Authorized Signatory</div>
                         <div className="text-xs font-semibold">{joinFields.companyName}</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="border-b border-slate-600 w-32 mb-1"></div>
-                        <div className="text-xs text-slate-500">Employee Signature</div>
-                        <div className="text-xs font-semibold">{joinFields.fullName}</div>
                       </div>
                     </div>
 
