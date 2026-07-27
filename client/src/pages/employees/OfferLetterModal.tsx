@@ -583,7 +583,7 @@ ${joinFields.companyName}
                 ) : (
                   <>
                     {/* Header */}
-                    <div className="flex justify-between items-start border-b-2 border-blue-900 pb-3 mb-4">
+                    <div className="flex justify-between items-end border-b-2 border-blue-900 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
                           <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
@@ -668,9 +668,9 @@ ${joinFields.companyName}
                       <EF field="closingLine" multiline className="w-full text-sm" />
                     </p>
 
-                    <div className="mt-8">
-                      <div className="text-center w-32">
-                        <div className="border-b border-slate-600 w-32 mb-1"></div>
+                    <div className="mt-16">
+                      <div className="text-center w-36">
+                        <div className="border-b border-slate-600 w-36 mb-1"></div>
                         <div className="text-xs text-slate-500">Authorized Signatory</div>
                         <div className="text-xs font-semibold">{fields.companyName}</div>
                       </div>
@@ -789,7 +789,7 @@ ${joinFields.companyName}
                 ) : (
                   <>
                     {/* Header */}
-                    <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
+                    <div className="flex justify-between items-end border-b-2 border-emerald-800 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
                           <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
@@ -871,9 +871,9 @@ ${joinFields.companyName}
                       <EF field="closingLine" isJoin multiline className="w-full text-sm" />
                     </p>
 
-                    <div className="mt-8">
-                      <div className="text-center w-32">
-                        <div className="border-b border-slate-600 w-32 mb-1"></div>
+                    <div className="mt-16">
+                      <div className="text-center w-36">
+                        <div className="border-b border-slate-600 w-36 mb-1"></div>
                         <div className="text-xs text-slate-500">Authorized Signatory</div>
                         <div className="text-xs font-semibold">{joinFields.companyName}</div>
                       </div>
