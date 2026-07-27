@@ -439,8 +439,8 @@ ${joinFields.companyName}                    ${joinFields.fullName}
           <button
             onClick={() => { setActivePage(0); setEditMode(false); }}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${activePage === 0
-                ? "bg-white dark:bg-slate-700 shadow text-blue-700 dark:text-blue-300"
-                : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              ? "bg-white dark:bg-slate-700 shadow text-blue-700 dark:text-blue-300"
+              : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
               }`}
           >
             📄 Offer Letter
@@ -450,10 +450,10 @@ ${joinFields.companyName}                    ${joinFields.fullName}
             disabled={!isApproved}
             title={!isApproved ? "Available after offer is accepted & approved" : ""}
             className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 ${activePage === 1
-                ? "bg-white dark:bg-slate-700 shadow text-emerald-700 dark:text-emerald-300"
-                : isApproved
-                  ? "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-                  : "text-slate-300 dark:text-slate-600 cursor-not-allowed"
+              ? "bg-white dark:bg-slate-700 shadow text-emerald-700 dark:text-emerald-300"
+              : isApproved
+                ? "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                : "text-slate-300 dark:text-slate-600 cursor-not-allowed"
               }`}
           >
             🎉 Joining Letter
@@ -580,7 +580,7 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     <div className="flex justify-between items-start border-b-2 border-blue-900 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
-                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-12 w-auto mb-2 object-contain" />
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-20 max-w-[200px] w-auto mb-2 object-contain" />
                         )}
                         <div className="text-xl font-bold text-blue-900 tracking-wide">
                           <EF field="companyName" className="font-bold text-blue-900 text-xl" />
@@ -789,7 +789,7 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
                       <div>
                         {resolvedCompanyLogo && (
-                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-12 w-auto mb-2 object-contain" />
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-20 max-w-[200px] w-auto mb-2 object-contain" />
                         )}
                         <div className="text-xl font-bold text-emerald-900 tracking-wide">
                           <EF field="companyName" isJoin className="font-bold text-emerald-900 text-xl" />
