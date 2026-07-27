@@ -5,6 +5,7 @@ import { Printer, Pencil, Check, ChevronRight, ChevronLeft } from "lucide-react"
 import { Button } from "../../components/ui";
 import api from "../../lib/api";
 import toast from "react-hot-toast";
+import { formatFullName } from "../../utils/formatName";
 
 interface OfferLetterModalProps {
   isOpen: boolean;
@@ -189,7 +190,7 @@ export const OfferLetterModal = ({
   useEffect(() => {
     if (!emp) return;
     const rawName =
-      `${emp.firstName || ""} ${emp.lastName || ""}`.trim() || emp.name || "";
+      formatFullName(emp.firstName, emp.lastName) || emp.name || "";
     const desig =
       typeof emp.designation === "object" && emp.designation !== null
         ? (emp.designation as any)?.title ||
