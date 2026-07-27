@@ -44,20 +44,23 @@ export const OfferLetterModal = ({
   const [useCustomJoining, setUseCustomJoining] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [companyLogo, setCompanyLogo] = useState<string>("");
+  const [companyAddress, setCompanyAddress] = useState<string>("");
 
   useEffect(() => {
     if (!isOpen) return;
-    const fetchLogo = async () => {
+    const fetchTenantInfo = async () => {
       try {
         const res = await api.get("/tenants/self");
         const companyData = res.data?.data;
         const logo = companyData?.logo || companyData?.logoUrl || companyData?.tenant?.logo || "";
+        const addr = companyData?.address || companyData?.tenant?.address || "";
         if (logo) setCompanyLogo(logo);
+        if (addr) setCompanyAddress(addr);
       } catch {
         // ignore
       }
     };
-    void fetchLogo();
+    void fetchTenantInfo();
   }, [isOpen]);
 
   // Initialize checkboxes and custom templates from employee document
@@ -271,6 +274,7 @@ export const OfferLetterModal = ({
   });
 
   const resolvedCompanyLogo = companyLogo || (typeof emp?.company === "object" && ((emp.company as any)?.logo || (emp.company as any)?.logoUrl)) || "";
+  const resolvedCompanyAddress = companyAddress || (typeof emp?.company === "object" && (emp.company as any)?.address) || "";
 
   const resolvedTerms = fields.terms.map((t) =>
     t
@@ -676,9 +680,11 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       </div>
                     </div>
 
-                    {/* <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-400">
-                      This is a system-generated offer letter by {fields.companyName}. For queries contact HR.
-                    </div> */}
+                    {resolvedCompanyAddress && (
+                      <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-500 font-medium tracking-wide">
+                        {resolvedCompanyAddress}
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -882,9 +888,11 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       </div>
                     </div>
 
-                    {/* <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-400">
-                      This is a system-generated joining letter by {joinFields.companyName}. For queries contact HR.
-                    </div> */}
+                    {resolvedCompanyAddress && (
+                      <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-500 font-medium tracking-wide">
+                        {resolvedCompanyAddress}
+                      </div>
+                    )}
                   </>
                 )}
               </div>

@@ -559,23 +559,34 @@ const Settings = () => {
                       </div>
                     </div>
 
+                    <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+                      <label className="text-sm font-medium">Company Letterhead Address / Footer</label>
+                      <Input
+                        type="text"
+                        placeholder="Registered Office : 104, DDA-1 Building, Janakpuri West 110058"
+                        value={companyAddress}
+                        onChange={(e) => setCompanyAddress(e.target.value)}
+                      />
+                      <p className="text-xs text-slate-500">This address will be printed at the bottom of Offer Letters and Joining Letters.</p>
+                    </div>
+
                     <div className="flex justify-end pt-2">
                       <Button
                         onClick={async () => {
                           setIsLogoSaving(true);
                           try {
-                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo });
-                            toast.success("Company logo saved successfully ✓");
+                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo, address: companyAddress });
+                            toast.success("Company logo & address saved successfully ✓");
                           } catch (error: unknown) {
                             const err = error as { response?: { data?: { message?: string } } };
-                            toast.error(err.response?.data?.message || "Failed to save company logo");
+                            toast.error(err.response?.data?.message || "Failed to save company settings");
                           } finally {
                             setIsLogoSaving(false);
                           }
                         }}
                         isLoading={isLogoSaving}
                       >
-                        Save Logo
+                        Save Settings
                       </Button>
                     </div>
                   </div>
