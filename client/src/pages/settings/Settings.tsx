@@ -174,6 +174,7 @@ const Settings = () => {
         const company = response.data?.data;
 
         setCompanyLogo(company?.logo || company?.logoUrl || '');
+        setLetterFooter(company?.letterFooter || '');
         setCompanyAddress(company?.address || '');
         setCompanyRadius(company?.radius || 10);
         setIsOvertimeEnabled(company?.isOvertimeEnabled ?? false);
