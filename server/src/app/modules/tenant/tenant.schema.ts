@@ -81,6 +81,7 @@ export const updateTenantSchema = z.object({
 });
 
 export const updateTenantSelfSchema = z.object({
+  logo: z.string().optional(),
   address: z.string().max(500).optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),

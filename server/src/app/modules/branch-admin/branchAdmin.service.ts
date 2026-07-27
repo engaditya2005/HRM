@@ -29,7 +29,7 @@ function mapEmploymentType(value: string): IEmployeeDocument["employmentType"] {
 
 interface IEmployeePayload {
   firstName: string;
-  lastName: string;
+  lastName?: string;
   email: string;
   phone: string;
   department: string;

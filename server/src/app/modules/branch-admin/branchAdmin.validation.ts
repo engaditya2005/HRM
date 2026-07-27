@@ -12,7 +12,7 @@ const EMPLOYMENT_TYPES = [
 const employeeProfileSchema = z
   .object({
     firstName: z.string().min(2).max(50).trim(),
-    lastName: z.string().min(2).max(50).trim(),
+    lastName: z.string().max(50).trim().optional().default(""),
     email: z.string().email().trim(),
     phone: z.string().min(7).max(20).trim(),
     department: z

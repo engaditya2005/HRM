@@ -11,6 +11,7 @@ import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
 import { API_ROUTES } from '../../constants/routes';
 import { ROLES } from '../../constants/roles';
+import { formatFullName } from '../../utils/formatName';
 
 const EMPLOYMENT_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Intern', 'Probation'] as const;
 const EMPLOYMENT_TYPE_LABELS: Record<string, (typeof EMPLOYMENT_TYPES)[number]> = {
@@ -251,7 +252,7 @@ const UserList = () => {
 
   useEffect(() => {
     if (isBranchAdmin || !isJuniorAdmin || !selectedEmployee) return;
-    setValue('name', `${selectedEmployee.firstName} ${selectedEmployee.lastName}`);
+    setValue('name', formatFullName(selectedEmployee.firstName, selectedEmployee.lastName));
     setValue('email', selectedEmployee.email);
     setValue('phone', selectedEmployee.phone);
     setValue('role', 'EMPLOYEE');
@@ -388,7 +389,7 @@ const UserList = () => {
           const nameParts = data.name.trim().split(/\s+/);
           const firstName = nameParts[0];
           const rawLastName = nameParts.slice(1).join(' ');
-          const lastName = rawLastName.length >= 2 ? rawLastName : 'NA';
+          const lastName = rawLastName;
 
           if (data.employeeDepartment || data.employeeDesignation || data.employeeJoiningDate || data.employeeEmploymentType) {
             payload.employee = {
@@ -518,7 +519,7 @@ const UserList = () => {
 
   const companyOptions = companies.map((c) => ({ value: c._id, label: `${c.name} (${c.code})` }));
   const branchOptions = branches.map((b) => ({ value: b._id, label: `${b.name} (${b.code})` }));
-  const employeeOptions = employees.map((e) => ({ value: e._id, label: `${e.employeeId} - ${e.firstName} ${e.lastName}` }));
+  const employeeOptions = employees.map((e) => ({ value: e._id, label: `${e.employeeId} - ${formatFullName(e.firstName, e.lastName)}` }));
 
   const filteredUsers = users.filter((u) => {
     const q = searchQuery.toLowerCase();

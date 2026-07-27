@@ -4,6 +4,8 @@ import { Button, Input, Select, Modal } from "../../components/ui";
 import toast from "react-hot-toast";
 import { OfferLetterModal } from "./OfferLetterModal";
 
+import { formatFullName } from "../../utils/formatName";
+
 // ─── Types ─────────────────────────────────────────────────────────────────────
 type EmploymentType = "full-time" | "part-time" | "contract" | "intern";
 
@@ -140,8 +142,8 @@ export function CreateStaffStepper({ isOpen, onClose, onSuccess, onRefresh, crea
     setIsSubmitting(true);
     try {
       const firstName = form.firstName.trim();
-      const lastName = form.lastName.trim() || "NA";
-      const fullName = lastName !== "NA" ? `${firstName} ${lastName}` : firstName;
+      const lastName = form.lastName.trim();
+      const fullName = formatFullName(firstName, lastName);
 
       const payload: Record<string, unknown> = {
         name: fullName, email: form.email, phone: form.phone,

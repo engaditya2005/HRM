@@ -31,6 +31,7 @@ import { CreateStaffStepper } from "./CreateStaffStepper";
 import { useApiClient } from "../../hooks/useApiClient";
 import { API_ROUTES } from "../../constants/routes";
 import { EmployeeDocumentsView, EmployeeDocumentsEdit } from "./EmployeeDocumentsSection";
+import { formatFullName, getInitials } from "../../utils/formatName";
 
 const EMPLOYMENT_TYPES = [
   "full-time",
@@ -632,7 +633,7 @@ const EmployeeList = () => {
       const nameParts = staffForm.name.trim().split(/\s+/);
       const firstName = nameParts[0];
       const rawLastName = nameParts.slice(1).join(" ");
-      const lastName = rawLastName.length >= 2 ? rawLastName : "NA";
+      const lastName = rawLastName;
 
       if (
         staffForm.department ||
@@ -689,7 +690,7 @@ const EmployeeList = () => {
             const firstName = nameParts[0];
             const rawLastName = nameParts.slice(1).join(" ");
             const existingEmp = typeof staffEditingUser?.employee === "object" ? (staffEditingUser?.employee as any) : null;
-            const lastName = rawLastName.length >= 2 ? rawLastName : (existingEmp?.lastName || "NA");
+            const lastName = rawLastName || (existingEmp?.lastName && existingEmp.lastName.toUpperCase() !== "NA" ? existingEmp.lastName : "");
 
             await patchEmployeeMutation.mutateAsync({
               employeeId,
@@ -763,12 +764,11 @@ const EmployeeList = () => {
       render: (employee: Employee) => (
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-linear-to-br from-teal-400 via-emerald-500 to-green-500 flex items-center justify-center text-white font-bold shadow-lg shadow-teal-500/25">
-            {employee.firstName.charAt(0).toUpperCase()}
-            {employee.lastName.charAt(0).toUpperCase()}
+            {getInitials(employee.firstName, employee.lastName)}
           </div>
           <div>
             <p className="font-bold text-slate-900 dark:text-slate-100">
-              {employee.firstName} {employee.lastName}
+              {formatFullName(employee.firstName, employee.lastName)}
             </p>
             <p className="text-xs text-slate-500">{employee.employeeId}</p>
           </div>
@@ -1004,7 +1004,7 @@ const EmployeeList = () => {
                     const digits = (emp.employeeId || "").replace(/\D/g, "");
                     enrollNo = digits || emp.employeeId || "";
                   }
-                  const fullName = `${emp.firstName || ""} ${emp.lastName || ""}`.trim();
+                  const fullName = formatFullName(emp.firstName, emp.lastName);
                   return [
                     enrollNo,
                     fullName
@@ -1254,7 +1254,7 @@ const EmployeeList = () => {
           <p className="text-slate-500">
             Are you sure you want to delete{" "}
             <span className="font-bold text-slate-900 dark:text-slate-100">
-              {deleteModal.employee?.firstName} {deleteModal.employee?.lastName}
+              {formatFullName(deleteModal.employee?.firstName, deleteModal.employee?.lastName)}
             </span>
             ? This action cannot be undone.
           </p>

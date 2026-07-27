@@ -15,6 +15,7 @@ import { Card, Button, Modal } from '../../components/ui';
 import type { Employee, Shift, Roster, Branch, Department } from '../../types';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthStore } from '../../store/authStore';
+import { formatFullName, getInitials } from '../../utils/formatName';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEK_OFF_SHIFT_VALUE = '__WEEK_OFF__';
@@ -351,11 +352,11 @@ const CompanyRoster = () => {
                             <div key={emp._id} className="p-4 space-y-3">
                                 <div className="flex items-center gap-3">
                                     <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
-                                        {emp.firstName?.charAt(0)}{emp.lastName?.charAt(0)}
+                                        {getInitials(emp.firstName, emp.lastName)}
                                     </div>
                                     <div className="min-w-0">
                                         <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm truncate">
-                                            {emp.firstName} {emp.lastName}
+                                            {formatFullName(emp.firstName, emp.lastName)}
                                         </p>
                                         <p className="text-xs text-slate-500 truncate">{emp.employeeId}</p>
                                     </div>
@@ -460,11 +461,11 @@ const CompanyRoster = () => {
                                             <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-primary/5 px-2 py-1.5 border-r border-b border-slate-200 dark:border-slate-700">
                                                 <div className="flex items-center gap-1.5">
                                                     <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-[10px] shrink-0">
-                                                        {emp.firstName?.charAt(0)}{emp.lastName?.charAt(0)}
+                                                        {getInitials(emp.firstName, emp.lastName)}
                                                     </div>
                                                     <div className="min-w-0">
                                                         <p className="font-semibold text-slate-900 dark:text-slate-100 text-[11px] truncate">
-                                                            {emp.firstName} {emp.lastName}
+                                                            {formatFullName(emp.firstName, emp.lastName)}
                                                         </p>
                                                         <p className="text-[9px] text-slate-500 truncate">{emp.employeeId}</p>
                                                     </div>
@@ -484,7 +485,7 @@ const CompanyRoster = () => {
                                                         className={`px-0.5 py-1 border-b border-slate-100 dark:border-slate-800 text-center cursor-pointer transition-all ${isWeekend ? 'bg-rose-50/40 dark:bg-rose-900/5' : ''
                                                             }`}
                                                         onClick={() => openCellEdit(emp, day)}
-                                                        title={`${emp.firstName} ${emp.lastName} - ${format(day, 'dd MMM')}`}
+                                                        title={`${formatFullName(emp.firstName, emp.lastName)} - ${format(day, 'dd MMM')}`}
                                                     >
                                                         {roster ? (
                                                             <div className={`rounded-md px-0.5 py-1 text-[9px] font-bold leading-tight ${STATUS_STYLES[roster.status]}`}>
@@ -530,7 +531,7 @@ const CompanyRoster = () => {
             <Modal
                 isOpen={cellModal.open}
                 onClose={() => setCellModal({ open: false, employee: null, date: null, roster: null })}
-                title={`Assign Roster — ${cellModal.employee ? `${cellModal.employee.firstName} ${cellModal.employee.lastName}` : ''}`}
+                title={`Assign Roster — ${cellModal.employee ? formatFullName(cellModal.employee.firstName, cellModal.employee.lastName) : ''}`}
                 size="sm"
             >
                 <div className="space-y-4">
@@ -673,11 +674,11 @@ const CompanyRoster = () => {
                                         onChange={() => toggleSelectEmployee(emp._id)}
                                     />
                                     <div className="w-7 h-7 rounded-full bg-primary/20 text-primary font-bold text-xs flex items-center justify-center">
-                                        {emp.firstName?.charAt(0)}{emp.lastName?.charAt(0)}
+                                        {getInitials(emp.firstName, emp.lastName)}
                                     </div>
                                     <div>
                                         <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                                            {emp.firstName} {emp.lastName}
+                                            {formatFullName(emp.firstName, emp.lastName)}
                                         </p>
                                         <p className="text-xs text-slate-500">{emp.employeeId}</p>
                                     </div>

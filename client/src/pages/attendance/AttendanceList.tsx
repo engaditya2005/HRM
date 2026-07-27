@@ -23,6 +23,7 @@ import type { Attendance, Department, Employee, EntityRef } from "../../types";
 import { useApiClient } from "../../hooks/useApiClient";
 import { useAuthStore } from "../../store/authStore";
 import { formatIstDate, formatIstTime } from "../../utils/timezone";
+import { formatFullName, getInitials } from "../../utils/formatName";
 
 type DepartmentItem = {
   _id: string;
@@ -256,9 +257,9 @@ const AttendanceList = () => {
    */
   const getEmpName = (a: AttendanceRecord): string => {
     if (typeof a.employee === "object" && a.employee) {
-      return `${a.employee.firstName || ""} ${a.employee.lastName || ""}`.trim();
+      return formatFullName(a.employee.firstName, a.employee.lastName);
     }
-    if (a.employeeName) return a.employeeName;
+    if (a.employeeName) return formatFullName(a.employeeName, "");
     return "Unknown Employee";
   };
   const getEmpCode = (a: AttendanceRecord): string => {
@@ -886,7 +887,7 @@ const AttendanceList = () => {
       key: "employee",
       header: "Employee",
       render: (request: any) => {
-        const initials = `${request.employee?.firstName?.charAt(0) || ""}${request.employee?.lastName?.charAt(0) || ""}`;
+        const initials = getInitials(request.employee?.firstName, request.employee?.lastName);
         return (
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
@@ -894,7 +895,7 @@ const AttendanceList = () => {
             </div>
             <div>
               <p className="font-bold text-slate-900 dark:text-slate-100">
-                {request.employee ? `${request.employee.firstName} ${request.employee.lastName}` : "Unknown"}
+                {request.employee ? formatFullName(request.employee.firstName, request.employee.lastName) : "Unknown"}
               </p>
               <p className="text-xs text-slate-500">{request.employee?.employeeId || ""}</p>
             </div>
@@ -2195,10 +2196,10 @@ const AttendanceList = () => {
                       />
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="w-7 h-7 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0">
-                          {emp.firstName?.[0]}{emp.lastName?.[0]}
+                          {getInitials(emp.firstName, emp.lastName)}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-foreground truncate">{emp.firstName} {emp.lastName}</p>
+                          <p className="text-sm font-semibold text-foreground truncate">{formatFullName(emp.firstName, emp.lastName)}</p>
                           <p className="text-xs text-muted-foreground">{emp.employeeId}</p>
                         </div>
                       </div>

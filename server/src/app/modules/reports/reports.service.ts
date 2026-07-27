@@ -3,6 +3,13 @@ import Attendance from "../attendence/attendance.model";
 import Leave from "../leave/leave.model";
 import Employee from "../employee/employee.model";
 
+const formatEmpName = (firstName?: string, lastName?: string) => {
+  const f = (firstName || "").trim();
+  const l = (lastName || "").trim();
+  if (!l || l.toUpperCase() === "NA" || l.toUpperCase() === "N/A") return f || "Unknown";
+  return `${f} ${l}`.trim();
+};
+
 export class ReportsService {
   async getAttendanceReport(tenantId: string | mongoose.Types.ObjectId | undefined, startDate: string | Date, endDate: string | Date) {
     const startStr = startDate instanceof Date ? startDate.toISOString().split("T")[0] : String(startDate);
@@ -166,7 +173,7 @@ export class ReportsService {
         
       return {
         ...record,
-        employeeName: `${record.firstName || 'Unknown'} ${record.lastName || ''}`.trim(),
+        employeeName: formatEmpName(record.firstName, record.lastName),
         totalDays,
         workingDays,
         present,
@@ -220,7 +227,7 @@ export class ReportsService {
       return {
         _id: att._id,
         employeeId: att.employeeCode || att.employee?.employeeId || "-",
-        employeeName: att.employeeName || `${att.employee?.firstName || ""} ${att.employee?.lastName || ""}`.trim() || "Unknown",
+        employeeName: att.employeeName || formatEmpName(att.employee?.firstName, att.employee?.lastName),
         branchName: att.branch?.name || att.employee?.branch?.name || "-",
         date: att.date,
         punches: punchTimes,
@@ -344,7 +351,7 @@ export class ReportsService {
       return {
         sNo: idx + 1,
         employeeId: emp.employeeId || "-",
-        name: `${emp.firstName || "Unknown"} ${emp.lastName || ""}`.trim(),
+        name: formatEmpName(emp.firstName, emp.lastName),
         department: (emp.department as any)?.name || "-",
         designation: (emp.designation as any)?.name || "-",
         dailyStatus

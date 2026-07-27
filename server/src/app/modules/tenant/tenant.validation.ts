@@ -99,6 +99,7 @@ export const TenantValidations = {
   toggleStatusValidationSchema,
   updateTenantSelfValidationSchema: z.object({
     body: z.object({
+      logo: z.string().optional(),
       address: z.string().max(500).optional(),
       latitude: z.number().optional(),
       longitude: z.number().optional(),

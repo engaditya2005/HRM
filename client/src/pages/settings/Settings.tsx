@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Camera,
   Clock,
+  Upload,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -81,6 +82,7 @@ const Settings = () => {
   const [isLoading, setIsLoading] = useState(false);
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const isCompanyAdmin = user?.role === 'ADMIN';
+  const canManageCompany = isCompanyAdmin || user?.role === 'BRANCH_ADMIN' || user?.role === 'JUNIOR_ADMIN' || user?.role === 'HR' || isSuperAdmin;
   const isViewOnly = user?.role === 'ADMIN' || user?.role === 'JUNIOR_ADMIN' || user?.role === 'BRANCH_ADMIN' || user?.role === 'HR';
 
   /* Resolve phone: user.phone first, then fallback to company/branch phone */
@@ -97,6 +99,10 @@ const Settings = () => {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+
+  /* company logo */
+  const [companyLogo, setCompanyLogo] = useState('');
+  const [isLogoSaving, setIsLogoSaving] = useState(false);
 
   /* company location */
   const [companyAddress, setCompanyAddress] = useState('');
@@ -154,11 +160,11 @@ const Settings = () => {
         phone: resolvedPhone,
       });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   useEffect(() => {
-    if (!isCompanyAdmin) return;
+    if (!canManageCompany) return;
 
     const fetchCompany = async () => {
       setIsCompanyLoading(true);
@@ -166,6 +172,7 @@ const Settings = () => {
         const response = await api.get(API_ROUTES.TENANTS.SELF);
         const company = response.data?.data;
 
+        setCompanyLogo(company?.logo || company?.logoUrl || '');
         setCompanyAddress(company?.address || '');
         setCompanyRadius(company?.radius || 10);
         setIsOvertimeEnabled(company?.isOvertimeEnabled ?? false);
@@ -180,14 +187,14 @@ const Settings = () => {
         }
       } catch (error: unknown) {
         const err = error as { response?: { data?: { message?: string } } };
-        toast.error(err.response?.data?.message || 'Failed to load company location');
+        toast.error(err.response?.data?.message || 'Failed to load company info');
       } finally {
         setIsCompanyLoading(false);
       }
     };
 
     fetchCompany();
-  }, [isCompanyAdmin]);
+  }, [canManageCompany]);
 
 
   /* ── Password form ────────────── */
@@ -385,158 +392,268 @@ const Settings = () => {
           {/* ── Profile ──────────────────────────────────── */}
           {activeTab === 'profile' && (
             <>
-            <Card className="animate-fadeIn" style={{ animationDelay: '150ms' }}>
-              {/* header */}
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-md shadow-teal-500/20">
-                  <User className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-base font-semibold">Profile Information</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {isViewOnly ? 'Your profile details (view only)' : 'Update your personal details'}
-                  </p>
-                </div>
-              </div>
-
-              <form onSubmit={submitProfile(onProfileSubmit)} className="space-y-5">
-                {/* Avatar */}
-                <div className="flex items-center gap-5">
-                  <div className="relative group">
-                    <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-500 to-fuchsia-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
-                      {user?.name.charAt(0).toUpperCase()}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => toast('Avatar upload coming soon', { icon: '🖼️' })}
-                      className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-                    >
-                      <Camera className="w-6 h-6 text-white" />
-                    </button>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium">{user?.name}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{user?.roleLabel || user?.role?.replace('_', ' ')}</p>
-                    <button
-                      type="button"
-                      onClick={() => toast('Avatar upload coming soon', { icon: '🖼️' })}
-                      className="text-xs text-teal-500 hover:text-teal-400 mt-1 transition-colors"
-                    >
-                      Change avatar →
-                    </button>
-                  </div>
-                </div>
-
-                <Separator />
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="Full Name"
-                    placeholder="Enter your name"
-                    error={profileErrors.name?.message}
-                    readOnly={isViewOnly}
-                    className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
-                    {...regProfile('name')}
-                  />
-                  <Input
-                    label="Email Address"
-                    type="email"
-                    placeholder="you@company.com"
-                    error={profileErrors.email?.message}
-                    readOnly={isViewOnly}
-                    className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
-                    {...regProfile('email')}
-                  />
-                  <Input
-                    label="Phone Number"
-                    type="tel"
-                    placeholder="+91 XXXXX XXXXX"
-                    readOnly={isViewOnly}
-                    className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
-                    {...regProfile('phone')}
-                  />
-                </div>
-
-                {/* <div className="flex justify-end pt-2">
-                  <Button type="submit" isLoading={isLoading} leftIcon={<Save className="w-4 h-4" />}>
-                    Save Changes
-                  </Button>
-                </div> */}
-              </form>
-            </Card>
-
-            {isCompanyAdmin && (
-              <Card className="animate-fadeIn mt-6" style={{ animationDelay: '180ms' }}>
+              <Card className="animate-fadeIn" style={{ animationDelay: '150ms' }}>
+                {/* header */}
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-md shadow-teal-500/20">
                     <User className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold">Company Location</h2>
+                    <h2 className="text-base font-semibold">Profile Information</h2>
                     <p className="text-xs text-muted-foreground">
-                      Set your company address, map location, and radius
+                      {isViewOnly ? 'Your profile details (view only)' : 'Update your personal details'}
                     </p>
                   </div>
                 </div>
 
-                {isCompanyLoading ? (
-                  <p className="text-sm text-muted-foreground">Loading company location...</p>
-                ) : (
-                  <div className="space-y-4">
-                    <LocationPicker
-                      addressValue={companyAddress}
-                      value={companyLocation}
-                      onChange={(coords) => setCompanyLocation(coords)}
-                      onAddressChange={setCompanyAddress}
-                      label="Live Location"
-                      helperText="Live location will auto-fill the address."
-                      autoLocate={false}
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <Input
-                        label="Latitude"
-                        type="number"
-                        step="any"
-                        placeholder="Latitude"
-                        value={companyLocation?.lat ?? ''}
-                        onChange={(e) =>
-                          setCompanyLocation((prev) => ({
-                            lat: e.target.value === '' ? 0 : parseFloat(e.target.value),
-                            lng: prev?.lng || 0,
-                          }))
-                        }
-                      />
-                      <Input
-                        label="Longitude"
-                        type="number"
-                        step="any"
-                        placeholder="Longitude"
-                        value={companyLocation?.lng ?? ''}
-                        onChange={(e) =>
-                          setCompanyLocation((prev) => ({
-                            lat: prev?.lat || 0,
-                            lng: e.target.value === '' ? 0 : parseFloat(e.target.value),
-                          }))
-                        }
-                      />
-                      <Input
-                        label="Radius (meters)"
-                        type="number"
-                        min={1}
-                        placeholder="Radius"
-                        value={companyRadius}
-                        onChange={(e) => setCompanyRadius(Number(e.target.value) || 0)}
-                      />
+                <form onSubmit={submitProfile(onProfileSubmit)} className="space-y-5">
+                  {/* Avatar */}
+                  <div className="flex items-center gap-5">
+                    <div className="relative group">
+                      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-500 to-fuchsia-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+                        {(user?.name || "U").charAt(0).toUpperCase()}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toast('Avatar upload coming soon', { icon: '🖼️' })}
+                        className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                      >
+                        <Camera className="w-6 h-6 text-white" />
+                      </button>
                     </div>
+                    <div>
+                      <p className="text-sm font-medium">{user?.name}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{user?.roleLabel || user?.role?.replace('_', ' ')}</p>
+                      <button
+                        type="button"
+                        onClick={() => toast('Avatar upload coming soon', { icon: '🖼️' })}
+                        className="text-xs text-teal-500 hover:text-teal-400 mt-1 transition-colors"
+                      >
+                        Change avatar →
+                      </button>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                      label="Full Name"
+                      placeholder="Enter your name"
+                      error={profileErrors.name?.message}
+                      readOnly={isViewOnly}
+                      className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
+                      {...regProfile('name')}
+                    />
+                    <Input
+                      label="Email Address"
+                      type="email"
+                      placeholder="you@company.com"
+                      error={profileErrors.email?.message}
+                      readOnly={isViewOnly}
+                      className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
+                      {...regProfile('email')}
+                    />
+                    <Input
+                      label="Phone Number"
+                      type="tel"
+                      placeholder="+91 XXXXX XXXXX"
+                      readOnly={isViewOnly}
+                      className={isViewOnly ? 'opacity-70 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : ''}
+                      {...regProfile('phone')}
+                    />
+                  </div>
+
+                  {/* <div className="flex justify-end pt-2">
+                  <Button type="submit" isLoading={isLoading} leftIcon={<Save className="w-4 h-4" />}>
+                    Save Changes
+                  </Button>
+                </div> */}
+                </form>
+              </Card>
+
+              {canManageCompany && (
+                <Card className="animate-fadeIn mt-6" style={{ animationDelay: '170ms' }}>
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-500/20">
+                      <Upload className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-semibold">Company Logo</h2>
+                      <p className="text-xs text-muted-foreground">
+                        Upload company logo for offer letters and joining letters
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                      {companyLogo ? (
+                        <div className="w-28 h-20 border border-slate-200 dark:border-slate-700 rounded-lg p-2 flex items-center justify-center bg-slate-50 dark:bg-slate-800 shrink-0">
+                          <img
+                            src={companyLogo}
+                            alt="Company Logo"
+                            className="max-h-full max-w-full object-contain"
+                            onError={() => {
+                              toast.error("Invalid or corrupted image file! Please choose a valid PNG or JPG image.");
+                              setCompanyLogo("");
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-28 h-20 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg flex items-center justify-center text-xs text-muted-foreground bg-slate-50 dark:bg-slate-800 shrink-0">
+                          No Logo
+                        </div>
+                      )}
+                      <div className="space-y-2">
+                        <input
+                          type="file"
+                          accept="image/png, image/jpeg, image/webp"
+                          id="company-logo-file-input"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            if (!file.type.startsWith("image/") || file.type.includes("pdf")) {
+                              toast.error("pls upload jpg or png");
+                              return;
+                            }
+                            if (file.size > 2 * 1024 * 1024) {
+                              toast.error("Logo image size 2MB se kam honi chahiye.");
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onloadend = () => {
+                              const resultStr = (reader.result as string) || "";
+                              if (!resultStr.startsWith("data:image/")) {
+                                toast.error("Invalid image format! Kripya PNG, JPG ya WEBP image choose karein.");
+                                return;
+                              }
+                              setCompanyLogo(resultStr);
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => document.getElementById("company-logo-file-input")?.click()}
+                          >
+                            Choose Image
+                          </Button>
+                          {companyLogo && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="text-red-500 hover:text-red-600"
+                              onClick={() => setCompanyLogo("")}
+                            >
+                              Remove Logo
+                            </Button>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500">Formats: PNG, JPG, WEBP (Max: 2MB)</p>
+                      </div>
+                    </div>
+
                     <div className="flex justify-end pt-2">
-                      <Button onClick={onCompanyLocationSave} isLoading={isCompanySaving}>
-                        Save Location
+                      <Button
+                        onClick={async () => {
+                          setIsLogoSaving(true);
+                          try {
+                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo });
+                            toast.success("Company logo saved successfully ✓");
+                          } catch (error: unknown) {
+                            const err = error as { response?: { data?: { message?: string } } };
+                            toast.error(err.response?.data?.message || "Failed to save company logo");
+                          } finally {
+                            setIsLogoSaving(false);
+                          }
+                        }}
+                        isLoading={isLogoSaving}
+                      >
+                        Save Logo
                       </Button>
                     </div>
                   </div>
-                )}
-              </Card>
-            )}
+                </Card>
+              )}
+
+              {isCompanyAdmin && (
+                <Card className="animate-fadeIn mt-6" style={{ animationDelay: '180ms' }}>
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
+                      <User className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-semibold">Company Location</h2>
+                      <p className="text-xs text-muted-foreground">
+                        Set your company address, map location, and radius
+                      </p>
+                    </div>
+                  </div>
+
+                  {isCompanyLoading ? (
+                    <p className="text-sm text-muted-foreground">Loading company location...</p>
+                  ) : (
+                    <div className="space-y-4">
+                      <LocationPicker
+                        addressValue={companyAddress}
+                        value={companyLocation}
+                        onChange={(coords) => setCompanyLocation(coords)}
+                        onAddressChange={setCompanyAddress}
+                        label="Live Location"
+                        helperText="Live location will auto-fill the address."
+                        autoLocate={false}
+                      />
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <Input
+                          label="Latitude"
+                          type="number"
+                          step="any"
+                          placeholder="Latitude"
+                          value={companyLocation?.lat ?? ''}
+                          onChange={(e) =>
+                            setCompanyLocation((prev) => ({
+                              lat: e.target.value === '' ? 0 : parseFloat(e.target.value),
+                              lng: prev?.lng || 0,
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Longitude"
+                          type="number"
+                          step="any"
+                          placeholder="Longitude"
+                          value={companyLocation?.lng ?? ''}
+                          onChange={(e) =>
+                            setCompanyLocation((prev) => ({
+                              lat: prev?.lat || 0,
+                              lng: e.target.value === '' ? 0 : parseFloat(e.target.value),
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Radius (meters)"
+                          type="number"
+                          min={1}
+                          placeholder="Radius"
+                          value={companyRadius}
+                          onChange={(e) => setCompanyRadius(Number(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="flex justify-end pt-2">
+                        <Button onClick={onCompanyLocationSave} isLoading={isCompanySaving}>
+                          Save Location
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              )}
             </>
           )}
 

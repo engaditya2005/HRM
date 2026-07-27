@@ -288,6 +288,7 @@ export class TenantService {
     ctx: ITenantContext,
     payload: Pick<
       UpdateTenantPayload,
+      | "logo"
       | "address"
       | "latitude"
       | "longitude"

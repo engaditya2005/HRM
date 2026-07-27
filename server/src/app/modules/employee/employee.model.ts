@@ -59,9 +59,10 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
     },
     lastName: {
       type: String,
-      required: [true, "Last name is required"],
+      required: false,
       trim: true,
       maxlength: 50,
+      default: "",
     },
     email: {
       type: String,
@@ -350,7 +351,12 @@ employeeSchema.index({ company: 1, isDeleted: 1, employeeId: -1 });
 employeeSchema.index({ user: 1 }, { sparse: true });
 
 employeeSchema.virtual("fullName").get(function (this: IEmployeeDocument) {
-  return `${this.firstName} ${this.lastName}`;
+  const f = (this.firstName || "").trim();
+  const l = (this.lastName || "").trim();
+  if (!l || l.toUpperCase() === "NA" || l.toUpperCase() === "N/A") {
+    return f;
+  }
+  return `${f} ${l}`.trim();
 });
 
 employeeSchema.pre("save", function (this: IEmployeeDocument) {

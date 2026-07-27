@@ -43,6 +43,22 @@ export const OfferLetterModal = ({
   const [useCustomOffer, setUseCustomOffer] = useState(false);
   const [useCustomJoining, setUseCustomJoining] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [companyLogo, setCompanyLogo] = useState<string>("");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const fetchLogo = async () => {
+      try {
+        const res = await api.get("/tenants/self");
+        const companyData = res.data?.data;
+        const logo = companyData?.logo || companyData?.logoUrl || companyData?.tenant?.logo || "";
+        if (logo) setCompanyLogo(logo);
+      } catch {
+        // ignore
+      }
+    };
+    void fetchLogo();
+  }, [isOpen]);
 
   // Initialize checkboxes and custom templates from employee document
   useEffect(() => {
@@ -254,6 +270,8 @@ export const OfferLetterModal = ({
     year: "numeric",
   });
 
+  const resolvedCompanyLogo = companyLogo || (typeof emp?.company === "object" && ((emp.company as any)?.logo || (emp.company as any)?.logoUrl)) || "";
+
   const resolvedTerms = fields.terms.map((t) =>
     t
       .replace("{probationPeriod}", fields.probationPeriod)
@@ -262,7 +280,6 @@ export const OfferLetterModal = ({
 
   const getStandardOfferText = () => {
     return `${fields.companyName}
-Confidential — Offer of Employment
 Date: ${today}
 Ref: OL/${emp?.employeeId || "——"}/${new Date().getFullYear()}
 
@@ -293,7 +310,6 @@ ${fields.companyName}                    ${fields.fullName}
 
   const getStandardJoiningText = () => {
     return `${joinFields.companyName}
-Confidential — Joining Confirmation
 Date: ${today}
 Ref: JL/${emp?.employeeId || "——"}/${new Date().getFullYear()}
 
@@ -563,10 +579,12 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     {/* Header */}
                     <div className="flex justify-between items-start border-b-2 border-blue-900 pb-3 mb-4">
                       <div>
+                        {resolvedCompanyLogo && (
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-12 w-auto mb-2 object-contain" />
+                        )}
                         <div className="text-xl font-bold text-blue-900 tracking-wide">
                           <EF field="companyName" className="font-bold text-blue-900 text-xl" />
                         </div>
-                        <div className="text-xs text-slate-500 mt-1">Confidential — Offer of Employment</div>
                       </div>
                       <div className="text-right text-xs text-slate-600">
                         <div>Date: {today}</div>
@@ -657,9 +675,9 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-400">
+                    {/* <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-400">
                       This is a system-generated offer letter by {fields.companyName}. For queries contact HR.
-                    </div>
+                    </div> */}
                   </>
                 )}
               </div>
@@ -770,10 +788,12 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                     {/* Header */}
                     <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
                       <div>
+                        {resolvedCompanyLogo && (
+                          <img src={resolvedCompanyLogo} alt="Company Logo" className="h-12 w-auto mb-2 object-contain" />
+                        )}
                         <div className="text-xl font-bold text-emerald-900 tracking-wide">
                           <EF field="companyName" isJoin className="font-bold text-emerald-900 text-xl" />
                         </div>
-                        <div className="text-xs text-slate-500 mt-1">Confidential — Joining Confirmation</div>
                       </div>
                       <div className="text-right text-xs text-slate-600">
                         <div>Date: {today}</div>
@@ -861,9 +881,9 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-400">
+                    {/* <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-400">
                       This is a system-generated joining letter by {joinFields.companyName}. For queries contact HR.
-                    </div>
+                    </div> */}
                   </>
                 )}
               </div>
