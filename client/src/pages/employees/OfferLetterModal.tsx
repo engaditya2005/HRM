@@ -350,33 +350,33 @@ ${joinFields.companyName}
     if (!w) return;
     w.document.write(`<!DOCTYPE html><html><head>
       <title>${title}</title>
+      <script src="https://cdn.tailwindcss.com"></script>
       <style>
-        *{margin:0;padding:0;box-sizing:border-box}
-        body{font-family:'Times New Roman',Times,serif;font-size:12pt;color:#1a1a1a;background:white}
-        .page{width:210mm;min-height:297mm;margin:0 auto;padding:15mm 18mm}
-        img{max-height:105px;max-width:260px;width:auto;height:auto;object-fit:contain;margin-bottom:6px;display:block}
-        .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24pt;padding-bottom:12pt;border-bottom:2px solid #1e3a5f}
-        .company-name{font-size:20pt;font-weight:bold;color:#1e3a5f;letter-spacing:0.5pt}
-        .date-ref{text-align:right;font-size:10pt;color:#444}
-        h2{text-align:center;font-size:14pt;color:#1e3a5f;margin:20pt 0 16pt;text-decoration:underline;letter-spacing:1pt}
-        p{margin-bottom:10pt;line-height:1.7;text-align:justify}
-        .key-table{width:100%;border-collapse:collapse;margin:14pt 0}
-        .key-table td{padding:7pt 10pt;font-size:11pt;border:1px solid #ccc}
-        .key-table td:first-child{font-weight:bold;background:#f0f5ff;width:38%;color:#1e3a5f}
-        .section-title{font-weight:bold;font-size:11pt;color:#1e3a5f;margin:14pt 0 6pt;text-transform:uppercase;letter-spacing:0.5pt}
-        ul{margin-left:18pt;margin-bottom:10pt}
-        ul li{margin-bottom:5pt;line-height:1.6}
-        .signature-area{margin-top:36pt;display:flex;justify-content:space-between}
-        .sig-box{text-align:center}
-        .sig-line{border-bottom:1px solid #333;width:140pt;margin-bottom:5pt}
-        .sig-label{font-size:10pt;color:#444}
-        .footer{margin-top:30pt;padding-top:10pt;border-top:1px solid #ccc;font-size:9pt;color:#777;text-align:center}
-        @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+        @media print {
+          body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          @page { size: A4; margin: 12mm; }
+        }
+        body { font-family: 'Times New Roman', Times, serif; background: white; color: #0f172a; font-size: 12pt; }
+        .page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm 18mm; box-sizing: border-box; }
+        img { max-height: 105px; max-width: 260px; width: auto; height: auto; object-fit: contain; margin-bottom: 6px; display: block; }
+        table { width: 100% !important; border-collapse: collapse !important; margin: 12px 0 !important; }
+        td, th { border: 1px solid #cbd5e1 !important; padding: 6px 12px !important; font-size: 11pt !important; }
+        .bg-blue-50 { background-color: #eff6ff !important; }
+        .bg-emerald-50 { background-color: #ecfdf5 !important; }
+        .text-blue-900 { color: #1e3a8a !important; }
+        .text-emerald-900 { color: #064e3b !important; }
+        .border-blue-900 { border-color: #1e3a8a !important; }
+        .border-emerald-800 { border-color: #065f46 !important; }
+        .border-slate-600 { border-color: #475569 !important; }
+        .border-slate-300 { border-color: #cbd5e1 !important; }
+        .border-slate-200 { border-color: #e2e8f0 !important; }
+        .font-semibold { font-weight: 600 !important; }
+        .font-bold { font-weight: 700 !important; }
       </style></head>
       <body><div class="page">${html}</div></body></html>`);
     w.document.close();
     w.focus();
-    setTimeout(() => w.print(), 500);
+    setTimeout(() => w.print(), 600);
   };
 
   const handleOfferPrint = () => {
