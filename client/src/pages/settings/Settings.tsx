@@ -563,7 +563,7 @@ const Settings = () => {
                       <label className="text-sm font-medium">Company Letterhead Address / Footer</label>
                       <Input
                         type="text"
-                        placeholder="Registered Office : 104, DDA-1 Building, Janakpuri West 110058"
+                        placeholder="Enter your company's letterhead address / footer here"
                         value={companyAddress}
                         onChange={(e) => setCompanyAddress(e.target.value)}
                       />
