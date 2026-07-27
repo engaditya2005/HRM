@@ -100,8 +100,9 @@ const Settings = () => {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  /* company logo */
+  /* company logo & letter footer */
   const [companyLogo, setCompanyLogo] = useState('');
+  const [letterFooter, setLetterFooter] = useState('');
   const [isLogoSaving, setIsLogoSaving] = useState(false);
 
   /* company location */
@@ -564,8 +565,8 @@ const Settings = () => {
                       <Input
                         type="text"
                         placeholder="Enter your company's letterhead address / footer here"
-                        value={companyAddress}
-                        onChange={(e) => setCompanyAddress(e.target.value)}
+                        value={letterFooter}
+                        onChange={(e) => setLetterFooter(e.target.value)}
                       />
                       <p className="text-xs text-slate-500">This address will be printed at the bottom of Offer Letters and Joining Letters.</p>
                     </div>
@@ -575,8 +576,8 @@ const Settings = () => {
                         onClick={async () => {
                           setIsLogoSaving(true);
                           try {
-                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo, address: companyAddress });
-                            toast.success("Company logo & address saved successfully ✓");
+                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo, letterFooter });
+                            toast.success("Company logo & letterhead address saved successfully ✓");
                           } catch (error: unknown) {
                             const err = error as { response?: { data?: { message?: string } } };
                             toast.error(err.response?.data?.message || "Failed to save company settings");

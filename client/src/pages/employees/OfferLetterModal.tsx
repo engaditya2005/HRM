@@ -45,7 +45,7 @@ export const OfferLetterModal = ({
   const [useCustomJoining, setUseCustomJoining] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [companyLogo, setCompanyLogo] = useState<string>("");
-  const [companyAddress, setCompanyAddress] = useState<string>("");
+  const [letterFooter, setLetterFooter] = useState<string>("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -54,9 +54,9 @@ export const OfferLetterModal = ({
         const res = await api.get("/tenants/self");
         const companyData = res.data?.data;
         const logo = companyData?.logo || companyData?.logoUrl || companyData?.tenant?.logo || "";
-        const addr = companyData?.address || companyData?.tenant?.address || "";
+        const footerText = companyData?.letterFooter || companyData?.tenant?.letterFooter || "";
         if (logo) setCompanyLogo(logo);
-        if (addr) setCompanyAddress(addr);
+        if (footerText) setLetterFooter(footerText);
       } catch {
         // ignore
       }
@@ -275,7 +275,7 @@ export const OfferLetterModal = ({
   });
 
   const resolvedCompanyLogo = companyLogo || (typeof emp?.company === "object" && ((emp.company as any)?.logo || (emp.company as any)?.logoUrl)) || "";
-  const resolvedCompanyAddress = companyAddress || (typeof emp?.company === "object" && (emp.company as any)?.address) || "";
+  const resolvedLetterFooter = letterFooter || (typeof emp?.company === "object" && (emp.company as any)?.letterFooter) || "";
 
   const resolvedTerms = fields.terms.map((t) =>
     t
@@ -681,9 +681,9 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       </div>
                     </div>
 
-                    {resolvedCompanyAddress && (
+                    {resolvedLetterFooter && (
                       <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-500 font-medium tracking-wide">
-                        {resolvedCompanyAddress}
+                        {resolvedLetterFooter}
                       </div>
                     )}
                   </>
@@ -889,9 +889,9 @@ ${joinFields.companyName}                    ${joinFields.fullName}
                       </div>
                     </div>
 
-                    {resolvedCompanyAddress && (
+                    {resolvedLetterFooter && (
                       <div className="mt-6 pt-3 border-t border-slate-200 text-center text-xs text-slate-500 font-medium tracking-wide">
-                        {resolvedCompanyAddress}
+                        {resolvedLetterFooter}
                       </div>
                     )}
                   </>

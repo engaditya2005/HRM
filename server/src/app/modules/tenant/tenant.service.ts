@@ -289,6 +289,7 @@ export class TenantService {
     payload: Pick<
       UpdateTenantPayload,
       | "logo"
+      | "letterFooter"
       | "address"
       | "latitude"
       | "longitude"
