@@ -102,6 +102,7 @@ const Settings = () => {
 
   /* company logo & letter footer */
   const [companyLogo, setCompanyLogo] = useState('');
+  const [letterSignature, setLetterSignature] = useState('');
   const [letterFooter, setLetterFooter] = useState('');
   const [isLogoSaving, setIsLogoSaving] = useState(false);
 
@@ -174,6 +175,7 @@ const Settings = () => {
         const company = response.data?.data;
 
         setCompanyLogo(company?.logo || company?.logoUrl || '');
+        setLetterSignature(company?.letterSignature || '');
         setLetterFooter(company?.letterFooter || '');
         setCompanyAddress(company?.address || '');
         setCompanyRadius(company?.radius || 10);
@@ -481,83 +483,165 @@ const Settings = () => {
                       <Upload className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                      <h2 className="text-base font-semibold">Company Logo</h2>
+                      <h2 className="text-base font-semibold">Company Logo & Signature</h2>
                       <p className="text-xs text-muted-foreground">
-                        Upload company logo for offer letters and joining letters
+                        Upload company logo and authorized signature for letters
                       </p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                      {companyLogo ? (
-                        <div className="w-28 h-20 border border-slate-200 dark:border-slate-700 rounded-lg p-2 flex items-center justify-center bg-slate-50 dark:bg-slate-800 shrink-0">
-                          <img
-                            src={companyLogo}
-                            alt="Company Logo"
-                            className="max-h-full max-w-full object-contain"
-                            onError={() => {
-                              toast.error("Invalid or corrupted image file! Please choose a valid PNG or JPG image.");
-                              setCompanyLogo("");
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <div className="w-28 h-20 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg flex items-center justify-center text-xs text-muted-foreground bg-slate-50 dark:bg-slate-800 shrink-0">
-                          No Logo
-                        </div>
-                      )}
-                      <div className="space-y-2">
-                        <input
-                          type="file"
-                          accept="image/png, image/jpeg, image/webp"
-                          id="company-logo-file-input"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            if (!file.type.startsWith("image/") || file.type.includes("pdf")) {
-                              toast.error("pls upload jpg or png");
-                              return;
-                            }
-                            if (file.size > 2 * 1024 * 1024) {
-                              toast.error("Logo image size 2MB se kam honi chahiye.");
-                              return;
-                            }
-                            const reader = new FileReader();
-                            reader.onloadend = () => {
-                              const resultStr = (reader.result as string) || "";
-                              if (!resultStr.startsWith("data:image/")) {
-                                toast.error("Invalid image format! Kripya PNG, JPG ya WEBP image choose karein.");
-                                return;
-                              }
-                              setCompanyLogo(resultStr);
-                            };
-                            reader.readAsDataURL(file);
-                          }}
-                        />
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => document.getElementById("company-logo-file-input")?.click()}
-                          >
-                            Choose Image
-                          </Button>
-                          {companyLogo && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="text-red-500 hover:text-red-600"
-                              onClick={() => setCompanyLogo("")}
-                            >
-                              Remove Logo
-                            </Button>
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Logo Section */}
+                      <div className="space-y-3">
+                        <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Company Logo</label>
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                          {companyLogo ? (
+                            <div className="w-28 h-20 border border-slate-200 dark:border-slate-700 rounded-lg p-2 flex items-center justify-center bg-slate-50 dark:bg-slate-800 shrink-0">
+                              <img
+                                src={companyLogo}
+                                alt="Company Logo"
+                                className="max-h-full max-w-full object-contain"
+                                onError={() => {
+                                  toast.error("Invalid or corrupted image file! Please choose a valid PNG or JPG image.");
+                                  setCompanyLogo("");
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <div className="w-28 h-20 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg flex items-center justify-center text-xs text-muted-foreground bg-slate-50 dark:bg-slate-800 shrink-0">
+                              No Logo
+                            </div>
                           )}
+                          <div className="space-y-2">
+                            <input
+                              type="file"
+                              accept="image/png, image/jpeg, image/webp"
+                              id="company-logo-file-input"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                if (!file.type.startsWith("image/") || file.type.includes("pdf")) {
+                                  toast.error("pls upload jpg or png");
+                                  return;
+                                }
+                                if (file.size > 2 * 1024 * 1024) {
+                                  toast.error("Logo image size 2MB se kam honi chahiye.");
+                                  return;
+                                }
+                                const reader = new FileReader();
+                                reader.onloadend = () => {
+                                  const resultStr = (reader.result as string) || "";
+                                  if (!resultStr.startsWith("data:image/")) {
+                                    toast.error("Invalid image format! Kripya PNG, JPG ya WEBP image choose karein.");
+                                    return;
+                                  }
+                                  setCompanyLogo(resultStr);
+                                };
+                                reader.readAsDataURL(file);
+                              }}
+                            />
+                            <div className="flex items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => document.getElementById("company-logo-file-input")?.click()}
+                              >
+                                Choose Image
+                              </Button>
+                              {companyLogo && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-red-500 hover:text-red-600"
+                                  onClick={() => setCompanyLogo("")}
+                                >
+                                  Remove Logo
+                                </Button>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500">Formats: PNG, JPG (Max: 2MB)</p>
+                          </div>
                         </div>
-                        <p className="text-xs text-slate-500">Formats: PNG, JPG, WEBP (Max: 2MB)</p>
+                      </div>
+
+                      {/* Signature Section */}
+                      <div className="space-y-3">
+                        <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Authorized Signature / Stamp</label>
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                          {letterSignature ? (
+                            <div className="w-28 h-20 border border-slate-200 dark:border-slate-700 rounded-lg p-2 flex items-center justify-center bg-slate-50 dark:bg-slate-800 shrink-0">
+                              <img
+                                src={letterSignature}
+                                alt="Authorized Signature"
+                                className="max-h-full max-w-full object-contain"
+                                onError={() => {
+                                  toast.error("Invalid or corrupted image file! Please choose a valid PNG or JPG image.");
+                                  setLetterSignature("");
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <div className="w-28 h-20 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg flex items-center justify-center text-xs text-muted-foreground bg-slate-50 dark:bg-slate-800 shrink-0">
+                              No Signature
+                            </div>
+                          )}
+                          <div className="space-y-2">
+                            <input
+                              type="file"
+                              accept="image/png, image/jpeg, image/webp"
+                              id="company-signature-file-input"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                if (!file.type.startsWith("image/") || file.type.includes("pdf")) {
+                                  toast.error("pls upload jpg or png");
+                                  return;
+                                }
+                                if (file.size > 2 * 1024 * 1024) {
+                                  toast.error("Signature image size 2MB se kam honi chahiye.");
+                                  return;
+                                }
+                                const reader = new FileReader();
+                                reader.onloadend = () => {
+                                  const resultStr = (reader.result as string) || "";
+                                  if (!resultStr.startsWith("data:image/")) {
+                                    toast.error("Invalid image format! Kripya PNG, JPG ya WEBP image choose karein.");
+                                    return;
+                                  }
+                                  setLetterSignature(resultStr);
+                                };
+                                reader.readAsDataURL(file);
+                              }}
+                            />
+                            <div className="flex items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => document.getElementById("company-signature-file-input")?.click()}
+                              >
+                                Choose Signature
+                              </Button>
+                              {letterSignature && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-red-500 hover:text-red-600"
+                                  onClick={() => setLetterSignature("")}
+                                >
+                                  Remove Signature
+                                </Button>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500">Formats: PNG, JPG (Max: 2MB)</p>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
@@ -577,8 +661,8 @@ const Settings = () => {
                         onClick={async () => {
                           setIsLogoSaving(true);
                           try {
-                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo, letterFooter });
-                            toast.success("Company logo & letterhead address saved successfully ✓");
+                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo, letterSignature, letterFooter });
+                            toast.success("Settings saved successfully ✓");
                           } catch (error: unknown) {
                             const err = error as { response?: { data?: { message?: string } } };
                             toast.error(err.response?.data?.message || "Failed to save company settings");

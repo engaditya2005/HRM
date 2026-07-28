@@ -45,6 +45,7 @@ export const OfferLetterModal = ({
   const [useCustomJoining, setUseCustomJoining] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [companyLogo, setCompanyLogo] = useState<string>("");
+  const [companySignature, setCompanySignature] = useState<string>("");
   const [letterFooter, setLetterFooter] = useState<string>("");
 
   // Clean HTML helper for saving
@@ -72,8 +73,10 @@ export const OfferLetterModal = ({
         const res = await api.get("/tenants/self");
         const companyData = res.data?.data;
         const logo = companyData?.logo || companyData?.logoUrl || companyData?.tenant?.logo || "";
+        const signature = companyData?.letterSignature || companyData?.tenant?.letterSignature || "";
         const footerText = companyData?.letterFooter || companyData?.tenant?.letterFooter || "";
         if (logo) setCompanyLogo(logo);
+        if (signature) setCompanySignature(signature);
         if (footerText) setLetterFooter(footerText);
       } catch {
         // ignore
@@ -385,6 +388,7 @@ export const OfferLetterModal = ({
   });
 
   const resolvedCompanyLogo = companyLogo || (typeof emp?.company === "object" && ((emp.company as any)?.logo || (emp.company as any)?.logoUrl)) || "";
+  const resolvedCompanySignature = companySignature || (typeof emp?.company === "object" && (emp.company as any)?.letterSignature) || "";
   const resolvedLetterFooter = letterFooter || (typeof emp?.company === "object" && (emp.company as any)?.letterFooter) || "";
 
   const resolvedTerms = fields.terms.map((t) =>
@@ -717,7 +721,16 @@ export const OfferLetterModal = ({
 
                 <div className="signatory-and-footer mt-auto pt-12 mb-6 break-inside-avoid page-break-inside-avoid">
                   <div className="mb-4">
-                    <div className="text-center w-36">
+                    <div className="text-center w-36 relative">
+                      {resolvedCompanySignature && (
+                        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-1 print:block">
+                          <img
+                            src={resolvedCompanySignature}
+                            alt="Signature"
+                            className="h-10 w-auto object-contain pointer-events-none select-none max-w-[120px]"
+                          />
+                        </div>
+                      )}
                       <div className="border-b border-slate-600 w-36 mb-1"></div>
                       <div className="text-xs text-slate-500">Authorized Signatory</div>
                       <div className="text-xs font-semibold">{fields.companyName}</div>
@@ -937,7 +950,16 @@ export const OfferLetterModal = ({
 
                 <div className="signatory-and-footer mt-auto pt-12 mb-6 break-inside-avoid page-break-inside-avoid">
                   <div className="mb-4">
-                    <div className="text-center w-36">
+                    <div className="text-center w-36 relative">
+                      {resolvedCompanySignature && (
+                        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-1 print:block">
+                          <img
+                            src={resolvedCompanySignature}
+                            alt="Signature"
+                            className="h-10 w-auto object-contain pointer-events-none select-none max-w-[120px]"
+                          />
+                        </div>
+                      )}
                       <div className="border-b border-slate-600 w-36 mb-1"></div>
                       <div className="text-xs text-slate-500">Authorized Signatory</div>
                       <div className="text-xs font-semibold">{joinFields.companyName}</div>

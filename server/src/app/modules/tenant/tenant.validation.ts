@@ -100,6 +100,7 @@ export const TenantValidations = {
   updateTenantSelfValidationSchema: z.object({
     body: z.object({
       logo: z.string().optional(),
+      letterSignature: z.string().optional(),
       letterFooter: z.string().max(1000).optional(),
       letterPhone: z.string().max(20).optional(),
       letterEmail: z.string().max(200).optional(),
