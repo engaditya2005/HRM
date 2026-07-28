@@ -53,7 +53,7 @@ export const OfferLetterModal = ({
     const clone = container.cloneNode(true) as HTMLElement;
     clone.removeAttribute("contenteditable");
     clone.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
-    clone.querySelectorAll(".print\\:hidden, button, .signatory-and-footer").forEach((el) => el.remove());
+    clone.querySelectorAll(".print\\:hidden, button, .signatory-and-footer, .footer-address").forEach((el) => el.remove());
     clone.querySelectorAll(".ring-2, .border-dashed, .border-emerald-500, .border-blue-500, .ring-emerald-400, .ring-blue-400").forEach((el) => {
       el.classList.remove("ring-2", "border-dashed", "border-emerald-500", "border-blue-500", "ring-emerald-400", "ring-blue-400");
     });
@@ -720,7 +720,7 @@ export const OfferLetterModal = ({
                   </div>
                 </div>
 
-                {!useCustomOffer && resolvedLetterFooter && (
+                {resolvedLetterFooter && (
                   <div className="footer-address absolute bottom-0 left-0 right-0 text-center text-xs text-slate-500 font-medium tracking-wide px-6 sm:px-8 pb-3 break-inside-avoid page-break-inside-avoid">
                     <div className="border-t border-slate-300 pt-1.5 min-h-[20px] outline-none">
                       <div className="mb-0.5">{resolvedLetterFooter}</div>
@@ -940,7 +940,7 @@ export const OfferLetterModal = ({
                   </div>
                 </div>
 
-                {!useCustomJoining && resolvedLetterFooter && (
+                {resolvedLetterFooter && (
                   <div className="footer-address absolute bottom-0 left-0 right-0 text-center text-xs text-slate-500 font-medium tracking-wide px-6 sm:px-8 pb-3 break-inside-avoid page-break-inside-avoid">
                     <div className="border-t border-slate-300 pt-1.5 min-h-[20px] outline-none">
                       <div className="mb-0.5">{resolvedLetterFooter}</div>
