@@ -15,6 +15,9 @@ export interface ITenant extends Document {
   pincode?: string;
   logo?: string;
   letterFooter?: string;
+  letterPhone?: string;
+  letterEmail?: string;
+  letterCIN?: string;
   website?: string;
   gstNumber?: string;
   panNumber?: string;
@@ -91,6 +94,18 @@ const tenantSchema = new Schema<ITenant>(
       type: String,
     },
     letterFooter: {
+      type: String,
+      trim: true,
+    },
+    letterPhone: {
+      type: String,
+      trim: true,
+    },
+    letterEmail: {
+      type: String,
+      trim: true,
+    },
+    letterCIN: {
       type: String,
       trim: true,
     },

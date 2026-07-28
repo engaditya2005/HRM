@@ -290,6 +290,9 @@ export class TenantService {
       UpdateTenantPayload,
       | "logo"
       | "letterFooter"
+      | "letterPhone"
+      | "letterEmail"
+      | "letterCIN"
       | "address"
       | "latitude"
       | "longitude"

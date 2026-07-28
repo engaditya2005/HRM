@@ -103,6 +103,9 @@ const Settings = () => {
   /* company logo & letter footer */
   const [companyLogo, setCompanyLogo] = useState('');
   const [letterFooter, setLetterFooter] = useState('');
+  const [letterPhone, setLetterPhone] = useState('');
+  const [letterEmail, setLetterEmail] = useState('');
+  const [letterCIN, setLetterCIN] = useState('');
   const [isLogoSaving, setIsLogoSaving] = useState(false);
 
   /* company location */
@@ -175,6 +178,9 @@ const Settings = () => {
 
         setCompanyLogo(company?.logo || company?.logoUrl || '');
         setLetterFooter(company?.letterFooter || '');
+        setLetterPhone(company?.letterPhone || '');
+        setLetterEmail(company?.letterEmail || '');
+        setLetterCIN(company?.letterCIN || '');
         setCompanyAddress(company?.address || '');
         setCompanyRadius(company?.radius || 10);
         setIsOvertimeEnabled(company?.isOvertimeEnabled ?? false);
@@ -565,11 +571,45 @@ const Settings = () => {
                       <label className="text-sm font-medium">Company Letterhead Address / Footer</label>
                       <Input
                         type="text"
-                        placeholder="Enter your company's letterhead address / footer here"
+                        placeholder="Enter your company's registered address here"
                         value={letterFooter}
                         onChange={(e) => setLetterFooter(e.target.value)}
                       />
-                      <p className="text-xs text-slate-500">This address will be printed at the bottom of Offer Letters and Joining Letters.</p>
+                      <p className="text-xs text-slate-500">This address will appear above the divider line at the bottom of Offer & Joining Letters.</p>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                      <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Letterhead Footer Details (appear below divider line)</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-xs text-slate-500">CIN Number</label>
+                          <Input
+                            type="text"
+                            placeholder="e.g. U70109DL2011PTC219519"
+                            value={letterCIN}
+                            onChange={(e) => setLetterCIN(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs text-slate-500">Email (for letter footer)</label>
+                          <Input
+                            type="text"
+                            placeholder="e.g. info@company.com"
+                            value={letterEmail}
+                            onChange={(e) => setLetterEmail(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs text-slate-500">Phone Number (for letter footer)</label>
+                          <Input
+                            type="text"
+                            placeholder="e.g. 9560727228"
+                            value={letterPhone}
+                            onChange={(e) => setLetterPhone(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-500">These will appear below the divider line in the letterhead footer (after the address).</p>
                     </div>
 
                     <div className="flex justify-end pt-2">
@@ -577,7 +617,7 @@ const Settings = () => {
                         onClick={async () => {
                           setIsLogoSaving(true);
                           try {
-                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo, letterFooter });
+                            await api.put(API_ROUTES.TENANTS.SELF, { logo: companyLogo, letterFooter, letterPhone, letterEmail, letterCIN });
                             toast.success("Company logo & letterhead address saved successfully ✓");
                           } catch (error: unknown) {
                             const err = error as { response?: { data?: { message?: string } } };

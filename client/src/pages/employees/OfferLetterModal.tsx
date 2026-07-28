@@ -46,6 +46,9 @@ export const OfferLetterModal = ({
   const [isSaving, setIsSaving] = useState(false);
   const [companyLogo, setCompanyLogo] = useState<string>("");
   const [letterFooter, setLetterFooter] = useState<string>("");
+  const [letterPhone, setLetterPhone] = useState<string>("");
+  const [letterEmail, setLetterEmail] = useState<string>("");
+  const [letterCIN, setLetterCIN] = useState<string>("");
 
   // Clean HTML helper for saving
   const getCleanHTML = (container: HTMLElement | null) => {
@@ -53,7 +56,7 @@ export const OfferLetterModal = ({
     const clone = container.cloneNode(true) as HTMLElement;
     clone.removeAttribute("contenteditable");
     clone.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
-    clone.querySelectorAll(".print\\:hidden, button").forEach((el) => el.remove());
+    clone.querySelectorAll(".print\\:hidden, button, .footer-address, .signatory-and-footer").forEach((el) => el.remove());
     clone.querySelectorAll(".ring-2, .border-dashed, .border-emerald-500, .border-blue-500, .ring-emerald-400, .ring-blue-400").forEach((el) => {
       el.classList.remove("ring-2", "border-dashed", "border-emerald-500", "border-blue-500", "ring-emerald-400", "ring-blue-400");
     });
@@ -68,8 +71,14 @@ export const OfferLetterModal = ({
         const companyData = res.data?.data;
         const logo = companyData?.logo || companyData?.logoUrl || companyData?.tenant?.logo || "";
         const footerText = companyData?.letterFooter || companyData?.tenant?.letterFooter || "";
+        const phone = companyData?.letterPhone || companyData?.tenant?.letterPhone || "";
+        const email = companyData?.letterEmail || companyData?.tenant?.letterEmail || "";
+        const cin = companyData?.letterCIN || companyData?.tenant?.letterCIN || "";
         if (logo) setCompanyLogo(logo);
         if (footerText) setLetterFooter(footerText);
+        if (phone) setLetterPhone(phone);
+        if (email) setLetterEmail(email);
+        if (cin) setLetterCIN(cin);
       } catch {
         // ignore
       }
@@ -381,6 +390,9 @@ export const OfferLetterModal = ({
 
   const resolvedCompanyLogo = companyLogo || (typeof emp?.company === "object" && ((emp.company as any)?.logo || (emp.company as any)?.logoUrl)) || "";
   const resolvedLetterFooter = letterFooter || (typeof emp?.company === "object" && (emp.company as any)?.letterFooter) || "";
+  const resolvedLetterPhone = letterPhone || (typeof emp?.company === "object" && (emp.company as any)?.letterPhone) || "";
+  const resolvedLetterEmail = letterEmail || (typeof emp?.company === "object" && (emp.company as any)?.letterEmail) || "";
+  const resolvedLetterCIN = letterCIN || (typeof emp?.company === "object" && (emp.company as any)?.letterCIN) || "";
 
   const resolvedTerms = fields.terms.map((t) =>
     t
@@ -397,10 +409,11 @@ export const OfferLetterModal = ({
       <script src="https://cdn.tailwindcss.com"></script>
       <style>
         @media print {
-          html, body { height: 100%; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          @page { size: A4; margin: 8mm 12mm; }
-          .page { position: relative !important; min-height: 275mm !important; height: 100% !important; padding-bottom: 25mm !important; box-sizing: border-box !important; }
-          .footer-address { position: absolute !important; bottom: 2mm !important; left: 0 !important; right: 0 !important; width: 100% !important; margin-top: 0 !important; }
+          html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          @page { size: A4; margin: 10mm 14mm; }
+          .page { display: flex !important; flex-direction: column !important; justify-content: space-between !important; min-height: 270mm !important; box-sizing: border-box !important; }
+          .footer-address { margin-top: auto !important; padding-top: 8px !important; border-top: 1px solid #cbd5e1 !important; page-break-inside: avoid !important; break-inside: avoid !important; }
+          .break-inside-avoid { page-break-inside: avoid !important; break-inside: avoid !important; }
         }
         body { font-family: 'Times New Roman', Times, serif; background: white; color: #0f172a; font-size: 12pt; }
         .page { width: 210mm; min-height: 270mm; margin: 0 auto; padding: 15mm 18mm; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
@@ -434,6 +447,9 @@ export const OfferLetterModal = ({
     const html = joiningPrintRef.current?.innerHTML;
     if (html) buildPrintWindow(html, `Joining Letter - ${joinFields.fullName}`);
   };
+
+
+
 
   // ─── Editable field helpers ───────────────────────────────────────────────
   const EF = ({
@@ -603,119 +619,133 @@ export const OfferLetterModal = ({
                 ref={offerPrintRef}
                 contentEditable={editMode}
                 suppressContentEditableWarning={true}
-                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col justify-between min-h-[750px] ${
-                  editMode ? "border-blue-500 ring-2 ring-blue-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
-                }`}
+                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col justify-between min-h-[750px] ${editMode ? "border-blue-500 ring-2 ring-blue-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
+                  }`}
                 style={{ fontFamily: "'Times New Roman', Times, serif", lineHeight: "1.5" }}
               >
-                {useCustomOffer && customOfferLetterText ? (
-                  <div className="w-full flex-1 flex flex-col justify-between" dangerouslySetInnerHTML={{ __html: customOfferLetterText }} />
-                ) : (
-                  <>
-                    <div className="flex-1">
-                      {/* Header */}
-                      <div className="flex justify-between items-end border-b-2 border-blue-900 pb-3 mb-4">
-                        <div>
-                          {resolvedCompanyLogo && (
-                            <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
-                          )}
-                          <div className="text-xl font-bold text-blue-900 tracking-wide">
-                            <EF field="companyName" className="font-bold text-blue-900 text-xl" />
+                <div className="flex-1 flex flex-col justify-between">
+                  {useCustomOffer && customOfferLetterText ? (
+                    <div className="w-full flex-1 flex flex-col justify-between" dangerouslySetInnerHTML={{ __html: customOfferLetterText }} />
+                  ) : (
+                    <>
+                      <div className="flex-1">
+                        {/* Header */}
+                        <div className="flex justify-between items-end border-b-2 border-blue-900 pb-3 mb-4">
+                          <div>
+                            {resolvedCompanyLogo && (
+                              <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
+                            )}
+                            <div className="text-xl font-bold text-blue-900 tracking-wide">
+                              <EF field="companyName" className="font-bold text-blue-900 text-xl" />
+                            </div>
+                          </div>
+                          <div className="text-right text-xs text-slate-600">
+                            <div>Date: {today}</div>
+                            <div className="mt-1">Ref: OL/{emp.employeeId || "——"}/{new Date().getFullYear()}</div>
                           </div>
                         </div>
-                        <div className="text-right text-xs text-slate-600">
-                          <div>Date: {today}</div>
-                          <div className="mt-1">Ref: OL/{emp.employeeId || "——"}/{new Date().getFullYear()}</div>
+
+                        <h2 className="text-center text-blue-900 font-bold text-base underline tracking-wider mb-4">
+                          OFFER OF EMPLOYMENT
+                        </h2>
+
+                        <p className="mb-2">Dear <strong><EF field="fullName" className="font-bold" /></strong>,</p>
+                        <p className="mb-2">
+                          <EF field="greetingLine" className="inline" />{" "}
+                          <strong><EF field="companyName" className="font-bold inline" /></strong>.{" "}
+                          After careful consideration of your qualifications and experience, we are confident that you will be a valuable addition to our team.
+                        </p>
+
+                        <table className="w-full border-collapse my-3 text-sm">
+                          <tbody>
+                            {[
+                              ["Full Name", "fullName"],
+                              ["Designation / Position", "designation"],
+                              ["Department", "department"],
+                              ["Date of Joining", "joiningDate"],
+                              ["Email", "email"],
+                              ["CTC (Annual)", "ctc"],
+                              ["Employment Type", "employmentType"],
+                              ["Probation Period", "probationPeriod"],
+                            ]
+                              .filter(([, k]) => {
+                                if (k === "ctc" && !fields.ctc) return false;
+                                if (k === "probationPeriod" && !fields.probationPeriod) return false;
+                                return true;
+                              })
+                              .map(([label, k]) => (
+                                <tr key={label}>
+                                  <td className="border border-slate-300 px-3 py-1.5 font-semibold bg-blue-50 text-blue-900 w-2/5">{label}</td>
+                                  <td className="border border-slate-300 px-3 py-1.5">
+                                    <div className="flex justify-between items-center">
+                                      <EF field={k} className="w-full" />
+                                      {editMode && (
+                                        <button
+                                          type="button"
+                                          contentEditable={false}
+                                          onClick={(e) => {
+                                            const tr = (e.currentTarget as HTMLElement).closest("tr");
+                                            if (tr) tr.remove();
+                                          }}
+                                          className="ml-2 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded px-1.5 py-0.5 text-xs font-bold print:hidden cursor-pointer select-none"
+                                          title="Delete box/row"
+                                        >
+                                          ✕
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+
+                        <div className="font-bold text-blue-900 uppercase text-xs tracking-wider mt-3 mb-1.5">
+                          Terms & Conditions
                         </div>
+                        <ul className="list-disc ml-5 space-y-1 text-sm">
+                          {fields.probationPeriod && (
+                            <li>{`The first ${fields.probationPeriod} shall be considered a probationary period, during which your performance will be reviewed.`}</li>
+                          )}
+                          {fields.terms.map((_, i) => (
+                            <li key={i}>{resolvedTerms[i]}</li>
+                          ))}
+                        </ul>
+
+                        <p className="mt-3 mb-3 text-sm">
+                          <EF field="closingLine" multiline className="w-full text-sm" />
+                        </p>
+
                       </div>
+                    </>
+                  )}
+                </div>
 
-                      <h2 className="text-center text-blue-900 font-bold text-base underline tracking-wider mb-4">
-                        OFFER OF EMPLOYMENT
-                      </h2>
-
-                      <p className="mb-2">Dear <strong><EF field="fullName" className="font-bold" /></strong>,</p>
-                      <p className="mb-2">
-                        <EF field="greetingLine" className="inline" />{" "}
-                        <strong><EF field="companyName" className="font-bold inline" /></strong>.{" "}
-                        After careful consideration of your qualifications and experience, we are confident that you will be a valuable addition to our team.
-                      </p>
-
-                      <table className="w-full border-collapse my-3 text-sm">
-                        <tbody>
-                          {[
-                            ["Full Name", "fullName"],
-                            ["Designation / Position", "designation"],
-                            ["Department", "department"],
-                            ["Date of Joining", "joiningDate"],
-                            ["Email", "email"],
-                            ["CTC (Annual)", "ctc"],
-                            ["Employment Type", "employmentType"],
-                            ["Probation Period", "probationPeriod"],
-                          ]
-                            .filter(([, k]) => {
-                              if (k === "ctc" && !fields.ctc) return false;
-                              if (k === "probationPeriod" && !fields.probationPeriod) return false;
-                              return true;
-                            })
-                            .map(([label, k]) => (
-                              <tr key={label}>
-                                <td className="border border-slate-300 px-3 py-1.5 font-semibold bg-blue-50 text-blue-900 w-2/5">{label}</td>
-                                <td className="border border-slate-300 px-3 py-1.5">
-                                  <div className="flex justify-between items-center">
-                                    <EF field={k} className="w-full" />
-                                    {editMode && (
-                                      <button
-                                        type="button"
-                                        contentEditable={false}
-                                        onClick={(e) => {
-                                          const tr = (e.currentTarget as HTMLElement).closest("tr");
-                                          if (tr) tr.remove();
-                                        }}
-                                        className="ml-2 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded px-1.5 py-0.5 text-xs font-bold print:hidden cursor-pointer select-none"
-                                        title="Delete box/row"
-                                      >
-                                        ✕
-                                      </button>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-
-                      <div className="font-bold text-blue-900 uppercase text-xs tracking-wider mt-3 mb-1.5">
-                        Terms & Conditions
-                      </div>
-                      <ul className="list-disc ml-5 space-y-1 text-sm">
-                        {fields.probationPeriod && (
-                          <li>{`The first ${fields.probationPeriod} shall be considered a probationary period, during which your performance will be reviewed.`}</li>
-                        )}
-                        {fields.terms.map((_, i) => (
-                          <li key={i}>{resolvedTerms[i]}</li>
-                        ))}
-                      </ul>
-
-                      <p className="mt-3 mb-3 text-sm">
-                        <EF field="closingLine" multiline className="w-full text-sm" />
-                      </p>
-
-                      <div className="mt-28">
-                        <div className="text-center w-36">
-                          <div className="border-b border-slate-600 w-36 mb-1"></div>
-                          <div className="text-xs text-slate-500">Authorized Signatory</div>
-                          <div className="text-xs font-semibold">{fields.companyName}</div>
-                        </div>
-                      </div>
+                <div className="signatory-and-footer mt-auto pt-6 break-inside-avoid page-break-inside-avoid">
+                  <div className="mb-4">
+                    <div className="text-center w-36">
+                      <div className="border-b border-slate-600 w-36 mb-1"></div>
+                      <div className="text-xs text-slate-500">Authorized Signatory</div>
+                      <div className="text-xs font-semibold">{fields.companyName}</div>
                     </div>
+                  </div>
 
-                    {resolvedLetterFooter && (
-                      <div className="footer-address mt-8 pt-3 border-t border-slate-200 text-center text-xs text-slate-500 font-medium tracking-wide">
-                        {resolvedLetterFooter}
-                      </div>
-                    )}
-                  </>
-                )}
+                {(resolvedLetterFooter || resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
+                    <div className="footer-address text-center text-xs text-slate-500 font-medium tracking-wide">
+                      {resolvedLetterFooter && (
+                        <div className="mb-1">{resolvedLetterFooter}</div>
+                      )}
+                      {(resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
+                        <div className="pt-2 border-t border-slate-200 mt-0.5">
+                          {[resolvedLetterCIN && `CIN: ${resolvedLetterCIN}`, resolvedLetterEmail && `Email: ${resolvedLetterEmail}`, resolvedLetterPhone && `Ph No. ${resolvedLetterPhone}`].filter(Boolean).join("  ·  ")}
+                        </div>
+                      )}
+                      {!resolvedLetterCIN && !resolvedLetterEmail && !resolvedLetterPhone && resolvedLetterFooter && (
+                        <div className="pt-0 border-t border-slate-200" />
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -819,116 +849,130 @@ export const OfferLetterModal = ({
                 ref={joiningPrintRef}
                 contentEditable={joinEditMode}
                 suppressContentEditableWarning={true}
-                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col justify-between min-h-[750px] ${
-                  joinEditMode ? "border-emerald-500 ring-2 ring-emerald-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
-                }`}
+                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col justify-between min-h-[750px] ${joinEditMode ? "border-emerald-500 ring-2 ring-emerald-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
+                  }`}
                 style={{ fontFamily: "'Times New Roman', Times, serif", lineHeight: "1.5" }}
               >
-                {useCustomJoining && customJoiningLetterText ? (
-                  <div className="w-full flex-1 flex flex-col justify-between" dangerouslySetInnerHTML={{ __html: customJoiningLetterText }} />
-                ) : (
-                  <>
-                    <div className="flex-1">
-                      {/* Header */}
-                      <div className="flex justify-between items-end border-b-2 border-emerald-800 pb-3 mb-4">
-                        <div>
-                          {resolvedCompanyLogo && (
-                            <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
-                          )}
-                          <div className="text-xl font-bold text-emerald-900 tracking-wide">
-                            <EF field="companyName" isJoin className="font-bold text-emerald-900 text-xl" />
+                <div className="flex-1 flex flex-col justify-between">
+                  {useCustomJoining && customJoiningLetterText ? (
+                    <div className="w-full flex-1 flex flex-col justify-between" dangerouslySetInnerHTML={{ __html: customJoiningLetterText }} />
+                  ) : (
+                    <>
+                      <div className="flex-1">
+                        {/* Header */}
+                        <div className="flex justify-between items-end border-b-2 border-emerald-800 pb-3 mb-4">
+                          <div>
+                            {resolvedCompanyLogo && (
+                              <img src={resolvedCompanyLogo} alt="Company Logo" className="h-24 max-h-28 max-w-[260px] w-auto mb-2 object-contain" />
+                            )}
+                            <div className="text-xl font-bold text-emerald-900 tracking-wide">
+                              <EF field="companyName" isJoin className="font-bold text-emerald-900 text-xl" />
+                            </div>
+                          </div>
+                          <div className="text-right text-xs text-slate-600">
+                            <div>Date: {today}</div>
+                            <div className="mt-1">Ref: JL/{emp.employeeId || "——"}/{new Date().getFullYear()}</div>
                           </div>
                         </div>
-                        <div className="text-right text-xs text-slate-600">
-                          <div>Date: {today}</div>
-                          <div className="mt-1">Ref: JL/{emp.employeeId || "——"}/{new Date().getFullYear()}</div>
+
+                        <h2 className="text-center text-emerald-900 font-bold text-base underline tracking-wider mb-4">
+                          JOINING LETTER
+                        </h2>
+
+                        <p className="mb-2">Dear <strong><EF field="fullName" isJoin className="font-bold" /></strong>,</p>
+                        <p className="mb-2">
+                          <EF field="greetingLine" isJoin className="inline" />
+                        </p>
+
+                        <table className="w-full border-collapse my-3 text-sm">
+                          <tbody>
+                            {[
+                              ["Full Name", "fullName"],
+                              ["Designation / Position", "designation"],
+                              ["Department", "department"],
+                              ["Date of Joining", "joiningDate"],
+                              ["Email", "email"],
+                              ["CTC (Annual)", "ctc"],
+                              ["Employment Type", "employmentType"],
+                              ["Reporting Manager", "reportingManager"],
+                              ["Work Location", "workLocation"],
+                            ]
+                              .filter(([, k]) => {
+                                if (k === "ctc" && !joinFields.ctc) return false;
+                                if (k === "reportingManager" && !joinFields.reportingManager) return false;
+                                if (k === "workLocation" && !joinFields.workLocation) return false;
+                                return true;
+                              })
+                              .map(([label, k]) => (
+                                <tr key={label}>
+                                  <td className="border border-slate-300 px-3 py-1.5 font-semibold bg-emerald-50 text-emerald-900 w-2/5">{label}</td>
+                                  <td className="border border-slate-300 px-3 py-1.5">
+                                    <div className="flex justify-between items-center">
+                                      <EF field={k} isJoin className="w-full" />
+                                      {joinEditMode && (
+                                        <button
+                                          type="button"
+                                          contentEditable={false}
+                                          onClick={(e) => {
+                                            const tr = (e.currentTarget as HTMLElement).closest("tr");
+                                            if (tr) tr.remove();
+                                          }}
+                                          className="ml-2 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded px-1.5 py-0.5 text-xs font-bold print:hidden cursor-pointer select-none"
+                                          title="Delete box/row"
+                                        >
+                                          ✕
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+
+                        <div className="font-bold text-emerald-900 uppercase text-xs tracking-wider mt-3 mb-1.5">
+                          Terms & Conditions
                         </div>
+                        <ul className="list-disc ml-5 space-y-1 text-sm">
+                          {joinFields.terms.map((term, i) => (
+                            <li key={i}>{term}</li>
+                          ))}
+                        </ul>
+
+                        <p className="mt-3 mb-3 text-sm">
+                          <EF field="closingLine" isJoin multiline className="w-full text-sm" />
+                        </p>
+
                       </div>
+                    </>
+                  )}
+                </div>
 
-                      <h2 className="text-center text-emerald-900 font-bold text-base underline tracking-wider mb-4">
-                        JOINING LETTER
-                      </h2>
-
-                      <p className="mb-2">Dear <strong><EF field="fullName" isJoin className="font-bold" /></strong>,</p>
-                      <p className="mb-2">
-                        <EF field="greetingLine" isJoin className="inline" />
-                      </p>
-
-                      <table className="w-full border-collapse my-3 text-sm">
-                        <tbody>
-                          {[
-                            ["Full Name", "fullName"],
-                            ["Designation / Position", "designation"],
-                            ["Department", "department"],
-                            ["Date of Joining", "joiningDate"],
-                            ["Email", "email"],
-                            ["CTC (Annual)", "ctc"],
-                            ["Employment Type", "employmentType"],
-                            ["Reporting Manager", "reportingManager"],
-                            ["Work Location", "workLocation"],
-                          ]
-                            .filter(([, k]) => {
-                              if (k === "ctc" && !joinFields.ctc) return false;
-                              if (k === "reportingManager" && !joinFields.reportingManager) return false;
-                              if (k === "workLocation" && !joinFields.workLocation) return false;
-                              return true;
-                            })
-                            .map(([label, k]) => (
-                              <tr key={label}>
-                                <td className="border border-slate-300 px-3 py-1.5 font-semibold bg-emerald-50 text-emerald-900 w-2/5">{label}</td>
-                                <td className="border border-slate-300 px-3 py-1.5">
-                                  <div className="flex justify-between items-center">
-                                    <EF field={k} isJoin className="w-full" />
-                                    {joinEditMode && (
-                                      <button
-                                        type="button"
-                                        contentEditable={false}
-                                        onClick={(e) => {
-                                          const tr = (e.currentTarget as HTMLElement).closest("tr");
-                                          if (tr) tr.remove();
-                                        }}
-                                        className="ml-2 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded px-1.5 py-0.5 text-xs font-bold print:hidden cursor-pointer select-none"
-                                        title="Delete box/row"
-                                      >
-                                        ✕
-                                      </button>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-
-                      <div className="font-bold text-emerald-900 uppercase text-xs tracking-wider mt-3 mb-1.5">
-                        Terms & Conditions
-                      </div>
-                      <ul className="list-disc ml-5 space-y-1 text-sm">
-                        {joinFields.terms.map((term, i) => (
-                          <li key={i}>{term}</li>
-                        ))}
-                      </ul>
-
-                      <p className="mt-3 mb-3 text-sm">
-                        <EF field="closingLine" isJoin multiline className="w-full text-sm" />
-                      </p>
-
-                      <div className="mt-28">
-                        <div className="text-center w-36">
-                          <div className="border-b border-slate-600 w-36 mb-1"></div>
-                          <div className="text-xs text-slate-500">Authorized Signatory</div>
-                          <div className="text-xs font-semibold">{joinFields.companyName}</div>
-                        </div>
-                      </div>
+                <div className="signatory-and-footer mt-auto pt-6 break-inside-avoid page-break-inside-avoid">
+                  <div className="mb-4">
+                    <div className="text-center w-36">
+                      <div className="border-b border-slate-600 w-36 mb-1"></div>
+                      <div className="text-xs text-slate-500">Authorized Signatory</div>
+                      <div className="text-xs font-semibold">{joinFields.companyName}</div>
                     </div>
+                  </div>
 
-                    {resolvedLetterFooter && (
-                      <div className="footer-address mt-8 pt-3 border-t border-slate-200 text-center text-xs text-slate-500 font-medium tracking-wide">
-                        {resolvedLetterFooter}
-                      </div>
-                    )}
-                  </>
-                )}
+                  {(resolvedLetterFooter || resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
+                    <div className="footer-address text-center text-xs text-slate-500 font-medium tracking-wide">
+                      {resolvedLetterFooter && (
+                        <div className="mb-1">{resolvedLetterFooter}</div>
+                      )}
+                      {(resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
+                        <div className="pt-2 border-t border-slate-200 mt-0.5">
+                          {[resolvedLetterCIN && `CIN: ${resolvedLetterCIN}`, resolvedLetterEmail && `Email: ${resolvedLetterEmail}`, resolvedLetterPhone && `Ph No. ${resolvedLetterPhone}`].filter(Boolean).join("  ·  ")}
+                        </div>
+                      )}
+                      {!resolvedLetterCIN && !resolvedLetterEmail && !resolvedLetterPhone && resolvedLetterFooter && (
+                        <div className="pt-0 border-t border-slate-200" />
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
