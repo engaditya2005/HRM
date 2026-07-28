@@ -722,8 +722,8 @@ export const OfferLetterModal = ({
 
                 {resolvedLetterFooter && (
                   <div className="footer-address absolute bottom-0 left-0 right-0 text-center text-xs text-slate-500 font-medium tracking-wide px-6 sm:px-8 pb-3 break-inside-avoid page-break-inside-avoid">
-                    <div className="mb-1">{resolvedLetterFooter}</div>
                     <div className="border-t border-slate-300 pt-1.5 min-h-[20px] outline-none">
+                      <div className="mb-0.5">{resolvedLetterFooter}</div>
                       {/* Type CIN, Email, Phone number here */}
                     </div>
                   </div>
@@ -942,8 +942,8 @@ export const OfferLetterModal = ({
 
                 {resolvedLetterFooter && (
                   <div className="footer-address absolute bottom-0 left-0 right-0 text-center text-xs text-slate-500 font-medium tracking-wide px-6 sm:px-8 pb-3 break-inside-avoid page-break-inside-avoid">
-                    <div className="mb-1">{resolvedLetterFooter}</div>
                     <div className="border-t border-slate-300 pt-1.5 min-h-[20px] outline-none">
+                      <div className="mb-0.5">{resolvedLetterFooter}</div>
                       {/* Type CIN, Email, Phone number here */}
                     </div>
                   </div>
