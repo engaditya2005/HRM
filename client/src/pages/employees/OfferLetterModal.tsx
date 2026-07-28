@@ -46,9 +46,6 @@ export const OfferLetterModal = ({
   const [isSaving, setIsSaving] = useState(false);
   const [companyLogo, setCompanyLogo] = useState<string>("");
   const [letterFooter, setLetterFooter] = useState<string>("");
-  const [letterPhone, setLetterPhone] = useState<string>("");
-  const [letterEmail, setLetterEmail] = useState<string>("");
-  const [letterCIN, setLetterCIN] = useState<string>("");
 
   // Clean HTML helper for saving
   const getCleanHTML = (container: HTMLElement | null) => {
@@ -56,7 +53,7 @@ export const OfferLetterModal = ({
     const clone = container.cloneNode(true) as HTMLElement;
     clone.removeAttribute("contenteditable");
     clone.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
-    clone.querySelectorAll(".print\\:hidden, button, .footer-address, .signatory-and-footer").forEach((el) => el.remove());
+    clone.querySelectorAll(".print\\:hidden, button, .signatory-and-footer, .footer-address").forEach((el) => el.remove());
     clone.querySelectorAll(".ring-2, .border-dashed, .border-emerald-500, .border-blue-500, .ring-emerald-400, .ring-blue-400").forEach((el) => {
       el.classList.remove("ring-2", "border-dashed", "border-emerald-500", "border-blue-500", "ring-emerald-400", "ring-blue-400");
     });
@@ -71,14 +68,8 @@ export const OfferLetterModal = ({
         const companyData = res.data?.data;
         const logo = companyData?.logo || companyData?.logoUrl || companyData?.tenant?.logo || "";
         const footerText = companyData?.letterFooter || companyData?.tenant?.letterFooter || "";
-        const phone = companyData?.letterPhone || companyData?.tenant?.letterPhone || "";
-        const email = companyData?.letterEmail || companyData?.tenant?.letterEmail || "";
-        const cin = companyData?.letterCIN || companyData?.tenant?.letterCIN || "";
         if (logo) setCompanyLogo(logo);
         if (footerText) setLetterFooter(footerText);
-        if (phone) setLetterPhone(phone);
-        if (email) setLetterEmail(email);
-        if (cin) setLetterCIN(cin);
       } catch {
         // ignore
       }
@@ -390,9 +381,6 @@ export const OfferLetterModal = ({
 
   const resolvedCompanyLogo = companyLogo || (typeof emp?.company === "object" && ((emp.company as any)?.logo || (emp.company as any)?.logoUrl)) || "";
   const resolvedLetterFooter = letterFooter || (typeof emp?.company === "object" && (emp.company as any)?.letterFooter) || "";
-  const resolvedLetterPhone = letterPhone || (typeof emp?.company === "object" && (emp.company as any)?.letterPhone) || "";
-  const resolvedLetterEmail = letterEmail || (typeof emp?.company === "object" && (emp.company as any)?.letterEmail) || "";
-  const resolvedLetterCIN = letterCIN || (typeof emp?.company === "object" && (emp.company as any)?.letterCIN) || "";
 
   const resolvedTerms = fields.terms.map((t) =>
     t
@@ -410,13 +398,14 @@ export const OfferLetterModal = ({
       <style>
         @media print {
           html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          @page { size: A4; margin: 10mm 14mm; }
-          .page { display: flex !important; flex-direction: column !important; justify-content: space-between !important; min-height: 270mm !important; box-sizing: border-box !important; }
-          .footer-address { margin-top: auto !important; padding-top: 8px !important; border-top: 1px solid #cbd5e1 !important; page-break-inside: avoid !important; break-inside: avoid !important; }
-          .break-inside-avoid { page-break-inside: avoid !important; break-inside: avoid !important; }
+          @page { size: A4; margin: 10mm 14mm 15mm 14mm; margin-top: 10mm; }
+          @page { @top-left { content: ""; } @top-right { content: ""; } }
+          .page { display: flex !important; flex-direction: column !important; min-height: 260mm !important; box-sizing: border-box !important; position: relative !important; padding-bottom: 25mm !important; }
+          .footer-address { position: fixed !important; bottom: 8mm !important; left: 14mm !important; right: 14mm !important; width: auto !important; page-break-inside: avoid !important; break-inside: avoid !important; text-align: center !important; }
+          .signatory-and-footer { margin-top: auto !important; page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 25mm !important; }
         }
         body { font-family: 'Times New Roman', Times, serif; background: white; color: #0f172a; font-size: 12pt; }
-        .page { width: 210mm; min-height: 270mm; margin: 0 auto; padding: 15mm 18mm; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+        .page { width: 210mm; min-height: 270mm; margin: 0 auto; padding: 15mm 18mm 22mm 18mm; box-sizing: border-box; display: flex; flex-direction: column; position: relative; }
         img { max-height: 105px; max-width: 260px; width: auto; height: auto; object-fit: contain; margin-bottom: 6px; display: block; }
         table { width: 100% !important; border-collapse: collapse !important; margin: 12px 0 !important; }
         td, th { border: 1px solid #cbd5e1 !important; padding: 6px 12px !important; font-size: 11pt !important; }
@@ -619,7 +608,7 @@ export const OfferLetterModal = ({
                 ref={offerPrintRef}
                 contentEditable={editMode}
                 suppressContentEditableWarning={true}
-                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col justify-between min-h-[750px] ${editMode ? "border-blue-500 ring-2 ring-blue-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
+                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col min-h-[750px] relative pb-24 ${editMode ? "border-blue-500 ring-2 ring-blue-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
                   }`}
                 style={{ fontFamily: "'Times New Roman', Times, serif", lineHeight: "1.5" }}
               >
@@ -721,7 +710,7 @@ export const OfferLetterModal = ({
                   )}
                 </div>
 
-                <div className="signatory-and-footer mt-auto pt-6 break-inside-avoid page-break-inside-avoid">
+                <div className="signatory-and-footer mt-auto pt-12 mb-6 break-inside-avoid page-break-inside-avoid">
                   <div className="mb-4">
                     <div className="text-center w-36">
                       <div className="border-b border-slate-600 w-36 mb-1"></div>
@@ -729,23 +718,16 @@ export const OfferLetterModal = ({
                       <div className="text-xs font-semibold">{fields.companyName}</div>
                     </div>
                   </div>
-
-                {(resolvedLetterFooter || resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
-                    <div className="footer-address text-center text-xs text-slate-500 font-medium tracking-wide">
-                      {resolvedLetterFooter && (
-                        <div className="mb-1">{resolvedLetterFooter}</div>
-                      )}
-                      {(resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
-                        <div className="pt-2 border-t border-slate-200 mt-0.5">
-                          {[resolvedLetterCIN && `CIN: ${resolvedLetterCIN}`, resolvedLetterEmail && `Email: ${resolvedLetterEmail}`, resolvedLetterPhone && `Ph No. ${resolvedLetterPhone}`].filter(Boolean).join("  ·  ")}
-                        </div>
-                      )}
-                      {!resolvedLetterCIN && !resolvedLetterEmail && !resolvedLetterPhone && resolvedLetterFooter && (
-                        <div className="pt-0 border-t border-slate-200" />
-                      )}
-                    </div>
-                  )}
                 </div>
+
+                {resolvedLetterFooter && (
+                  <div className="footer-address absolute bottom-0 left-0 right-0 text-center text-xs text-slate-500 font-medium tracking-wide px-6 sm:px-8 pb-3 break-inside-avoid page-break-inside-avoid">
+                    <div className="mb-1">{resolvedLetterFooter}</div>
+                    <div className="border-t border-slate-300 pt-1.5 min-h-[20px] outline-none">
+                      {/* Type CIN, Email, Phone number here */}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -849,7 +831,7 @@ export const OfferLetterModal = ({
                 ref={joiningPrintRef}
                 contentEditable={joinEditMode}
                 suppressContentEditableWarning={true}
-                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col justify-between min-h-[750px] ${joinEditMode ? "border-emerald-500 ring-2 ring-emerald-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
+                className={`max-w-4xl mx-auto border rounded-xl bg-white text-slate-900 p-6 sm:p-8 text-sm font-serif shadow-sm transition-all flex flex-col min-h-[750px] relative pb-24 ${joinEditMode ? "border-emerald-500 ring-2 ring-emerald-400 ring-dashed" : "border-slate-200 dark:border-slate-700"
                   }`}
                 style={{ fontFamily: "'Times New Roman', Times, serif", lineHeight: "1.5" }}
               >
@@ -948,7 +930,7 @@ export const OfferLetterModal = ({
                   )}
                 </div>
 
-                <div className="signatory-and-footer mt-auto pt-6 break-inside-avoid page-break-inside-avoid">
+                <div className="signatory-and-footer mt-auto pt-12 mb-6 break-inside-avoid page-break-inside-avoid">
                   <div className="mb-4">
                     <div className="text-center w-36">
                       <div className="border-b border-slate-600 w-36 mb-1"></div>
@@ -956,23 +938,16 @@ export const OfferLetterModal = ({
                       <div className="text-xs font-semibold">{joinFields.companyName}</div>
                     </div>
                   </div>
-
-                  {(resolvedLetterFooter || resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
-                    <div className="footer-address text-center text-xs text-slate-500 font-medium tracking-wide">
-                      {resolvedLetterFooter && (
-                        <div className="mb-1">{resolvedLetterFooter}</div>
-                      )}
-                      {(resolvedLetterCIN || resolvedLetterEmail || resolvedLetterPhone) && (
-                        <div className="pt-2 border-t border-slate-200 mt-0.5">
-                          {[resolvedLetterCIN && `CIN: ${resolvedLetterCIN}`, resolvedLetterEmail && `Email: ${resolvedLetterEmail}`, resolvedLetterPhone && `Ph No. ${resolvedLetterPhone}`].filter(Boolean).join("  ·  ")}
-                        </div>
-                      )}
-                      {!resolvedLetterCIN && !resolvedLetterEmail && !resolvedLetterPhone && resolvedLetterFooter && (
-                        <div className="pt-0 border-t border-slate-200" />
-                      )}
-                    </div>
-                  )}
                 </div>
+
+                {resolvedLetterFooter && (
+                  <div className="footer-address absolute bottom-0 left-0 right-0 text-center text-xs text-slate-500 font-medium tracking-wide px-6 sm:px-8 pb-3 break-inside-avoid page-break-inside-avoid">
+                    <div className="mb-1">{resolvedLetterFooter}</div>
+                    <div className="border-t border-slate-300 pt-1.5 min-h-[20px] outline-none">
+                      {/* Type CIN, Email, Phone number here */}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
