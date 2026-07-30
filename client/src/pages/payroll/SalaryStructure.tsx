@@ -14,6 +14,12 @@ const DEFAULT_FORM = {
   name: '', description: '',
   hraPercent: 6000, daPercent: 1500, specialAllowancePercent: 2250,
   conveyanceAllowance: 1600, medicalAllowance: 1250, otherAllowances: 0,
+  hraType: 'Flat' as 'Flat' | 'Percentage',
+  daType: 'Flat' as 'Flat' | 'Percentage',
+  specialAllowanceType: 'Flat' as 'Flat' | 'Percentage',
+  conveyanceAllowanceType: 'Flat' as 'Flat' | 'Percentage',
+  medicalAllowanceType: 'Flat' as 'Flat' | 'Percentage',
+  otherAllowancesType: 'Flat' as 'Flat' | 'Percentage',
   pfPercent: 12, esiPercent: 0.75, esiThreshold: 21000,
   professionalTax: 200, tds: 0,
   isDefault: false, isActive: true,
@@ -375,6 +381,12 @@ export default function SalaryStructurePage() {
       conveyanceAllowance: s.conveyanceAllowance,
       medicalAllowance: s.medicalAllowance,
       otherAllowances: s.otherAllowances,
+      hraType: s.hraType || 'Flat',
+      daType: s.daType || 'Flat',
+      specialAllowanceType: s.specialAllowanceType || 'Flat',
+      conveyanceAllowanceType: s.conveyanceAllowanceType || 'Flat',
+      medicalAllowanceType: s.medicalAllowanceType || 'Flat',
+      otherAllowancesType: s.otherAllowancesType || 'Flat',
       pfPercent: s.pfPercent,
       esiPercent: s.esiPercent,
       esiThreshold: s.esiThreshold,
@@ -463,16 +475,36 @@ export default function SalaryStructurePage() {
     } else {
       const s = structures.find(x => x._id === structId) || structures[0] || DEFAULT_FORM;
 
-      // Fixed values (HRA, DA, Special treated as fixed Rupees)
-      hra = s.hraPercent || 0;
-      da = s.daPercent || 0;
-      special = s.specialAllowancePercent || 0;
-      conveyance = s.conveyanceAllowance || 1600;
-      medical = s.medicalAllowance || 1250;
-      other = s.otherAllowances || 0;
+      const hraType = s.hraType || 'Flat';
+      const daType = s.daType || 'Flat';
+      const specialAllowanceType = s.specialAllowanceType || 'Flat';
+      const conveyanceAllowanceType = s.conveyanceAllowanceType || 'Flat';
+      const medicalAllowanceType = s.medicalAllowanceType || 'Flat';
+      const otherAllowancesType = s.otherAllowancesType || 'Flat';
 
-      const totalFixed = conveyance + medical + other + hra + da + special;
-      
+      const hraVal = s.hraPercent || 0;
+      const daVal = s.daPercent || 0;
+      const specialVal = s.specialAllowancePercent || 0;
+      const conveyanceVal = s.conveyanceAllowance || 1600;
+      const medicalVal = s.medicalAllowance || 1250;
+      const otherVal = s.otherAllowances || 0;
+
+      let pctFactor = 1;
+      if (hraType === 'Percentage') pctFactor += hraVal / 100;
+      if (daType === 'Percentage') pctFactor += daVal / 100;
+      if (specialAllowanceType === 'Percentage') pctFactor += specialVal / 100;
+      if (conveyanceAllowanceType === 'Percentage') pctFactor += conveyanceVal / 100;
+      if (medicalAllowanceType === 'Percentage') pctFactor += medicalVal / 100;
+      if (otherAllowancesType === 'Percentage') pctFactor += otherVal / 100;
+
+      let flatTotal = 0;
+      if (hraType !== 'Percentage') flatTotal += hraVal;
+      if (daType !== 'Percentage') flatTotal += daVal;
+      if (specialAllowanceType !== 'Percentage') flatTotal += specialVal;
+      if (conveyanceAllowanceType !== 'Percentage') flatTotal += conveyanceVal;
+      if (medicalAllowanceType !== 'Percentage') flatTotal += medicalVal;
+      if (otherAllowancesType !== 'Percentage') flatTotal += otherVal;
+
       // Incorporate ESI inclusion logic to utilize esiInc variable safely
       let estimatedESI = 0;
       if (employerESI === '3.25% Variable' && esiInc && monthlyCTC <= 21000) {
@@ -481,16 +513,16 @@ export default function SalaryStructurePage() {
 
       // Estimate basic salary factoring in employer PF and EDLI
       // Assume basic limit is 15000 for under-cap check
-      const basic_under = Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / (pfInc && employerPF === '12% Variable' ? 1.12 : (pfInc && employerPF === '₹1800 Limit' ? 1.12 : 1)));
+      const basic_under = Math.round((monthlyCTC - flatTotal - estimatedESI - employerLWFVal) / (pctFactor + (pfInc && employerPF === '12% Variable' ? 0.12 : (pfInc && employerPF === '₹1800 Limit' ? 0.12 : 0))));
       
       if (pfInc && employerPF === '₹1800 Limit' && basic_under > 15000) {
         let capPF = 1800;
         let capEDLI = 0;
         if (employerEDLI === '1% Variable') capEDLI = 150;
         else if (employerEDLI === '0.5% Variable') capEDLI = 75;
-        basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal - capPF - capEDLI)));
+        basic = Math.max(0, Math.round((monthlyCTC - flatTotal - estimatedESI - employerLWFVal - capPF - capEDLI) / pctFactor));
       } else {
-        let factor = 1;
+        let factor = pctFactor;
         if (pfInc) {
           if (employerPF === '12% Variable' || employerPF === '₹1800 Limit') {
             factor += 0.12;
@@ -501,8 +533,15 @@ export default function SalaryStructurePage() {
         } else if (employerEDLI === '0.5% Variable') {
           factor += 0.005;
         }
-        basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / factor));
+        basic = Math.max(0, Math.round((monthlyCTC - flatTotal - estimatedESI - employerLWFVal) / factor));
       }
+
+      hra = hraType === 'Percentage' ? Math.round(basic * hraVal / 100) : hraVal;
+      da = daType === 'Percentage' ? Math.round(basic * daVal / 100) : daVal;
+      special = specialAllowanceType === 'Percentage' ? Math.round(basic * specialVal / 100) : specialVal;
+      conveyance = conveyanceAllowanceType === 'Percentage' ? Math.round(basic * conveyanceVal / 100) : conveyanceVal;
+      medical = medicalAllowanceType === 'Percentage' ? Math.round(basic * medicalVal / 100) : medicalVal;
+      other = otherAllowancesType === 'Percentage' ? Math.round(basic * otherVal / 100) : otherVal;
       gross = basic + hra + da + conveyance + medical + other + special;
     }
     const employerPFVal = employerPF === '12% Variable'
@@ -1794,10 +1833,9 @@ export default function SalaryStructurePage() {
                     </div>
                   </div>
 
-                  {/* Quick Stats */}
                   <div className="px-5 pb-4 grid grid-cols-3 gap-3">
                     {[
-                      { label: 'HRA', value: `₹${s.hraPercent}` },
+                      { label: 'HRA', value: s.hraType === 'Percentage' ? `${s.hraPercent}%` : `₹${s.hraPercent}` },
                       { label: 'PF', value: `${s.pfPercent}%` },
                       { label: 'Prof. Tax', value: `₹${s.professionalTax}` },
                     ].map(item => (
@@ -1816,11 +1854,11 @@ export default function SalaryStructurePage() {
                           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Earnings</p>
                           <div className="space-y-1.5 text-sm">
                             {[
-                              ['HRA', `₹${s.hraPercent} fixed`],
-                              ['DA', `₹${s.daPercent} fixed`],
-                              ['Special', `₹${s.specialAllowancePercent} fixed`],
-                              ['Conveyance', `₹${s.conveyanceAllowance} fixed`],
-                              ['Medical', `₹${s.medicalAllowance} fixed`],
+                              ['HRA', s.hraType === 'Percentage' ? `${s.hraPercent}% of Basic` : `₹${s.hraPercent} fixed`],
+                              ['DA', s.daType === 'Percentage' ? `${s.daPercent}% of Basic` : `₹${s.daPercent} fixed`],
+                              ['Special', s.specialAllowanceType === 'Percentage' ? `${s.specialAllowancePercent}% of Basic` : `₹${s.specialAllowancePercent} fixed`],
+                              ['Conveyance', s.conveyanceAllowanceType === 'Percentage' ? `${s.conveyanceAllowance}% of Basic` : `₹${s.conveyanceAllowance} fixed`],
+                              ['Medical', s.medicalAllowanceType === 'Percentage' ? `${s.medicalAllowance}% of Basic` : `₹${s.medicalAllowance} fixed`],
                             ].map(([k, v]) => (
                               <div key={k} className="flex justify-between">
                                 <span className="text-muted-foreground">{k}</span>
@@ -2006,26 +2044,41 @@ export default function SalaryStructurePage() {
             <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
               <span className="w-2 h-2 bg-emerald-500 rounded-full" /> Earnings
             </p>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
               {[
-                { key: 'hraPercent', label: 'HRA ₹', hint: 'Fixed amount' },
-                { key: 'daPercent', label: 'DA ₹', hint: 'Fixed amount' },
-                { key: 'specialAllowancePercent', label: 'Special ₹', hint: 'Fixed amount' },
-                { key: 'conveyanceAllowance', label: 'Conveyance ₹', hint: 'Fixed amount' },
-                { key: 'medicalAllowance', label: 'Medical ₹', hint: 'Fixed amount' },
-                { key: 'otherAllowances', label: 'Other ₹', hint: 'Fixed amount' },
-              ].map(({ key, label, hint }) => (
-                <div key={key}>
-                  <Input
-                    type="number"
-                    label={label}
-                    value={(form as any)[key]}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setForm(f => ({ ...f, [key]: +e.target.value }))}
-                  />
-                  <p className="text-xs text-muted-foreground mt-0.5 ml-1">{hint}</p>
-                </div>
-              ))}
+                { key: 'hraPercent', typeKey: 'hraType', label: 'HRA' },
+                { key: 'daPercent', typeKey: 'daType', label: 'DA' },
+                { key: 'specialAllowancePercent', typeKey: 'specialAllowanceType', label: 'Special' },
+                { key: 'conveyanceAllowance', typeKey: 'conveyanceAllowanceType', label: 'Conveyance' },
+                { key: 'medicalAllowance', typeKey: 'medicalAllowanceType', label: 'Medical' },
+                { key: 'otherAllowances', typeKey: 'otherAllowancesType', label: 'Other' },
+              ].map(({ key, typeKey, label }) => {
+                const currentType = (form as any)[typeKey] || 'Flat';
+                const hint = currentType === 'Percentage' ? '% of Basic' : 'Fixed amount';
+                return (
+                  <div key={key} className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground ml-1">{label}</label>
+                    <div className="flex gap-1.5 items-center">
+                      <select
+                        value={currentType}
+                        onChange={(e) => setForm(f => ({ ...f, [typeKey]: e.target.value as 'Flat' | 'Percentage' }))}
+                        className="h-[38px] px-2 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-[76px] shrink-0 transition-all duration-200"
+                      >
+                        <option value="Flat">Flat</option>
+                        <option value="Percentage">%</option>
+                      </select>
+                      <Input
+                        type="number"
+                        value={(form as any)[key]}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                          setForm(f => ({ ...f, [key]: +e.target.value }))}
+                        className="flex-1"
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground ml-1">{hint}</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

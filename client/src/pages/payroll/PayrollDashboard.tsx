@@ -769,7 +769,7 @@ export default function PayrollDashboard() {
                       ['ESI', selectedPayroll.esi],
                       ['Professional Tax', selectedPayroll.professionalTax],
                       ['TDS', selectedPayroll.tds],
-                      ['Other Deductions', selectedPayroll.otherDeductions],
+                      [selectedPayroll.lop ? `LOP / Unpaid Days (${selectedPayroll.lop} Days)` : 'Other Deductions', selectedPayroll.otherDeductions],
                     ].filter(([, v]) => v).map(([label, val]) => (
                       <div key={String(label)} className="flex justify-between text-sm">
                         <span className="text-muted-foreground">{label}</span>

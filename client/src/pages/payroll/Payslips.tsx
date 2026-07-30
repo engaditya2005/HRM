@@ -201,7 +201,7 @@ export default function Payslips() {
               <div className="space-y-2 text-sm">
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Deductions</p>
                 {[['PF', selected.pf],['ESI', selected.esi],['Prof. Tax', selected.professionalTax],
-                  ['TDS', selected.tds],['LOP/Other', selected.otherDeductions]].filter(([,v])=>v).map(([k,v])=>(
+                  ['TDS', selected.tds],[selected.lop ? `LOP / Unpaid Days (${selected.lop} Days)` : 'LOP/Other', selected.otherDeductions]].filter(([,v])=>v).map(([k,v])=>(
                   <div key={String(k)} className="flex justify-between">
                     <span className="text-muted-foreground">{k}</span>
                     <span className="font-medium text-red-500">-{fmt(Number(v))}</span>

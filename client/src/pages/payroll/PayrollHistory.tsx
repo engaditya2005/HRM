@@ -274,7 +274,7 @@ export default function PayrollHistory() {
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase">Deductions</p>
                     {[['PF', selected.pf],['ESI', selected.esi],['Prof. Tax', selected.professionalTax],
-                      ['TDS', selected.tds],['LOP/Other', selected.otherDeductions]].filter(([,v])=>v).map(([k,v])=>(
+                      ['TDS', selected.tds],[selected.lop ? `LOP / Unpaid Days (${selected.lop} Days)` : 'LOP/Other', selected.otherDeductions]].filter(([,v])=>v).map(([k,v])=>(
                       <div key={String(k)} className="flex justify-between">
                         <span className="text-muted-foreground">{k}</span>
                         <span className="font-medium text-red-500">-{fmt(Number(v))}</span>

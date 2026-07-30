@@ -149,20 +149,32 @@ export class SalaryStructureService {
     const hraPercent      = structure?.hraPercent             ?? 6000;
     const daPercent       = structure?.daPercent              ?? 1500;
     const specialPercent  = structure?.specialAllowancePercent ?? 2250;
-    const conveyance      = structure?.conveyanceAllowance     ?? 1600;
-    const medical         = structure?.medicalAllowance        ?? 1250;
+    const conveyanceVal   = structure?.conveyanceAllowance     ?? 1600;
+    const medicalVal      = structure?.medicalAllowance        ?? 1250;
     const otherAllowances = structure?.otherAllowances         ?? 0;
+
+    const hraType                  = structure?.hraType                  || 'Flat';
+    const daType                  = structure?.daType                  || 'Flat';
+    const specialAllowanceType    = structure?.specialAllowanceType    || 'Flat';
+    const conveyanceAllowanceType = structure?.conveyanceAllowanceType || 'Flat';
+    const medicalAllowanceType    = structure?.medicalAllowanceType    || 'Flat';
+    const otherAllowancesType     = structure?.otherAllowancesType     || 'Flat';
+
     const pfPercent       = structure?.pfPercent               ?? 12;
     const esiPercent      = structure?.esiPercent              ?? 0.75;
     const esiThreshold    = structure?.esiThreshold            ?? 21000;
     const profTax         = structure?.professionalTax         ?? 200;
     const tds             = structure?.tds                     ?? 0;
 
-    // Earnings (HRA, DA, and Special Allowance are now fixed Rupees)
-    const hra             = hraPercent;
-    const da              = daPercent;
-    const specialAllowance = specialPercent;
-    const grossEarnings   = basicSalary + hra + da + conveyance + medical + specialAllowance + otherAllowances;
+    // Earnings (calculate dynamically based on Flat vs Percentage type)
+    const hra              = hraType === 'Percentage' ? Math.round(basicSalary * hraPercent / 100) : hraPercent;
+    const da               = daType === 'Percentage' ? Math.round(basicSalary * daPercent / 100) : daPercent;
+    const specialAllowance = specialAllowanceType === 'Percentage' ? Math.round(basicSalary * specialPercent / 100) : specialPercent;
+    const conveyance       = conveyanceAllowanceType === 'Percentage' ? Math.round(basicSalary * conveyanceVal / 100) : conveyanceVal;
+    const medical          = medicalAllowanceType === 'Percentage' ? Math.round(basicSalary * medicalVal / 100) : medicalVal;
+    const other            = otherAllowancesType === 'Percentage' ? Math.round(basicSalary * otherAllowances / 100) : otherAllowances;
+
+    const grossEarnings   = basicSalary + hra + da + conveyance + medical + specialAllowance + other;
 
     // Deductions
     const pf              = Math.round(basicSalary * pfPercent / 100);
@@ -177,7 +189,7 @@ export class SalaryStructureService {
       conveyanceAllowance: conveyance,
       medicalAllowance: medical,
       specialAllowance,
-      otherAllowances,
+      otherAllowances: other,
       grossEarnings,
       pf,
       esi,

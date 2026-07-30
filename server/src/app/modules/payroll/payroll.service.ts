@@ -175,7 +175,13 @@ export class PayrollService {
       if (employee.ctc && employee.ctc > 0) {
         const monthlyCTC = employee.ctc / 12;
 
-        // Extract structure values (HRA, DA, Special treated as fixed Rupees)
+        const hraType = structure?.hraType || 'Flat';
+        const daType = structure?.daType || 'Flat';
+        const specialAllowanceType = structure?.specialAllowanceType || 'Flat';
+        const conveyanceAllowanceType = structure?.conveyanceAllowanceType || 'Flat';
+        const medicalAllowanceType = structure?.medicalAllowanceType || 'Flat';
+        const otherAllowancesType = structure?.otherAllowancesType || 'Flat';
+
         const hraFixed = structure?.hraPercent ?? 6000;
         const daFixed = structure?.daPercent ?? 1500;
         const specialFixed = structure?.specialAllowancePercent ?? 2250;
@@ -183,10 +189,24 @@ export class PayrollService {
         const medical = structure?.medicalAllowance ?? 1250;
         const otherAllowances = structure?.otherAllowances ?? 0;
 
-        const totalFixed = conveyance + medical + otherAllowances + hraFixed + daFixed + specialFixed;
+        let pctFactor = 1;
+        if (hraType === 'Percentage') pctFactor += hraFixed / 100;
+        if (daType === 'Percentage') pctFactor += daFixed / 100;
+        if (specialAllowanceType === 'Percentage') pctFactor += specialFixed / 100;
+        if (conveyanceAllowanceType === 'Percentage') pctFactor += conveyance / 100;
+        if (medicalAllowanceType === 'Percentage') pctFactor += medical / 100;
+        if (otherAllowancesType === 'Percentage') pctFactor += otherAllowances / 100;
+
+        let flatTotal = 0;
+        if (hraType !== 'Percentage') flatTotal += hraFixed;
+        if (daType !== 'Percentage') flatTotal += daFixed;
+        if (specialAllowanceType !== 'Percentage') flatTotal += specialFixed;
+        if (conveyanceAllowanceType !== 'Percentage') flatTotal += conveyance;
+        if (medicalAllowanceType !== 'Percentage') flatTotal += medical;
+        if (otherAllowancesType !== 'Percentage') flatTotal += otherAllowances;
 
         // Deduce basicSalary so that Gross Earnings matches monthlyCTC
-        basicSalary = Math.max(0, Math.round(monthlyCTC - totalFixed));
+        basicSalary = Math.max(0, Math.round((monthlyCTC - flatTotal) / pctFactor));
       }
 
       components = SalaryStructureService.calculateComponents(basicSalary, structure);

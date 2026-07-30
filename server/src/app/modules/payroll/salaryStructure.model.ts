@@ -14,10 +14,15 @@ export interface ISalaryStructure extends Document {
   daPercent: number;           // fixed ₹ (e.g. 1500)
   specialAllowancePercent: number; // fixed ₹ (e.g. 2250)
 
-  // Fixed earnings (absolute amounts)
   conveyanceAllowance: number; // fixed ₹ (e.g. 1600)
   medicalAllowance: number;    // fixed ₹ (e.g. 1250)
   otherAllowances: number;     // fixed ₹
+  hraType?: 'Flat' | 'Percentage';
+  daType?: 'Flat' | 'Percentage';
+  specialAllowanceType?: 'Flat' | 'Percentage';
+  conveyanceAllowanceType?: 'Flat' | 'Percentage';
+  medicalAllowanceType?: 'Flat' | 'Percentage';
+  otherAllowancesType?: 'Flat' | 'Percentage';
 
   // Deductions — percentages
   pfPercent: number;           // % of basic (e.g. 12)
@@ -74,7 +79,6 @@ const salaryStructureSchema = new Schema<ISalaryStructure>(
       min: 0,
     },
 
-    // Fixed earnings
     conveyanceAllowance: {
       type: Number,
       default: 1600,
@@ -89,6 +93,36 @@ const salaryStructureSchema = new Schema<ISalaryStructure>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    hraType: {
+      type: String,
+      enum: ['Flat', 'Percentage'],
+      default: 'Flat',
+    },
+    daType: {
+      type: String,
+      enum: ['Flat', 'Percentage'],
+      default: 'Flat',
+    },
+    specialAllowanceType: {
+      type: String,
+      enum: ['Flat', 'Percentage'],
+      default: 'Flat',
+    },
+    conveyanceAllowanceType: {
+      type: String,
+      enum: ['Flat', 'Percentage'],
+      default: 'Flat',
+    },
+    medicalAllowanceType: {
+      type: String,
+      enum: ['Flat', 'Percentage'],
+      default: 'Flat',
+    },
+    otherAllowancesType: {
+      type: String,
+      enum: ['Flat', 'Percentage'],
+      default: 'Flat',
     },
 
     // Deductions (%)
