@@ -24,6 +24,13 @@ export interface ISalaryStructure extends Document {
   medicalAllowanceType?: 'Flat' | 'Percentage';
   otherAllowancesType?: 'Flat' | 'Percentage';
 
+  // Custom Allowances
+  customAllowances: {
+    name: string;
+    amount: number;
+    type: 'Flat' | 'Percentage';
+  }[];
+
   // Deductions — percentages
   pfPercent: number;           // % of basic (e.g. 12)
   esiPercent: number;          // % of gross (e.g. 0.75) — applicable if gross <= esiThreshold
@@ -124,6 +131,15 @@ const salaryStructureSchema = new Schema<ISalaryStructure>(
       enum: ['Flat', 'Percentage'],
       default: 'Flat',
     },
+
+    // Custom Allowances
+    customAllowances: [
+      {
+        name: { type: String, required: true },
+        amount: { type: Number, required: true, default: 0, min: 0 },
+        type: { type: String, enum: ['Flat', 'Percentage'], default: 'Flat' },
+      }
+    ],
 
     // Deductions (%)
     pfPercent: {

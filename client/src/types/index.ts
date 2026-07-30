@@ -665,6 +665,11 @@ export interface SalaryStructure {
   conveyanceAllowanceType?: 'Flat' | 'Percentage';
   medicalAllowanceType?: 'Flat' | 'Percentage';
   otherAllowancesType?: 'Flat' | 'Percentage';
+  customAllowances?: {
+    name: string;
+    amount: number;
+    type: 'Flat' | 'Percentage';
+  }[];
   pfPercent: number;
   esiPercent: number;
   esiThreshold: number;

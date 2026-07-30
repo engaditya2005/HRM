@@ -8,48 +8,51 @@ import Payroll from "../app/modules/payroll/payroll.model";
 dotenv.config({ path: "./.env" });
 
 async function run() {
-  const dbUrl = process.env.DATABASE_URL || "mongodb://127.0.0.1:27017/hrm";
+  const dbUrl = (process.env.DATABASE_URL || "mongodb://127.0.0.1:27017/HRM2").trim();
   await mongoose.connect(dbUrl);
-  console.log("Connected to MongoDB");
 
-  const emp = await Employee.findOne({ firstName: /Preeti/i }).lean();
-  if (!emp) {
-    console.log("Employee EMP260001 not found");
-    await mongoose.connection.close();
-    return;
+  // Find all employees with employeeId EMP260001 or name containing Preeti
+  const emps = await Employee.find({
+    $or: [
+      { employeeId: "EMP260001" },
+      { firstName: /preeti/i }
+    ]
+  }).lean();
+
+  console.log("=== MATCHING EMPLOYEES ===");
+  for (const emp of emps) {
+    console.log(`\n--- ${emp.firstName} ${emp.lastName} (${emp.employeeId}) DB_ID: ${emp._id} ---`);
+
+    // July 2026 payroll
+    const payroll = await Payroll.findOne({ employee: emp._id, month: 7, year: 2026 }).lean();
+    if (payroll) {
+      console.log(`PAYROLL => lop: ${(payroll as any).lop}, otherDeductions: ${(payroll as any).otherDeductions}, netSalary: ${(payroll as any).netSalary}`);
+    } else {
+      console.log("PAYROLL => No payroll found for July 2026");
+    }
+
+    // July 2026 attendance
+    const atts = await Attendance.find({
+      employee: emp._id,
+      date: { $gte: new Date("2026-07-01"), $lte: new Date("2026-07-31") }
+    }).lean();
+    const absent = atts.filter((a: any) => a.status === "Absent").length;
+    const hLwop = atts.filter((a: any) => a.status === "H-LWOP").length;
+    const onLeave = atts.filter((a: any) => a.status === "On-Leave").length;
+    console.log(`ATTENDANCE => Total: ${atts.length}, Absent: ${absent}, H-LWOP: ${hLwop}, On-Leave: ${onLeave}`);
+    atts.forEach((a: any) => {
+      if (["Absent","H-LWOP","On-Leave"].includes(a.status)) {
+        console.log(`  → ${new Date(a.date).toDateString()}: ${a.status}`);
+      }
+    });
+
+    // Approved LWP leaves
+    const leaves = await Leave.find({ employee: emp._id, status: "Approved", isLWP: true }).lean();
+    console.log(`LWP LEAVES => Count: ${leaves.length}`);
+    leaves.forEach((l: any) => {
+      console.log(`  → Start: ${new Date(l.startDate).toDateString()}, lwpDays: ${l.lwpDays}`);
+    });
   }
-  console.log("=== EMPLOYEE ===");
-  console.log(`Name: ${emp.firstName} ${emp.lastName}`);
-  console.log(`Basic: ${emp.basicSalary}, Salary Record:`, JSON.stringify(emp.salary, null, 2));
-
-  const start = new Date(2026, 6, 1);
-  const end = new Date(2026, 6, 31, 23, 59, 59);
-
-  const atts = await Attendance.find({
-    employee: emp._id,
-    date: { $gte: start, $lte: end }
-  }).lean();
-  console.log(`\n=== ATTENDANCES (Count: ${atts.length}) ===`);
-  atts.forEach((a: any) => {
-    console.log(`Date: ${new Date(a.date).toDateString()}, Status: ${a.status}`);
-  });
-
-  const leaves = await Leave.find({
-    employee: emp._id,
-    status: "Approved"
-  }).lean();
-  console.log(`\n=== APPROVED LEAVES (Count: ${leaves.length}) ===`);
-  leaves.forEach((l: any) => {
-    console.log(`Start: ${new Date(l.startDate).toDateString()}, End: ${new Date(l.endDate).toDateString()}, isLWP: ${l.isLWP}, lwpDays: ${l.lwpDays}`);
-  });
-
-  const payrolls = await Payroll.find({
-    employee: emp._id,
-    month: 7,
-    year: 2026
-  }).lean();
-  console.log(`\n=== PAYROLLS (Count: ${payrolls.length}) ===`);
-  console.log(JSON.stringify(payrolls, null, 2));
 
   await mongoose.connection.close();
 }

@@ -12,14 +12,15 @@ import { useAuthStore } from '../../store/authStore';
 
 const DEFAULT_FORM = {
   name: '', description: '',
-  hraPercent: 6000, daPercent: 1500, specialAllowancePercent: 2250,
-  conveyanceAllowance: 1600, medicalAllowance: 1250, otherAllowances: 0,
+  hraPercent: 0, daPercent: 0, specialAllowancePercent: 0,
+  conveyanceAllowance: 0, medicalAllowance: 0, otherAllowances: 0,
   hraType: 'Flat' as 'Flat' | 'Percentage',
   daType: 'Flat' as 'Flat' | 'Percentage',
   specialAllowanceType: 'Flat' as 'Flat' | 'Percentage',
   conveyanceAllowanceType: 'Flat' as 'Flat' | 'Percentage',
   medicalAllowanceType: 'Flat' as 'Flat' | 'Percentage',
   otherAllowancesType: 'Flat' as 'Flat' | 'Percentage',
+  customAllowances: [] as { name: string; amount: number; type: 'Flat' | 'Percentage' }[],
   pfPercent: 12, esiPercent: 0.75, esiThreshold: 21000,
   professionalTax: 200, tds: 0,
   isDefault: false, isActive: true,
@@ -172,6 +173,9 @@ export default function SalaryStructurePage() {
   const [saving, setSaving] = useState(false);
   const [deleteModal, setDeleteModal] = useState<SalaryStructure | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [structureVisibleEarnings, setStructureVisibleEarnings] = useState<string[]>([]);
+  const [showAddStructureAllowanceModal, setShowAddStructureAllowanceModal] = useState(false);
+  const [newStructureAllowanceName, setNewStructureAllowanceName] = useState('');
 
   // Employee Assignment State
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -297,6 +301,7 @@ export default function SalaryStructurePage() {
             const customSalary = {
               basic: emp.salary?.basic ?? mockCalc.basic ?? 0,
               hra: emp.salary?.hra ?? mockCalc.hra ?? 0,
+              da: (emp.salary as any)?.da ?? (mockCalc as any).da ?? 0,
               conveyance: emp.salary?.conveyance ?? mockCalc.conveyance ?? 0,
               medical: emp.salary?.medical ?? mockCalc.medical ?? 0,
               special: emp.salary?.special ?? mockCalc.special ?? 0,
@@ -305,6 +310,7 @@ export default function SalaryStructurePage() {
 
             const activeKeys = ['basic'];
             if (customSalary.hra > 0) activeKeys.push('hra');
+            if (customSalary.da > 0) activeKeys.push('da');
             if (customSalary.conveyance > 0) activeKeys.push('conveyance');
             if (customSalary.medical > 0) activeKeys.push('medical');
             if (customSalary.special > 0) activeKeys.push('special');
@@ -366,12 +372,24 @@ export default function SalaryStructurePage() {
 
   const openCreate = () => {
     setForm(DEFAULT_FORM);
+    setStructureVisibleEarnings([]);
     setSelected(null);
     setModal('create');
   };
 
   const openEdit = (s: SalaryStructure) => {
     setSelected(s);
+    
+    // Determine visible earnings based on values
+    const activeKeys = [];
+    if ((s.hraPercent ?? 0) > 0) activeKeys.push('hra');
+    if ((s.daPercent ?? 0) > 0) activeKeys.push('da');
+    if ((s.conveyanceAllowance ?? 0) > 0) activeKeys.push('conveyance');
+    if ((s.medicalAllowance ?? 0) > 0) activeKeys.push('medical');
+    if ((s.specialAllowancePercent ?? 0) > 0) activeKeys.push('special');
+    if ((s.otherAllowances ?? 0) > 0) activeKeys.push('other');
+    setStructureVisibleEarnings(activeKeys);
+
     setForm({
       name: s.name,
       description: s.description || '',
@@ -387,6 +405,7 @@ export default function SalaryStructurePage() {
       conveyanceAllowanceType: s.conveyanceAllowanceType || 'Flat',
       medicalAllowanceType: s.medicalAllowanceType || 'Flat',
       otherAllowancesType: s.otherAllowancesType || 'Flat',
+      customAllowances: s.customAllowances || [],
       pfPercent: s.pfPercent,
       esiPercent: s.esiPercent,
       esiThreshold: s.esiThreshold,
@@ -396,6 +415,48 @@ export default function SalaryStructurePage() {
       isActive: s.isActive,
     });
     setModal('edit');
+  };
+
+  const handleAddStructureCustomAllowance = () => {
+    const name = newStructureAllowanceName.trim();
+    if (!name) {
+      toast.error('Please enter a name');
+      return;
+    }
+
+    const standardMatches = [
+      { name: 'HRA', key: 'hra' },
+      { name: 'Travel Allowance', key: 'conveyance' },
+      { name: 'Conveyance', key: 'conveyance' },
+      { name: 'Medical Allowance', key: 'medical' },
+      { name: 'Medical', key: 'medical' },
+      { name: 'Special Allowance', key: 'special' },
+      { name: 'Special', key: 'special' },
+      { name: 'Other Allowance', key: 'other' },
+      { name: 'Other', key: 'other' },
+      { name: 'DA', key: 'da' }
+    ];
+
+    const match = standardMatches.find(m => m.name.toLowerCase() === name.toLowerCase());
+    if (match) {
+      if (!structureVisibleEarnings.includes(match.key)) {
+        setStructureVisibleEarnings(prev => [...prev, match.key]);
+      } else {
+        toast.error('Allowance already exists');
+      }
+    } else {
+      if (form.customAllowances.some(e => e.name.toLowerCase() === name.toLowerCase())) {
+        toast.error('Allowance already exists');
+        return;
+      }
+      setForm(f => ({
+        ...f,
+        customAllowances: [...f.customAllowances, { name, amount: 0, type: 'Flat' }]
+      }));
+    }
+
+    setShowAddStructureAllowanceModal(false);
+    setNewStructureAllowanceName('');
   };
 
   const handleSave = async () => {
@@ -463,6 +524,7 @@ export default function SalaryStructurePage() {
     let other = 0;
     let basic = 0;
     let gross = 0;
+    let customAllowancesVal: { name: string; amount: number }[] = [];
 
     if (isCustom && empSalaryRecord) {
       basic = Number(empSalaryRecord.basic || 0);
@@ -482,12 +544,12 @@ export default function SalaryStructurePage() {
       const medicalAllowanceType = s.medicalAllowanceType || 'Flat';
       const otherAllowancesType = s.otherAllowancesType || 'Flat';
 
-      const hraVal = s.hraPercent || 0;
-      const daVal = s.daPercent || 0;
-      const specialVal = s.specialAllowancePercent || 0;
-      const conveyanceVal = s.conveyanceAllowance || 1600;
-      const medicalVal = s.medicalAllowance || 1250;
-      const otherVal = s.otherAllowances || 0;
+      const hraVal = s.hraPercent ?? 0;
+      const daVal = s.daPercent ?? 0;
+      const specialVal = s.specialAllowancePercent ?? 0;
+      const conveyanceVal = s.conveyanceAllowance ?? 0;
+      const medicalVal = s.medicalAllowance ?? 0;
+      const otherVal = s.otherAllowances ?? 0;
 
       let pctFactor = 1;
       if (hraType === 'Percentage') pctFactor += hraVal / 100;
@@ -496,6 +558,11 @@ export default function SalaryStructurePage() {
       if (conveyanceAllowanceType === 'Percentage') pctFactor += conveyanceVal / 100;
       if (medicalAllowanceType === 'Percentage') pctFactor += medicalVal / 100;
       if (otherAllowancesType === 'Percentage') pctFactor += otherVal / 100;
+      
+      const customPcts = (s.customAllowances || []).filter(c => c.type === 'Percentage');
+      for (const cp of customPcts) {
+        pctFactor += (cp.amount || 0) / 100;
+      }
 
       let flatTotal = 0;
       if (hraType !== 'Percentage') flatTotal += hraVal;
@@ -504,6 +571,11 @@ export default function SalaryStructurePage() {
       if (conveyanceAllowanceType !== 'Percentage') flatTotal += conveyanceVal;
       if (medicalAllowanceType !== 'Percentage') flatTotal += medicalVal;
       if (otherAllowancesType !== 'Percentage') flatTotal += otherVal;
+
+      const customFlats = (s.customAllowances || []).filter(c => c.type !== 'Percentage');
+      for (const cf of customFlats) {
+        flatTotal += (cf.amount || 0);
+      }
 
       // Incorporate ESI inclusion logic to utilize esiInc variable safely
       let estimatedESI = 0;
@@ -542,7 +614,15 @@ export default function SalaryStructurePage() {
       conveyance = conveyanceAllowanceType === 'Percentage' ? Math.round(basic * conveyanceVal / 100) : conveyanceVal;
       medical = medicalAllowanceType === 'Percentage' ? Math.round(basic * medicalVal / 100) : medicalVal;
       other = otherAllowancesType === 'Percentage' ? Math.round(basic * otherVal / 100) : otherVal;
-      gross = basic + hra + da + conveyance + medical + other + special;
+      
+      let customAllowancesTotal = 0;
+      customAllowancesVal = (s.customAllowances || []).map(c => {
+        const amt = c.type === 'Percentage' ? Math.round(basic * (c.amount || 0) / 100) : (c.amount || 0);
+        customAllowancesTotal += amt;
+        return { name: c.name, amount: amt };
+      });
+
+      gross = basic + hra + da + conveyance + medical + other + special + customAllowancesTotal;
     }
     const employerPFVal = employerPF === '12% Variable'
       ? Math.round(basic * 0.12)
@@ -570,7 +650,7 @@ export default function SalaryStructurePage() {
     const net = gross - totalDeductions;
 
     return {
-      basic, hra, da, conveyance, medical, other, special, gross,
+      basic, hra, da, conveyance, medical, other, special, gross, customAllowancesVal,
       employerPFVal, employeePFVal, employerESIVal, employeeESIVal,
       employerLWFVal, employeeLWFVal, employerEDLIVal, ptVal, net, ctc: monthlyCTC
     };
@@ -698,6 +778,7 @@ export default function SalaryStructurePage() {
 
       return {
         basic, hra, da: 0, conveyance, medical, other, special, gross,
+        customAllowancesVal: [] as { name: string; amount: number }[],
         employerPFVal, employeePFVal, employerESIVal, employeeESIVal,
         employerLWFVal, employeeLWFVal, employerEDLIVal, ptVal, net, ctc
       };
@@ -726,11 +807,14 @@ export default function SalaryStructurePage() {
     if (structureId === 'custom') {
       const activeKeys = ['basic'];
       if (liveCalc.hra > 0) activeKeys.push('hra');
+      if (liveCalc.da > 0) activeKeys.push('da');
       if (liveCalc.conveyance > 0) activeKeys.push('conveyance');
       if (liveCalc.medical > 0) activeKeys.push('medical');
       if (liveCalc.special > 0) activeKeys.push('special');
       if (liveCalc.other > 0) activeKeys.push('other');
       setVisibleEarnings(activeKeys);
+
+      setCustomEarningsList(liveCalc.customAllowancesVal ? liveCalc.customAllowancesVal.map((c: any) => ({ name: c.name, amount: Math.round(c.amount) })) : []);
 
       setAssignForm(f => ({
         ...f,
@@ -738,6 +822,7 @@ export default function SalaryStructurePage() {
         customSalary: {
           basic: Math.round(liveCalc.basic),
           hra: Math.round(liveCalc.hra),
+          da: Math.round(liveCalc.da),
           conveyance: Math.round(liveCalc.conveyance),
           medical: Math.round(liveCalc.medical),
           special: Math.round(liveCalc.special),
@@ -745,7 +830,20 @@ export default function SalaryStructurePage() {
         }
       }));
     } else {
-      setVisibleEarnings(['basic', 'hra', 'conveyance', 'medical', 'special']);
+      // Auto-populate visible earnings based on structure's current values
+      const struct = structures.find(x => x._id === structureId);
+      const activeKeys = ['basic'];
+      if (struct) {
+        if ((struct.hraPercent ?? 0) > 0) activeKeys.push('hra');
+        if ((struct.daPercent ?? 0) > 0) activeKeys.push('da');
+        if ((struct.conveyanceAllowance ?? 0) > 0) activeKeys.push('conveyance');
+        if ((struct.medicalAllowance ?? 0) > 0) activeKeys.push('medical');
+        if ((struct.specialAllowancePercent ?? 0) > 0) activeKeys.push('special');
+        if ((struct.otherAllowances ?? 0) > 0) activeKeys.push('other');
+      } else {
+        activeKeys.push('hra', 'conveyance', 'medical', 'special');
+      }
+      setVisibleEarnings(activeKeys);
       setAssignForm(f => ({ ...f, salaryStructureId: structureId }));
     }
   };
@@ -973,10 +1071,12 @@ export default function SalaryStructurePage() {
               {[
                 { label: 'Basic', key: 'basic', value: liveCalc.basic, customKey: 'basic' },
                 { label: 'HRA', key: 'hra', value: liveCalc.hra, customKey: 'hra' },
+                { label: 'DA', key: 'da', value: liveCalc.da, customKey: 'da' },
                 { label: 'Travel Allowance', key: 'conveyance', value: liveCalc.conveyance, customKey: 'conveyance' },
                 { label: 'Medical Allowance', key: 'medical', value: liveCalc.medical, customKey: 'medical' },
-                { label: 'Special Allowance', key: 'special', value: liveCalc.special, customKey: 'special' }
-              ].filter(item => assignForm.salaryStructureId !== 'custom' || visibleEarnings.includes(item.customKey)).map((item) => (
+                { label: 'Special Allowance', key: 'special', value: liveCalc.special, customKey: 'special' },
+                { label: 'Other Allowance', key: 'other', value: liveCalc.other, customKey: 'other' }
+              ].filter(item => visibleEarnings.includes(item.customKey)).map((item) => (
                 <div key={item.label} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
                   <div className="col-span-5 text-sm font-medium text-foreground">{item.label}</div>
                   <div className="col-span-4 flex justify-center">
@@ -1025,43 +1125,63 @@ export default function SalaryStructurePage() {
                 </div>
               ))}
               
-              {/* Dynamic Custom Allowances added by user */}
-              {assignForm.salaryStructureId === 'custom' && customEarningsList.map((item, index) => (
-                <div key={`custom-earn-${index}`} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
-                  <div className="col-span-5 text-sm font-medium text-foreground">{item.name}</div>
-                  <div className="col-span-4 flex justify-center">
-                    <select disabled className="w-48 px-3 py-1.5 border border-border/50 bg-muted/20 rounded-lg text-xs cursor-not-allowed text-muted-foreground text-center">
-                      <option>On Attendance</option>
-                    </select>
-                  </div>
-                  <div className="col-span-3 flex justify-end items-center gap-3">
-                    <div className="relative w-40">
-                      <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
-                      <input
-                        type="number"
-                        value={item.amount || ''}
-                        onChange={(e) => {
-                          const val = +e.target.value;
-                          const updated = [...customEarningsList];
-                          updated[index].amount = val;
+              {/* Dynamic Custom Allowances */}
+              {assignForm.salaryStructureId === 'custom' ? (
+                customEarningsList.map((item, index) => (
+                  <div key={`custom-earn-${index}`} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
+                    <div className="col-span-5 text-sm font-medium text-foreground">{item.name}</div>
+                    <div className="col-span-4 flex justify-center">
+                      <select disabled className="w-48 px-3 py-1.5 border border-border/50 bg-muted/20 rounded-lg text-xs cursor-not-allowed text-muted-foreground text-center">
+                        <option>On Attendance</option>
+                      </select>
+                    </div>
+                    <div className="col-span-3 flex justify-end items-center gap-3">
+                      <div className="relative w-40">
+                        <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                        <input
+                          type="number"
+                          value={item.amount || ''}
+                          onChange={(e) => {
+                            const val = +e.target.value;
+                            const updated = [...customEarningsList];
+                            updated[index].amount = val;
+                            setCustomEarningsList(updated);
+                          }}
+                          className="w-full pl-7 pr-3 py-1.5 border border-border bg-background rounded-lg text-sm text-right font-semibold focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = customEarningsList.filter((_, i) => i !== index);
                           setCustomEarningsList(updated);
                         }}
-                        className="w-full pl-7 pr-3 py-1.5 border border-border bg-background rounded-lg text-sm text-right font-semibold focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                      />
+                        className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg text-red-500 hover:text-red-600 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const updated = customEarningsList.filter((_, i) => i !== index);
-                        setCustomEarningsList(updated);
-                      }}
-                      className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg text-red-500 hover:text-red-600 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
-                </div>
-              ))}
+                ))
+              ) : (
+                (liveCalc.customAllowancesVal || []).map((item: any, index: number) => (
+                  <div key={`custom-earn-${index}`} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
+                    <div className="col-span-5 text-sm font-medium text-foreground">{item.name}</div>
+                    <div className="col-span-4 flex justify-center">
+                      <select disabled className="w-48 px-3 py-1.5 border border-border/50 bg-muted/20 rounded-lg text-xs cursor-not-allowed text-muted-foreground text-center">
+                        <option>On Attendance</option>
+                      </select>
+                    </div>
+                    <div className="col-span-3 flex justify-end items-center gap-3">
+                      <div className="relative w-40">
+                        <span className="absolute left-3 top-2 text-xs text-muted-foreground">₹</span>
+                        <input type="text" disabled value={item.amount} className="w-full pl-7 pr-3 py-1.5 border border-border/60 bg-muted/40 rounded-lg text-sm text-right cursor-not-allowed font-semibold text-foreground" />
+                      </div>
+                      <div className="w-[32px]" />
+                    </div>
+                  </div>
+                ))
+              )}
 
               {/* Add Allowance Button & Dropdown Menu */}
               {assignForm.salaryStructureId === 'custom' && (
@@ -2046,17 +2166,17 @@ export default function SalaryStructurePage() {
             </p>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
               {[
-                { key: 'hraPercent', typeKey: 'hraType', label: 'HRA' },
-                { key: 'daPercent', typeKey: 'daType', label: 'DA' },
-                { key: 'specialAllowancePercent', typeKey: 'specialAllowanceType', label: 'Special' },
-                { key: 'conveyanceAllowance', typeKey: 'conveyanceAllowanceType', label: 'Conveyance' },
-                { key: 'medicalAllowance', typeKey: 'medicalAllowanceType', label: 'Medical' },
-                { key: 'otherAllowances', typeKey: 'otherAllowancesType', label: 'Other' },
-              ].map(({ key, typeKey, label }) => {
+                { key: 'hraPercent', typeKey: 'hraType', label: 'HRA', customKey: 'hra' },
+                { key: 'daPercent', typeKey: 'daType', label: 'DA', customKey: 'da' },
+                { key: 'specialAllowancePercent', typeKey: 'specialAllowanceType', label: 'Special', customKey: 'special' },
+                { key: 'conveyanceAllowance', typeKey: 'conveyanceAllowanceType', label: 'Travel', customKey: 'conveyance' },
+                { key: 'medicalAllowance', typeKey: 'medicalAllowanceType', label: 'Medical', customKey: 'medical' },
+                { key: 'otherAllowances', typeKey: 'otherAllowancesType', label: 'Other', customKey: 'other' },
+              ].filter(item => structureVisibleEarnings.includes(item.customKey)).map(({ key, typeKey, label, customKey }) => {
                 const currentType = (form as any)[typeKey] || 'Flat';
                 const hint = currentType === 'Percentage' ? '% of Basic' : 'Fixed amount';
                 return (
-                  <div key={key} className="space-y-1">
+                  <div key={key} className="space-y-1 relative group">
                     <label className="text-xs font-semibold text-foreground ml-1">{label}</label>
                     <div className="flex gap-1.5 items-center">
                       <select
@@ -2074,11 +2194,116 @@ export default function SalaryStructurePage() {
                           setForm(f => ({ ...f, [key]: +e.target.value }))}
                         className="flex-1"
                       />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStructureVisibleEarnings(prev => prev.filter(k => k !== customKey));
+                          setForm(f => ({ ...f, [key]: 0 }));
+                        }}
+                        className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 p-1 bg-red-50 text-red-500 rounded-full transition-all shadow-sm"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
                     </div>
                     <p className="text-[11px] text-muted-foreground ml-1">{hint}</p>
                   </div>
                 );
               })}
+
+              {form.customAllowances.map((ca, index) => {
+                const hint = ca.type === 'Percentage' ? '% of Basic' : 'Fixed amount';
+                return (
+                  <div key={`ca-${index}`} className="space-y-1 relative group">
+                    <label className="text-xs font-semibold text-foreground ml-1">{ca.name}</label>
+                    <div className="flex gap-1.5 items-center">
+                      <select
+                        value={ca.type}
+                        onChange={(e) => {
+                          const updated = [...form.customAllowances];
+                          updated[index].type = e.target.value as 'Flat' | 'Percentage';
+                          setForm(f => ({ ...f, customAllowances: updated }));
+                        }}
+                        className="h-[38px] px-2 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-[76px] shrink-0 transition-all duration-200"
+                      >
+                        <option value="Flat">Flat</option>
+                        <option value="Percentage">%</option>
+                      </select>
+                      <Input
+                        type="number"
+                        value={ca.amount}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                          const updated = [...form.customAllowances];
+                          updated[index].amount = +e.target.value;
+                          setForm(f => ({ ...f, customAllowances: updated }));
+                        }}
+                        className="flex-1"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = form.customAllowances.filter((_, i) => i !== index);
+                          setForm(f => ({ ...f, customAllowances: updated }));
+                        }}
+                        className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 p-1 bg-red-50 text-red-500 rounded-full transition-all shadow-sm"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground ml-1">{hint}</p>
+                  </div>
+                );
+              })}
+
+              <div className="flex items-center pt-5">
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__ADD_CUSTOM__') {
+                      setNewStructureAllowanceName('');
+                      setShowAddStructureAllowanceModal(true);
+                    } else if (['hra', 'conveyance', 'medical', 'special', 'da', 'other'].includes(val)) {
+                      if (!structureVisibleEarnings.includes(val)) {
+                        setStructureVisibleEarnings(prev => [...prev, val]);
+                      }
+                    } else if (val) {
+                      const displayName = val;
+                      if (!form.customAllowances.some(ce => ce.name === displayName)) {
+                        setForm(f => ({
+                          ...f,
+                          customAllowances: [...f.customAllowances, { name: displayName, amount: 0, type: 'Flat' }]
+                        }));
+                      }
+                    }
+                  }}
+                  className="px-3 py-1.5 border border-blue-200 bg-blue-50/20 text-blue-600 rounded-lg text-xs font-semibold hover:bg-blue-50 hover:border-blue-300 focus:outline-none cursor-pointer w-full transition-all outline-none"
+                >
+                  <option value="" disabled hidden>+ Add Allowance</option>
+                  <option value="" disabled className="text-gray-400 font-normal">Select Predefined Allowances:</option>
+                  {[
+                    { label: 'HRA', key: 'hra' },
+                    { label: 'DA', key: 'da' },
+                    { label: 'Travel Allowance', key: 'conveyance' },
+                    { label: 'Medical Allowance', key: 'medical' },
+                    { label: 'Special Allowance', key: 'special' },
+                    { label: 'Other Allowance', key: 'other' }
+                  ].filter(item => !structureVisibleEarnings.includes(item.key)).map(ha => (
+                    <option key={ha.key} value={ha.key} className="text-foreground bg-background">{ha.label}</option>
+                  ))}
+                  {[
+                    'Gratuity Earned',
+                    'Long Service Allowance',
+                    'Driver Allowance',
+                    'Admin Allowance',
+                    'Paid Leave Allowance'
+                  ].filter(name => !form.customAllowances.some(ce => ce.name === name)).map(name => (
+                    <option key={name} value={name} className="text-foreground bg-background">{name}</option>
+                  ))}
+                  <option value="" disabled className="text-gray-400 font-normal">-------------------------</option>
+                  <option value="__ADD_CUSTOM__" className="text-blue-600 font-bold bg-background">+ Add Custom Allowance</option>
+                </select>
+              </div>
+
             </div>
           </div>
 
@@ -2157,6 +2382,59 @@ export default function SalaryStructurePage() {
             {modal === 'create' ? 'Create Structure' : 'Save Changes'}
           </Button>
         </div>
+
+        {/* Add Custom Structure Allowance Modal (Inline to bypass Radix blocking) */}
+        {showAddStructureAllowanceModal && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] animate-fadeIn">
+            <div className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-slideUp">
+              <div className="flex justify-between items-center px-6 py-4 border-b border-border/40">
+                <h2 className="text-base font-bold text-foreground">Add Custom Allowance (Structure)</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowAddStructureAllowanceModal(false)}
+                  className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-full hover:bg-muted"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground block mb-2">Enter Custom Allowance Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Dearness Allowance"
+                    value={newStructureAllowanceName}
+                    onChange={(e) => setNewStructureAllowanceName(e.target.value)}
+                    className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddStructureCustomAllowance();
+                      }
+                    }}
+                    autoFocus
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 px-6 py-4 border-t border-border/40 bg-muted/20">
+                <button
+                  type="button"
+                  onClick={() => setShowAddStructureAllowanceModal(false)}
+                  className="px-4 py-2 border border-border rounded-xl text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddStructureCustomAllowance}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-colors"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* EMPLOYEE ASSIGNMENT MODAL (Exact match to requested layout screenshot) */}
@@ -3087,7 +3365,7 @@ export default function SalaryStructurePage() {
                           </tr>
                         )}
                         {/* Custom Earnings */}
-                        {customEarningsList.map((ce, i) => (
+                        {(assignForm.salaryStructureId === 'custom' ? customEarningsList : (liveCalc.customAllowancesVal || [])).map((ce: any, i: number) => (
                           <tr key={`ce-slip-${i}`}>
                             <td className="px-3 py-2 text-left font-medium">{ce.name}</td>
                             <td className="px-3 py-2 text-right">Rs. {F(ce.amount || 0)}</td>
@@ -3214,6 +3492,7 @@ export default function SalaryStructurePage() {
           <Button variant="danger" onClick={handleDelete}>Delete</Button>
         </div>
       </Modal>
+
     </div>
   );
 }
