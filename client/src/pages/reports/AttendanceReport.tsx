@@ -18,6 +18,7 @@ interface ReportData {
   paidDays: number;
   lateCount: number;
   mcoCount: number;
+  lwpDays: number;
   overtimeHours: number;
   attendancePercentage: string;
 }
@@ -99,6 +100,7 @@ const AttendanceReport = () => {
       "Weekly Off",
       "Holiday",
       "Paid Days",
+      "LWP Days",
       "Late Count",
       "MCO Count",
       "Overtime Hours",
@@ -117,6 +119,7 @@ const AttendanceReport = () => {
       item.weeklyOff,
       item.holiday,
       item.paidDays,
+      item.lwpDays,
       item.lateCount,
       item.mcoCount,
       item.overtimeHours,
@@ -199,6 +202,7 @@ const AttendanceReport = () => {
                 <th className="px-4 py-3 whitespace-nowrap text-center">Weekly Off</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Holiday</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Paid Days</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">LWP Days</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Late Count</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">MCO Count</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Overtime Hours</th>
@@ -232,6 +236,7 @@ const AttendanceReport = () => {
                     <td className="px-4 py-3 text-center text-slate-600">{row.weeklyOff}</td>
                     <td className="px-4 py-3 text-center text-amber-600">{row.holiday}</td>
                     <td className="px-4 py-3 text-center font-semibold text-slate-800">{row.paidDays}</td>
+                    <td className="px-4 py-3 text-center font-medium text-orange-600">{row.lwpDays || 0}</td>
                     <td className="px-4 py-3 text-center">{row.lateCount}</td>
                     <td className="px-4 py-3 text-center">{row.mcoCount}</td>
                     <td className="px-4 py-3 text-center">{row.overtimeHours}</td>

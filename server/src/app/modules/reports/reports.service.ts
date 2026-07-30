@@ -146,6 +146,23 @@ export class ReportsService {
       halfDayLeavesByEmployee[empId] = (halfDayLeavesByEmployee[empId] || 0) + 1;
     });
 
+    // Fetch LWP leaves in this period
+    const lwpFilter: any = {
+      status: "Approved",
+      isLWP: true,
+      startDate: { $lte: end },
+      endDate: { $gte: start },
+    };
+    if (tenantId) {
+      lwpFilter.company = new mongoose.Types.ObjectId(tenantId.toString());
+    }
+    const lwpLeaves = await Leave.find(lwpFilter).lean();
+    const lwpDaysByEmployee: Record<string, number> = {};
+    lwpLeaves.forEach(leave => {
+      const empId = leave.employee.toString();
+      lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + (leave.lwpDays || 0);
+    });
+
     return attendances.map(record => {
       const weeklyOff = record.weeklyOffDays || 0;
       const holiday = record.holidayDays || 0;
@@ -182,6 +199,7 @@ export class ReportsService {
         weeklyOff,
         holiday,
         paidDays,
+        lwpDays: lwpDaysByEmployee[empId] || 0,
         overtimeHours: Number((record.overtimeHours || 0).toFixed(2)),
         attendancePercentage: `${attendancePercentage}%`
       };
