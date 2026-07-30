@@ -41,6 +41,7 @@ export interface IPayroll extends Document {
   // Net Pay
   netSalary: number;
   expenseReimbursement?: number;
+  customEarnings?: { name: string; amount: number; calculation?: string }[];
   
   // Attendance Summary
   totalWorkingDays: number;
@@ -135,6 +136,13 @@ const payrollSchema = new Schema<IPayroll>(
     // Net Pay
     netSalary: { type: Number, default: 0 },
     expenseReimbursement: { type: Number, default: 0 },
+    customEarnings: [
+      {
+        name: { type: String },
+        amount: { type: Number },
+        calculation: { type: String, default: "On Attendance" }
+      }
+    ],
     
     // Attendance Summary
     totalWorkingDays: { type: Number, default: 0 },

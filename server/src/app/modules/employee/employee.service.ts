@@ -361,22 +361,29 @@ export class EmployeeService {
         input.biometricEnrollmentNotes?.trim() || null;
     }
 
-    if (input.salary) {
-      for (const [key, value] of Object.entries(input.salary)) {
-        if (value !== undefined) {
-          updateData[`salary.${key}`] = value;
+    if (input.salary || input.customEarnings !== undefined) {
+      const current = await this.employeeRepo.findByIdOrFail(ctx, id);
+      const mergedSalary = { ...current.salary, ...input.salary };
+      const customEarningsList = input.customEarnings !== undefined ? input.customEarnings : current.customEarnings || [];
+      const customEarningsSum = customEarningsList.reduce((acc: number, curr: any) => acc + (curr.amount || 0), 0);
+
+      if (input.salary) {
+        for (const [key, value] of Object.entries(input.salary)) {
+          if (value !== undefined) {
+            updateData[`salary.${key}`] = value;
+          }
         }
       }
-      const current = await this.employeeRepo.findByIdOrFail(ctx, id);
-      const merged = { ...current.salary, ...input.salary };
-      updateData["salary.gross"] =
-        (merged.basic ?? 0) +
-        (merged.hra ?? 0) +
-        (merged.conveyance ?? 0) +
-        (merged.medical ?? 0) +
-        (merged.special ?? 0);
 
-      if (input.salary.basic !== undefined) {
+      updateData["salary.gross"] =
+        (mergedSalary.basic ?? 0) +
+        (mergedSalary.hra ?? 0) +
+        (mergedSalary.conveyance ?? 0) +
+        (mergedSalary.medical ?? 0) +
+        (mergedSalary.special ?? 0) +
+        customEarningsSum;
+
+      if (input.salary && input.salary.basic !== undefined) {
         updateData.basicSalary = input.salary.basic;
       }
     } else if (input.basicSalary !== undefined) {

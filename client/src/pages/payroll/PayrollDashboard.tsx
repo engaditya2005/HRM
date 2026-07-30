@@ -740,6 +740,12 @@ export default function PayrollDashboard() {
                         <span className="font-medium text-foreground">{fmt(Number(val))}</span>
                       </div>
                     ))}
+                    {Array.isArray(selectedPayroll.customEarnings) && selectedPayroll.customEarnings.map((item: any) => (
+                      <div key={item.name} className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">{item.name}</span>
+                        <span className="font-medium text-foreground">{fmt(Number(item.amount || 0))}</span>
+                      </div>
+                    ))}
                     <div className="flex justify-between font-bold pt-2 border-t border-border text-sm">
                       <span>Gross Earnings</span>
                       <span className="text-emerald-500">{fmt(selectedPayroll.grossEarnings ?? selectedPayroll.grossSalary ?? 0)}</span>

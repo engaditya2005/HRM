@@ -175,7 +175,7 @@ export default function SalaryStructurePage() {
   const [showDeductionsDropdown, setShowDeductionsDropdown] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(new Date().getFullYear());
-  const [visibleEarnings, setVisibleEarnings] = useState<string[]>(['basic', 'hra', 'conveyance', 'medical', 'special', 'other']);
+  const [visibleEarnings, setVisibleEarnings] = useState<string[]>(['basic', 'hra', 'conveyance', 'medical', 'special']);
   const [showAddAllowanceModal, setShowAddAllowanceModal] = useState(false);
   const [newAllowanceName, setNewAllowanceName] = useState('');
   const [customEarningsList, setCustomEarningsList] = useState<{ name: string; amount: number }[]>([]);
@@ -248,12 +248,10 @@ export default function SalaryStructurePage() {
       const loadEmployeeForAssignment = async () => {
         try {
           // If structures are not loaded, fetch them first
-          let currentStructures = structures;
           if (structures.length === 0) {
             const structRes = await api.get('/payroll/salary-structure');
             const structData = structRes.data?.data ?? [];
             setStructures(Array.isArray(structData) ? structData : []);
-            currentStructures = structData;
           }
 
           const res = await api.get(`/employees/${employeeId}`);
@@ -275,7 +273,7 @@ export default function SalaryStructurePage() {
             // Calculate mock values
             const mockCalc = calc(
               Math.round((emp.ctc || 0) / 12),
-              emp.salaryStructureId || currentStructures[0]?._id || '',
+              emp.salaryStructureId || 'custom',
               emp.employerPF || '12% Variable',
               emp.employeePF || '12% Variable',
               emp.employerESI || '3.25% Variable',
@@ -285,7 +283,9 @@ export default function SalaryStructurePage() {
               emp.employerESIIncluded !== false,
               emp.employerLWF || 'None',
               emp.employeeLWF || 'None',
-              emp.employeePT || 'None'
+              emp.employeePT || 'None',
+              emp.customDeductions || [],
+              emp.salary
             );
 
             const customSalary = {
@@ -356,7 +356,7 @@ export default function SalaryStructurePage() {
     if (activeTab === 'assignments') {
       fetchEmployees();
     }
-  }, [activeTab, fetchEmployees]);
+  }, [activeTab, employeeId, fetchEmployees]);
 
   const openCreate = () => {
     setForm(DEFAULT_FORM);
@@ -430,18 +430,10 @@ export default function SalaryStructurePage() {
     employerLWFState: string = 'None',
     employeeLWFState: string = 'None',
     employeePTState: string = 'None',
-    customDeductions: { name: string; calculation: string; amount: number }[] = []
+    customDeductions: { name: string; calculation: string; amount: number }[] = [],
+    empSalaryRecord?: any
   ) => {
     const monthlyCTC = Math.round(ctcVal) || 0;
-    const s = structures.find(x => x._id === structId) || structures[0] || DEFAULT_FORM;
-
-    // Fixed values (HRA, DA, Special treated as fixed Rupees)
-    const hra = s.hraPercent || 0;
-    const da = s.daPercent || 0;
-    const special = s.specialAllowancePercent || 0;
-    const conveyance = s.conveyanceAllowance || 1600;
-    const medical = s.medicalAllowance || 1250;
-    const other = s.otherAllowances || 0;
 
     // Lookup dynamic state-wise LWF rates
     const empLwf = LWF_STATE_RULES[employeeLWFState] || { employee: 0, employer: 0 };
@@ -449,40 +441,70 @@ export default function SalaryStructurePage() {
     const employerLWFVal = LWF_STATE_RULES[employerLWFState]?.employer || 0;
     const ptVal = (employeePTState && PT_STATES.includes(employeePTState)) ? 200 : 0;
 
-    const totalFixed = conveyance + medical + other + hra + da + special;
-    
-    // Incorporate ESI inclusion logic to utilize esiInc variable safely
-    let estimatedESI = 0;
-    if (employerESI === '3.25% Variable' && esiInc && monthlyCTC <= 21000) {
-      estimatedESI = Math.round(monthlyCTC * 0.0325);
-    }
+    const isCustom = structId === 'custom' || !structures.some(x => x._id === structId);
 
-    // Estimate basic salary factoring in employer PF and EDLI
+    let hra = 0;
+    let da = 0;
+    let special = 0;
+    let conveyance = 0;
+    let medical = 0;
+    let other = 0;
     let basic = 0;
-    // Assume basic limit is 15000 for under-cap check
-    const basic_under = Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / (pfInc && employerPF === '12% Variable' ? 1.12 : (pfInc && employerPF === '₹1800 Limit' ? 1.12 : 1)));
-    
-    if (pfInc && employerPF === '₹1800 Limit' && basic_under > 15000) {
-      let capPF = 1800;
-      let capEDLI = 0;
-      if (employerEDLI === '1% Variable') capEDLI = 150;
-      else if (employerEDLI === '0.5% Variable') capEDLI = 75;
-      basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal - capPF - capEDLI)));
-    } else {
-      let factor = 1;
-      if (pfInc) {
-        if (employerPF === '12% Variable' || employerPF === '₹1800 Limit') {
-          factor += 0.12;
-        }
-      }
-      if (employerEDLI === '1% Variable') {
-        factor += 0.01;
-      } else if (employerEDLI === '0.5% Variable') {
-        factor += 0.005;
-      }
-      basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / factor));
-    }
+    let gross = 0;
 
+    if (isCustom && empSalaryRecord) {
+      basic = Number(empSalaryRecord.basic || 0);
+      hra = Number(empSalaryRecord.hra || 0);
+      conveyance = Number(empSalaryRecord.conveyance || 0);
+      medical = Number(empSalaryRecord.medical || 0);
+      special = Number(empSalaryRecord.special || 0);
+      other = Number(empSalaryRecord.other || 0);
+      gross = empSalaryRecord.gross || (basic + hra + conveyance + medical + special + other);
+    } else {
+      const s = structures.find(x => x._id === structId) || structures[0] || DEFAULT_FORM;
+
+      // Fixed values (HRA, DA, Special treated as fixed Rupees)
+      hra = s.hraPercent || 0;
+      da = s.daPercent || 0;
+      special = s.specialAllowancePercent || 0;
+      conveyance = s.conveyanceAllowance || 1600;
+      medical = s.medicalAllowance || 1250;
+      other = s.otherAllowances || 0;
+
+      const totalFixed = conveyance + medical + other + hra + da + special;
+      
+      // Incorporate ESI inclusion logic to utilize esiInc variable safely
+      let estimatedESI = 0;
+      if (employerESI === '3.25% Variable' && esiInc && monthlyCTC <= 21000) {
+        estimatedESI = Math.round(monthlyCTC * 0.0325);
+      }
+
+      // Estimate basic salary factoring in employer PF and EDLI
+      // Assume basic limit is 15000 for under-cap check
+      const basic_under = Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / (pfInc && employerPF === '12% Variable' ? 1.12 : (pfInc && employerPF === '₹1800 Limit' ? 1.12 : 1)));
+      
+      if (pfInc && employerPF === '₹1800 Limit' && basic_under > 15000) {
+        let capPF = 1800;
+        let capEDLI = 0;
+        if (employerEDLI === '1% Variable') capEDLI = 150;
+        else if (employerEDLI === '0.5% Variable') capEDLI = 75;
+        basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal - capPF - capEDLI)));
+      } else {
+        let factor = 1;
+        if (pfInc) {
+          if (employerPF === '12% Variable' || employerPF === '₹1800 Limit') {
+            factor += 0.12;
+          }
+        }
+        if (employerEDLI === '1% Variable') {
+          factor += 0.01;
+        } else if (employerEDLI === '0.5% Variable') {
+          factor += 0.005;
+        }
+        basic = Math.max(0, Math.round((monthlyCTC - totalFixed - estimatedESI - employerLWFVal) / factor));
+      }
+      gross = basic + hra + da + conveyance + medical + other + special;
+    }
     const employerPFVal = employerPF === '12% Variable'
       ? Math.round(basic * 0.12)
       : employerPF === '₹1800 Limit'
@@ -495,8 +517,6 @@ export default function SalaryStructurePage() {
         ? Math.min(1800, Math.round(basic * 0.12))
         : 0;
 
-    const gross = basic + hra + da + conveyance + medical + other + special;
-    
     const employerESIVal = (employerESI === '3.25% Variable' && gross <= 21000) ? Math.round(gross * 0.0325) : 0;
     const employeeESIVal = (employeeESI === '0.75% Variable' && gross <= 21000) ? Math.round(gross * 0.0075) : 0;
 
@@ -533,7 +553,6 @@ export default function SalaryStructurePage() {
     setSaving(true);
     try {
       const computed = getLiveCalc();
-      const customEarningsSum = customEarningsList.reduce((acc, curr) => acc + (curr.amount || 0), 0);
 
       const payload = {
         ...assignForm,
@@ -545,7 +564,7 @@ export default function SalaryStructurePage() {
           hra: computed.hra,
           conveyance: computed.conveyance,
           medical: computed.medical,
-          special: computed.special + customEarningsSum,
+          special: computed.special,
           gross: computed.gross
         },
         customEarnings: customEarningsList
@@ -687,7 +706,7 @@ export default function SalaryStructurePage() {
         }
       }));
     } else {
-      setVisibleEarnings(['basic', 'hra', 'conveyance', 'medical', 'special', 'other']);
+      setVisibleEarnings(['basic', 'hra', 'conveyance', 'medical', 'special']);
       setAssignForm(f => ({ ...f, salaryStructureId: structureId }));
     }
   };
@@ -917,8 +936,7 @@ export default function SalaryStructurePage() {
                 { label: 'HRA', key: 'hra', value: liveCalc.hra, customKey: 'hra' },
                 { label: 'Travel Allowance', key: 'conveyance', value: liveCalc.conveyance, customKey: 'conveyance' },
                 { label: 'Medical Allowance', key: 'medical', value: liveCalc.medical, customKey: 'medical' },
-                { label: 'Special Allowance', key: 'special', value: liveCalc.special, customKey: 'special' },
-                { label: 'Other Allowance', key: 'other', value: liveCalc.other, customKey: 'other' }
+                { label: 'Special Allowance', key: 'special', value: liveCalc.special, customKey: 'special' }
               ].filter(item => assignForm.salaryStructureId !== 'custom' || visibleEarnings.includes(item.customKey)).map((item) => (
                 <div key={item.label} className="grid grid-cols-12 gap-4 px-4 py-2 items-center border-b border-border/20 last:border-0 hover:bg-muted/10 transition-colors">
                   <div className="col-span-5 text-sm font-medium text-foreground">{item.label}</div>
@@ -1016,7 +1034,7 @@ export default function SalaryStructurePage() {
                       if (val === '__ADD_CUSTOM__') {
                         setNewAllowanceName('');
                         setShowAddAllowanceModal(true);
-                      } else if (['hra', 'conveyance', 'medical', 'special', 'other'].includes(val)) {
+                      } else if (['hra', 'conveyance', 'medical', 'special'].includes(val)) {
                         if (!visibleEarnings.includes(val)) {
                           setVisibleEarnings(prev => [...prev, val]);
                         }
@@ -1035,8 +1053,7 @@ export default function SalaryStructurePage() {
                       { label: 'HRA', key: 'hra' },
                       { label: 'Travel Allowance', key: 'conveyance' },
                       { label: 'Medical Allowance', key: 'medical' },
-                      { label: 'Special Allowance', key: 'special' },
-                      { label: 'Other Allowance', key: 'other' }
+                      { label: 'Special Allowance', key: 'special' }
                     ].filter(item => !visibleEarnings.includes(item.key)).map(ha => (
                       <option key={ha.key} value={ha.key} className="text-foreground bg-background">{ha.label}</option>
                     ))}
@@ -1889,10 +1906,9 @@ export default function SalaryStructurePage() {
                       const formattedCTC = emp.ctc && emp.ctc > 0 ? F(emp.ctc) : null;
                       const basicAmount = emp.salary?.basic || emp.basicSalary || 0;
 
-                      // Derive approx monthly employer PF/ESI
                       const mockCalc = calc(
                         Math.round((emp.ctc || 0) / 12),
-                        emp.salaryStructureId || structures[0]?._id || '',
+                        emp.salaryStructureId || 'custom',
                         emp.employerPF || '12% Variable',
                         emp.employeePF || '12% Variable',
                         emp.employerESI || '3.25% Variable',
@@ -1902,7 +1918,9 @@ export default function SalaryStructurePage() {
                         emp.employerESIIncluded !== false,
                         emp.employerLWF || 'None',
                         emp.employeeLWF || 'None',
-                        emp.employeePT || 'None'
+                        emp.employeePT || 'None',
+                        emp.customDeductions || [],
+                        emp.salary
                       );
 
                       return (

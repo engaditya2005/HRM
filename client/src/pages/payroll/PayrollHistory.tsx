@@ -256,6 +256,12 @@ export default function PayrollHistory() {
                         <span className="font-medium">{fmt(Number(v))}</span>
                       </div>
                     ))}
+                    {Array.isArray((selected as any).customEarnings) && (selected as any).customEarnings.map((item: any) => (
+                      <div key={item.name} className="flex justify-between">
+                        <span className="text-muted-foreground">{item.name}</span>
+                        <span className="font-medium">{fmt(Number(item.amount || 0))}</span>
+                      </div>
+                    ))}
                     <div className="flex justify-between font-bold pt-2 border-t border-border text-emerald-500">
                       <span>Gross</span><span>{fmt(selected.grossEarnings ?? selected.grossSalary ?? 0)}</span>
                     </div>

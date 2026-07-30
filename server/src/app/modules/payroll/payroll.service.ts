@@ -107,35 +107,90 @@ export class PayrollService {
 
     // --- Fetch Salary Structure ---
     let structure = null;
-    if (salaryStructureId) {
-      structure = await SalaryStructure.findById(salaryStructureId).lean();
-    }
-    if (!structure) {
-      structure = await SalaryStructureService.getDefaultForCompany(employee.company as Types.ObjectId);
-    }
-
-    // Calculate salary components using structure (or fallback defaults)
     let basicSalary = employee.basicSalary || employee.salary?.basic || 0;
+    let components;
+    const isCustom = !employee.salaryStructureId;
 
-    // If Annual CTC is defined, calculate basicSalary from CTC dynamically
-    if (employee.ctc && employee.ctc > 0) {
-      const monthlyCTC = employee.ctc / 12;
+    if (isCustom) {
+      const basic = employee.salary?.basic || employee.basicSalary || 0;
+      const hra = employee.salary?.hra || 0;
+      const da = (employee.salary as any)?.da || 0;
+      const conveyanceAllowance = employee.salary?.conveyance || 0;
+      const medicalAllowance = employee.salary?.medical || 0;
+      const specialAllowance = employee.salary?.special || 0;
+      const otherAllowances = (employee.salary as any)?.other || 0;
+      
+      let customEarningsSum = 0;
+      const customEarningsArray = (employee as any).customEarnings || [];
+      if (Array.isArray(customEarningsArray)) {
+        customEarningsSum = customEarningsArray.reduce((sum: number, item: any) => sum + (item.amount || 0), 0);
+      }
+      
+      const grossEarnings = basic + hra + da + conveyanceAllowance + medicalAllowance + specialAllowance + otherAllowances + customEarningsSum;
 
-      // Extract structure values (HRA, DA, Special treated as fixed Rupees)
-      const hraFixed = structure?.hraPercent ?? 6000;
-      const daFixed = structure?.daPercent ?? 1500;
-      const specialFixed = structure?.specialAllowancePercent ?? 2250;
-      const conveyance = structure?.conveyanceAllowance ?? 1600;
-      const medical = structure?.medicalAllowance ?? 1250;
-      const otherAllowances = structure?.otherAllowances ?? 0;
+      let pf = 0;
+      if (employee.employeePF === '12% Variable') {
+        pf = Math.round(basic * 0.12);
+      } else if (employee.employeePF === '₹1800 Limit') {
+        pf = Math.min(1800, Math.round(basic * 0.12));
+      }
 
-      const totalFixed = conveyance + medical + otherAllowances + hraFixed + daFixed + specialFixed;
+      let esi = 0;
+      if (employee.employeeESI === '0.75% Variable' && grossEarnings <= 21000) {
+        esi = Math.round(grossEarnings * 0.0075);
+      }
 
-      // Deduce basicSalary so that Gross Earnings matches monthlyCTC
-      basicSalary = Math.max(0, Math.round(monthlyCTC - totalFixed));
+      let professionalTax = 0;
+      if (employee.employeePT && employee.employeePT !== 'None' && grossEarnings > 15000) {
+        professionalTax = 200;
+      }
+
+      components = {
+        hra,
+        da,
+        conveyanceAllowance,
+        medicalAllowance,
+        specialAllowance,
+        otherAllowances,
+        grossEarnings,
+        pf,
+        esi,
+        professionalTax,
+        tds: 0,
+      };
+      
+      basicSalary = basic;
+    } else {
+      if (salaryStructureId) {
+        structure = await SalaryStructure.findById(salaryStructureId).lean();
+      }
+      if (!structure) {
+        structure = await SalaryStructureService.getDefaultForCompany(employee.company as Types.ObjectId);
+      }
+
+      // Calculate salary components using structure (or fallback defaults)
+      basicSalary = employee.basicSalary || employee.salary?.basic || 0;
+
+      // If Annual CTC is defined, calculate basicSalary from CTC dynamically
+      if (employee.ctc && employee.ctc > 0) {
+        const monthlyCTC = employee.ctc / 12;
+
+        // Extract structure values (HRA, DA, Special treated as fixed Rupees)
+        const hraFixed = structure?.hraPercent ?? 6000;
+        const daFixed = structure?.daPercent ?? 1500;
+        const specialFixed = structure?.specialAllowancePercent ?? 2250;
+        const conveyance = structure?.conveyanceAllowance ?? 1600;
+        const medical = structure?.medicalAllowance ?? 1250;
+        const otherAllowances = structure?.otherAllowances ?? 0;
+
+        const totalFixed = conveyance + medical + otherAllowances + hraFixed + daFixed + specialFixed;
+
+        // Deduce basicSalary so that Gross Earnings matches monthlyCTC
+        basicSalary = Math.max(0, Math.round(monthlyCTC - totalFixed));
+      }
+
+      components = SalaryStructureService.calculateComponents(basicSalary, structure);
     }
-
-    const components = SalaryStructureService.calculateComponents(basicSalary, structure);
 
     const {
       hra,
@@ -196,6 +251,7 @@ export class PayrollService {
       employee: employeeId,
       company: employee.company,
       branch: employee.branch,
+      customEarnings: (employee as any).customEarnings || [],
       month,
       year,
       payPeriodStart,
@@ -206,7 +262,7 @@ export class PayrollService {
       conveyanceAllowance,
       medicalAllowance,
       specialAllowance,
-      otherAllowances: 0,
+      otherAllowances: otherAllowances || 0,
       overtime: overtimePay,
       bonus: 0,
       incentive: 0,

@@ -618,6 +618,7 @@ export interface Payroll {
   paidLeaves?: number;
   holidays?: number;
   expenseReimbursement?: number;
+  customEarnings?: { name: string; amount: number }[];
   earnings: {
     hra?: number;
     conveyance?: number;
