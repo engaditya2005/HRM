@@ -848,7 +848,11 @@ export default function SalaryStructurePage() {
       setAssignForm(f => ({ 
         ...f, 
         salaryStructureId: structureId,
-        ...(struct ? { employeePT: struct.professionalTaxState || 'None' } : {})
+        ...(struct ? { 
+          employeePT: struct.professionalTaxState || 'None',
+          employerLWF: struct.professionalTaxState || 'None',
+          employeeLWF: struct.professionalTaxState || 'None'
+        } : {})
       }));
     }
   };
@@ -916,6 +920,9 @@ export default function SalaryStructurePage() {
             </button>
             <div>
               <h1 className="text-xl font-bold text-foreground">Salary Details</h1>
+              <p className="text-sm font-semibold text-primary mt-1">
+                {selectedEmployee?.firstName} {selectedEmployee?.lastName}
+              </p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {(selectedEmployee?.designation as any)?.title || 'Staff'} • {(selectedEmployee?.department as any)?.name || 'HR'}
               </p>
@@ -1656,7 +1663,7 @@ export default function SalaryStructurePage() {
         </Card>
 
         {showAddAllowanceModal && (
-          <div className="fixed inset-0 bg-black/40 flex items-start justify-center pt-[15vh] z-50 animate-fadeIn">
+          <div className="fixed inset-0 bg-black/40 flex items-start justify-center pt-[25vh] z-50 animate-fadeIn">
             <div className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-slideUp">
               {/* Header */}
               <div className="flex justify-between items-center px-6 py-4 border-b border-border/40">
@@ -2316,7 +2323,7 @@ export default function SalaryStructurePage() {
                 { key: 'esiPercent', label: 'ESI %', hint: '% of Gross' },
                 { key: 'esiThreshold', label: 'ESI Threshold ₹', hint: 'Max gross for ESI' },
                 { key: 'professionalTaxState', label: 'Prof. Tax State', hint: 'State wise deduction', isSelect: true },
-                { key: 'tds', label: 'TDS ₹', hint: 'Fixed/month' },
+                // { key: 'tds', label: 'TDS ₹', hint: 'Fixed/month' },
               ].map(({ key, label, hint, isSelect }: any) => (
                 <div key={key}>
                   {isSelect ? (
