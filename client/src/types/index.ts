@@ -674,6 +674,7 @@ export interface SalaryStructure {
   esiPercent: number;
   esiThreshold: number;
   professionalTax: number;
+  professionalTaxState?: string;
   tds: number;
   isDefault: boolean;
   isActive: boolean;

@@ -38,6 +38,7 @@ export interface ISalaryStructure extends Document {
 
   // Fixed deductions (absolute amounts)
   professionalTax: number;     // fixed ₹ per month (e.g. 200)
+  professionalTaxState?: string; // State for automatic calculation
   tds: number;                 // fixed ₹ per month (0 for auto calc)
 
   // Flags
@@ -165,6 +166,10 @@ const salaryStructureSchema = new Schema<ISalaryStructure>(
       type: Number,
       default: 200,
       min: 0,
+    },
+    professionalTaxState: {
+      type: String,
+      default: 'None',
     },
     tds: {
       type: Number,

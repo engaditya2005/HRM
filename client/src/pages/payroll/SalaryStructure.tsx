@@ -22,7 +22,7 @@ const DEFAULT_FORM = {
   otherAllowancesType: 'Flat' as 'Flat' | 'Percentage',
   customAllowances: [] as { name: string; amount: number; type: 'Flat' | 'Percentage' }[],
   pfPercent: 12, esiPercent: 0.75, esiThreshold: 21000,
-  professionalTax: 200, tds: 0,
+  professionalTax: 0, professionalTaxState: 'None', tds: 0,
   isDefault: false, isActive: true,
 };
 
@@ -410,6 +410,7 @@ export default function SalaryStructurePage() {
       esiPercent: s.esiPercent,
       esiThreshold: s.esiThreshold,
       professionalTax: s.professionalTax,
+      professionalTaxState: s.professionalTaxState || 'None',
       tds: s.tds,
       isDefault: s.isDefault,
       isActive: s.isActive,
@@ -844,7 +845,11 @@ export default function SalaryStructurePage() {
         activeKeys.push('hra', 'conveyance', 'medical', 'special');
       }
       setVisibleEarnings(activeKeys);
-      setAssignForm(f => ({ ...f, salaryStructureId: structureId }));
+      setAssignForm(f => ({ 
+        ...f, 
+        salaryStructureId: structureId,
+        ...(struct ? { employeePT: struct.professionalTaxState || 'None' } : {})
+      }));
     }
   };
 
@@ -1950,7 +1955,7 @@ export default function SalaryStructurePage() {
                     {[
                       { label: 'HRA', value: s.hraType === 'Percentage' ? `${s.hraPercent}%` : `₹${s.hraPercent}` },
                       { label: 'PF', value: `${s.pfPercent}%` },
-                      { label: 'Prof. Tax', value: `₹${s.professionalTax}` },
+                      { label: 'Prof. Tax', value: s.professionalTaxState && s.professionalTaxState !== 'None' ? s.professionalTaxState : `₹${s.professionalTax}` },
                     ].map(item => (
                       <div key={item.label} className="bg-muted/50 rounded-lg p-2.5 text-center">
                         <p className="text-sm font-bold text-foreground">{item.value}</p>
@@ -1986,7 +1991,7 @@ export default function SalaryStructurePage() {
                             {[
                               ['PF', `${s.pfPercent}% of Basic`],
                               ['ESI', `${s.esiPercent}% (if ≤ ₹${s.esiThreshold})`],
-                              ['Prof. Tax', `₹${s.professionalTax}/mo`],
+                              ['Prof. Tax', s.professionalTaxState && s.professionalTaxState !== 'None' ? s.professionalTaxState : `₹${s.professionalTax}/mo`],
                               ['TDS', `₹${s.tds}/mo`],
                             ].map(([k, v]) => (
                               <div key={k} className="flex justify-between">
@@ -2310,17 +2315,34 @@ export default function SalaryStructurePage() {
                 { key: 'pfPercent', label: 'PF %', hint: '% of Basic' },
                 { key: 'esiPercent', label: 'ESI %', hint: '% of Gross' },
                 { key: 'esiThreshold', label: 'ESI Threshold ₹', hint: 'Max gross for ESI' },
-                { key: 'professionalTax', label: 'Prof. Tax ₹', hint: 'Fixed/month' },
+                { key: 'professionalTaxState', label: 'Prof. Tax State', hint: 'State wise deduction', isSelect: true },
                 { key: 'tds', label: 'TDS ₹', hint: 'Fixed/month' },
-              ].map(({ key, label, hint }) => (
+              ].map(({ key, label, hint, isSelect }: any) => (
                 <div key={key}>
-                  <Input
-                    type="number"
-                    label={label}
-                    value={(form as any)[key]}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setForm(f => ({ ...f, [key]: +e.target.value }))}
-                  />
+                  {isSelect ? (
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground block mb-1.5 ml-1">{label}</label>
+                      <select
+                        value={(form as any)[key] || 'None'}
+                        onChange={(e) => {
+                          const stateVal = e.target.value;
+                          const ptAmount = (stateVal && PT_STATES.includes(stateVal)) ? 200 : 0;
+                          setForm(f => ({ ...f, professionalTaxState: stateVal, professionalTax: ptAmount }));
+                        }}
+                        className="w-full px-3 py-2 border border-border bg-background rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 appearance-none"
+                      >
+                        {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </div>
+                  ) : (
+                    <Input
+                      type="number"
+                      label={label}
+                      value={(form as any)[key]}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setForm(f => ({ ...f, [key]: +e.target.value }))}
+                    />
+                  )}
                   <p className="text-xs text-muted-foreground mt-0.5 ml-1">{hint}</p>
                 </div>
               ))}
