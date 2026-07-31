@@ -194,7 +194,7 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
     },
     employerPF: {
       type: String,
-      default: "12% Variable",
+      default: "None",
     },
     employerPFIncluded: {
       type: Boolean,
@@ -202,7 +202,7 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
     },
     employerESI: {
       type: String,
-      default: "3.25% Variable",
+      default: "None",
     },
     employerESIIncluded: {
       type: Boolean,
@@ -218,11 +218,11 @@ const employeeSchema = new Schema<IEmployeeDocument, IEmployeeModel>(
     },
     employeePF: {
       type: String,
-      default: "12% Variable",
+      default: "None",
     },
     employeeESI: {
       type: String,
-      default: "0.75% Variable",
+      default: "None",
     },
     employeePT: {
       type: String,
