@@ -254,6 +254,18 @@ export class PayrollService {
 
     const fullBasicSalary = basicSalary;
 
+    let customEarningsArray = (employee as any).customEarnings || [];
+    let finalCustomEarnings: any[] = [];
+    let customEarningsSum = 0;
+
+    if (Array.isArray(customEarningsArray)) {
+      finalCustomEarnings = customEarningsArray.map((c: any) => ({
+        name: c.name,
+        amount: prorateRatio < 1 ? Math.round((c.amount || 0) * prorateRatio) : (c.amount || 0)
+      }));
+      customEarningsSum = finalCustomEarnings.reduce((sum, item) => sum + item.amount, 0);
+    }
+
     if (prorateRatio < 1) {
       basicSalary = Math.round(basicSalary * prorateRatio);
       hra = Math.round(hra * prorateRatio);
@@ -262,12 +274,17 @@ export class PayrollService {
       medicalAllowance = Math.round(medicalAllowance * prorateRatio);
       specialAllowance = Math.round(specialAllowance * prorateRatio);
       otherAllowances = Math.round(otherAllowances * prorateRatio);
-      baseGrossEarnings = basicSalary + hra + da + conveyanceAllowance + medicalAllowance + specialAllowance + otherAllowances;
       
       pf = Math.round(pf * prorateRatio);
       esi = Math.round(esi * prorateRatio);
-      professionalTax = baseGrossEarnings > 15000 ? (structure?.professionalTax ?? 200) : 0;
       tds = Math.round(tds * prorateRatio);
+    }
+
+    // Always recalculate baseGrossEarnings to ensure customEarningsSum is included properly
+    baseGrossEarnings = basicSalary + hra + da + conveyanceAllowance + medicalAllowance + specialAllowance + otherAllowances + customEarningsSum;
+    
+    if (prorateRatio < 1) {
+      professionalTax = baseGrossEarnings > 15000 ? (structure?.professionalTax ?? 200) : 0;
     }
 
     // Fetch tenant to check overtime settings
@@ -314,7 +331,7 @@ export class PayrollService {
       employee: employeeId,
       company: employee.company,
       branch: employee.branch,
-      customEarnings: (employee as any).customEarnings || [],
+      customEarnings: finalCustomEarnings,
       month,
       year,
       payPeriodStart,
