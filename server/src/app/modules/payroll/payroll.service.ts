@@ -97,7 +97,7 @@ export class PayrollService {
         const attDate = new Date(att.date);
         attDate.setHours(0, 0, 0, 0);
         
-        const isLwp = lwpLeaves.some((leave) => {
+        const matchedLeave = lwpLeaves.find((leave) => {
           const lStart = new Date(leave.startDate);
           const lEnd = new Date(leave.endDate);
           lStart.setHours(0, 0, 0, 0);
@@ -105,9 +105,12 @@ export class PayrollService {
           return attDate >= lStart && attDate <= lEnd;
         });
 
-        if (isLwp) {
-          if (att.status === "On-Leave") extraLwpDays += 1;
-          if (att.status === "Half-Day") extraLwpDays += 0.5;
+        if (matchedLeave) {
+          if (att.status === "Half-Day") {
+            extraLwpDays += 0.5;
+          } else {
+            extraLwpDays += matchedLeave.isHalfDay ? 0.5 : 1;
+          }
         }
       }
     });

@@ -169,7 +169,7 @@ export class ReportsService {
       const attDate = new Date(att.date);
       attDate.setHours(0, 0, 0, 0);
 
-      const isLwp = lwpLeaves.some((leave) => {
+      const matchedLeave = lwpLeaves.find((leave) => {
         if (leave.employee.toString() !== empId) return false;
         const lStart = new Date(leave.startDate);
         const lEnd = new Date(leave.endDate);
@@ -178,8 +178,12 @@ export class ReportsService {
         return attDate >= lStart && attDate <= lEnd;
       });
 
-      if (isLwp) {
-        lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + (att.status === "On-Leave" ? 1 : 0.5);
+      if (matchedLeave) {
+        if (att.status === "Half-Day") {
+          lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + 0.5;
+        } else {
+          lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + (matchedLeave.isHalfDay ? 0.5 : 1);
+        }
       }
     });
 
