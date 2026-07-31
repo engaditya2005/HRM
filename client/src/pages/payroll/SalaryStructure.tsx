@@ -917,13 +917,6 @@ export default function SalaryStructurePage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setShowPrintSlipModal(true)}
-              className="px-4 py-2 bg-background hover:bg-muted text-foreground border border-border/80 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 shadow-sm"
-            >
-              <FileText className="w-4 h-4 text-blue-600" /> Print Salary Slip
-            </button>
             <Button onClick={handleSaveAssignment} isLoading={saving} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 font-semibold py-2">
               Update Details
             </Button>
