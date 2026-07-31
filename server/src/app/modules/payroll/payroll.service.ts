@@ -92,11 +92,23 @@ export class PayrollService {
     }).lean();
 
     let extraLwpDays = 0;
-    lwpLeaves.forEach((leave) => {
-      const leaveStart = new Date(leave.startDate);
-      // Simplify: if the leave starts in this month, add its LWP days
-      if (leaveStart.getFullYear() === year && leaveStart.getMonth() + 1 === month) {
-        extraLwpDays += leave.lwpDays || 0;
+    attendances.forEach((att) => {
+      if (att.status === "On-Leave" || att.status === "Half-Day") {
+        const attDate = new Date(att.date);
+        attDate.setHours(0, 0, 0, 0);
+        
+        const isLwp = lwpLeaves.some((leave) => {
+          const lStart = new Date(leave.startDate);
+          const lEnd = new Date(leave.endDate);
+          lStart.setHours(0, 0, 0, 0);
+          lEnd.setHours(0, 0, 0, 0);
+          return attDate >= lStart && attDate <= lEnd;
+        });
+
+        if (isLwp) {
+          if (att.status === "On-Leave") extraLwpDays += 1;
+          if (att.status === "Half-Day") extraLwpDays += 0.5;
+        }
       }
     });
 

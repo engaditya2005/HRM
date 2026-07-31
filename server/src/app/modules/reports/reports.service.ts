@@ -157,10 +157,30 @@ export class ReportsService {
       lwpFilter.company = new mongoose.Types.ObjectId(tenantId.toString());
     }
     const lwpLeaves = await Leave.find(lwpFilter).lean();
+
+    const rawLwpAttendances = await Attendance.find({
+      ...matchStage,
+      status: { $in: ["On-Leave", "Half-Day"] }
+    }).select("employee date status").lean();
+
     const lwpDaysByEmployee: Record<string, number> = {};
-    lwpLeaves.forEach(leave => {
-      const empId = leave.employee.toString();
-      lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + (leave.lwpDays || 0);
+    rawLwpAttendances.forEach(att => {
+      const empId = att.employee.toString();
+      const attDate = new Date(att.date);
+      attDate.setHours(0, 0, 0, 0);
+
+      const isLwp = lwpLeaves.some((leave) => {
+        if (leave.employee.toString() !== empId) return false;
+        const lStart = new Date(leave.startDate);
+        const lEnd = new Date(leave.endDate);
+        lStart.setHours(0, 0, 0, 0);
+        lEnd.setHours(0, 0, 0, 0);
+        return attDate >= lStart && attDate <= lEnd;
+      });
+
+      if (isLwp) {
+        lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + (att.status === "On-Leave" ? 1 : 0.5);
+      }
     });
 
     return attendances.map(record => {
