@@ -1651,7 +1651,7 @@ export default function SalaryStructurePage() {
         </Card>
 
         {showAddAllowanceModal && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="fixed inset-0 bg-black/40 flex items-start justify-center pt-[15vh] z-50 animate-fadeIn">
             <div className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-slideUp">
               {/* Header */}
               <div className="flex justify-between items-center px-6 py-4 border-b border-border/40">
