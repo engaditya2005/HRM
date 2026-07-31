@@ -62,6 +62,8 @@ export class PayrollService {
     let lop = 0;
     let paidLeaves = 0;
     let holidays = 0;
+    let weeklyOffs = 0;
+    let mco = 0;
 
     attendances.forEach((att) => {
       switch (att.status) {
@@ -80,6 +82,12 @@ export class PayrollService {
           break;
         case "Absent":
           lop++;
+          break;
+        case "Week-Off":
+          weeklyOffs++;
+          break;
+        case "MCO":
+          mco++;
           break;
       }
     });
@@ -116,9 +124,10 @@ export class PayrollService {
     });
 
     paidLeaves = Math.max(0, paidLeaves - extraLwpDays);
-    const totalUnpaidDays = lop + extraLwpDays;
 
     const totalWorkingDays = payPeriodEnd.getDate();
+    const totalPaidDays = daysWorked + paidLeaves + holidays + weeklyOffs + mco;
+    const totalUnpaidDays = Math.max(0, totalWorkingDays - totalPaidDays);
 
     // --- Fetch Salary Structure ---
     let structure = null;
@@ -227,7 +236,9 @@ export class PayrollService {
       components = SalaryStructureService.calculateComponents(basicSalary, structure);
     }
 
-    const {
+    const prorateRatio = totalPaidDays / totalWorkingDays;
+    
+    let {
       hra,
       da,
       conveyanceAllowance,
@@ -240,6 +251,24 @@ export class PayrollService {
       professionalTax,
       tds,
     } = components;
+
+    const fullBasicSalary = basicSalary;
+
+    if (prorateRatio < 1) {
+      basicSalary = Math.round(basicSalary * prorateRatio);
+      hra = Math.round(hra * prorateRatio);
+      da = Math.round(da * prorateRatio);
+      conveyanceAllowance = Math.round(conveyanceAllowance * prorateRatio);
+      medicalAllowance = Math.round(medicalAllowance * prorateRatio);
+      specialAllowance = Math.round(specialAllowance * prorateRatio);
+      otherAllowances = Math.round(otherAllowances * prorateRatio);
+      baseGrossEarnings = basicSalary + hra + da + conveyanceAllowance + medicalAllowance + specialAllowance + otherAllowances;
+      
+      pf = Math.round(pf * prorateRatio);
+      esi = Math.round(esi * prorateRatio);
+      professionalTax = baseGrossEarnings > 15000 ? (structure?.professionalTax ?? 200) : 0;
+      tds = Math.round(tds * prorateRatio);
+    }
 
     // Fetch tenant to check overtime settings
     const tenant = await Tenant.findById(employee.company).lean();
@@ -257,7 +286,7 @@ export class PayrollService {
     let overtimePay = 0;
     if (approvedOtHours > 0) {
       const workingDays = totalWorkingDays;
-      const hourlyRate = basicSalary / (workingDays * 8);
+      const hourlyRate = fullBasicSalary / (workingDays * 8);
       const multiplier = tenant?.otMultiplier ?? 1.5;
       overtimePay = Math.round(approvedOtHours * hourlyRate * multiplier);
     }
@@ -265,9 +294,8 @@ export class PayrollService {
     const finalGrossEarnings = baseGrossEarnings + overtimePay;
     const totalDeductions = pf + esi + professionalTax + tds;
 
-    // Calculate per day salary and apply LOP
-    const perDaySalary = baseGrossEarnings / totalWorkingDays;
-    const lopDeduction = Math.round(perDaySalary * totalUnpaidDays);
+    // LOP is already applied via prorateRatio above, so deduction here is 0
+    const lopDeduction = 0;
 
     // Fetch approved, unreimbursed expenses in this month that are set to be included in payroll
     const approvedExpenses = await ExpenseClaim.find({
