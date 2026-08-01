@@ -140,11 +140,6 @@ export class ReportsService {
       leaveFilter.company = new mongoose.Types.ObjectId(tenantId.toString());
     }
     const approvedHalfDayLeaves = await Leave.find(leaveFilter).lean();
-    const halfDayLeavesByEmployee: Record<string, number> = {};
-    approvedHalfDayLeaves.forEach(leave => {
-      const empId = leave.employee.toString();
-      halfDayLeavesByEmployee[empId] = (halfDayLeavesByEmployee[empId] || 0) + 1;
-    });
 
     // Fetch LWP leaves in this period
     const lwpFilter: any = {
@@ -164,12 +159,31 @@ export class ReportsService {
     }).select("employee date status").lean();
 
     const lwpDaysByEmployee: Record<string, number> = {};
+    const approvedHalfDaysCountByEmployee: Record<string, number> = {};
+
     rawLwpAttendances.forEach(att => {
       const empId = att.employee.toString();
       const attDate = new Date(att.date);
       attDate.setHours(0, 0, 0, 0);
 
-      const matchedLeave = lwpLeaves.find((leave) => {
+      // 1. Check for exact match with approved half-day leaves
+      if (att.status === "Half-Day") {
+        const matchedHalfLeave = approvedHalfDayLeaves.find((leave) => {
+          if (leave.employee.toString() !== empId) return false;
+          const lStart = new Date(leave.startDate);
+          const lEnd = new Date(leave.endDate);
+          lStart.setHours(0, 0, 0, 0);
+          lEnd.setHours(0, 0, 0, 0);
+          return attDate >= lStart && attDate <= lEnd;
+        });
+
+        if (matchedHalfLeave) {
+          approvedHalfDaysCountByEmployee[empId] = (approvedHalfDaysCountByEmployee[empId] || 0) + 1;
+        }
+      }
+
+      // 2. Check for LWP
+      const matchedLwpLeave = lwpLeaves.find((leave) => {
         if (leave.employee.toString() !== empId) return false;
         const lStart = new Date(leave.startDate);
         const lEnd = new Date(leave.endDate);
@@ -178,11 +192,11 @@ export class ReportsService {
         return attDate >= lStart && attDate <= lEnd;
       });
 
-      if (matchedLeave) {
+      if (matchedLwpLeave) {
         if (att.status === "Half-Day") {
           lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + 0.5;
         } else {
-          lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + (matchedLeave.isHalfDay ? 0.5 : 1);
+          lwpDaysByEmployee[empId] = (lwpDaysByEmployee[empId] || 0) + (matchedLwpLeave.isHalfDay ? 0.5 : 1);
         }
       }
     });
@@ -192,15 +206,14 @@ export class ReportsService {
       const holiday = record.holidayDays || 0;
       const mco = record.mcoCount || 0;
       const empId = record._id.toString();
-      const approvedHalfLeavesCount = halfDayLeavesByEmployee[empId] || 0;
       
       const present = (record.presentDays || 0) + (record.halfDays || 0) * 0.5;
       
-      // If employee worked a half-day and has an approved half-day leave,
+      // If employee worked a half-day and has an approved half-day leave FOR THAT EXACT DATE,
       // it counts as 0.5 present and 0.5 leave (paid).
       // Unapproved half-days will be explicitly tracked and subtracted from total paid days.
-      const unapprovedHalfDaysCount = Math.max(0, (record.halfDays || 0) - approvedHalfLeavesCount);
-      const approvedHalfDaysCount = Math.min(record.halfDays || 0, approvedHalfLeavesCount);
+      const approvedHalfDaysCount = Math.min(record.halfDays || 0, approvedHalfDaysCountByEmployee[empId] || 0);
+      const unapprovedHalfDaysCount = Math.max(0, (record.halfDays || 0) - approvedHalfDaysCount);
 
       const absent = record.absentDays || 0;
       const halfDays = unapprovedHalfDaysCount;
