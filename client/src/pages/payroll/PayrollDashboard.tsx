@@ -90,6 +90,7 @@ export default function PayrollDashboard() {
     setSelectedIds([]);
   }, [filters]);
 
+  /*
   const handleMarkPaid = async (p: Payroll) => {
     try {
       await api.patch(`/payroll/${p._id}/paid`, { paymentMethod: 'Bank Transfer' });
@@ -116,6 +117,7 @@ export default function PayrollDashboard() {
       toast.error(e.response?.data?.message || 'Failed to delete payroll');
     }
   };
+  */
 
   const handleDownload = async (p: Payroll) => {
     const tid = toast.loading('Generating PDF…');
@@ -599,6 +601,7 @@ export default function PayrollDashboard() {
                           >
                             <Download className="w-4 h-4" />
                           </button>
+                          {/* 
                           {hasRole('SUPER_ADMIN', 'ADMIN', 'JUNIOR_ADMIN', 'HR') && (
                             <>
                               {((status as string) === 'Pending' || (status as string) === 'Draft') && (
@@ -630,6 +633,7 @@ export default function PayrollDashboard() {
                               )}
                             </>
                           )}
+                          */}
                         </div>
                       </td>
                     </tr>
