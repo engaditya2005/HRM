@@ -197,16 +197,18 @@ export class ReportsService {
       const present = (record.presentDays || 0) + (record.halfDays || 0) * 0.5;
       
       // If employee worked a half-day and has an approved half-day leave,
-      // it counts as 0.5 present and 0.5 leave (paid), meaning 0 absent.
-      // Otherwise, the other half is 0.5 absent.
+      // it counts as 0.5 present and 0.5 leave (paid).
+      // Unapproved half-days will be explicitly tracked and subtracted from total paid days.
       const unapprovedHalfDaysCount = Math.max(0, (record.halfDays || 0) - approvedHalfLeavesCount);
       const approvedHalfDaysCount = Math.min(record.halfDays || 0, approvedHalfLeavesCount);
 
-      const absent = (record.absentDays || 0) + unapprovedHalfDaysCount * 0.5;
+      const absent = record.absentDays || 0;
+      const halfDays = unapprovedHalfDaysCount;
       const leave = (record.leaveDays || 0) + approvedHalfDaysCount * 0.5;
+      const lwpDays = lwpDaysByEmployee[empId] || 0;
 
-      const workingDays = present + absent + leave + mco;
-      const paidDays = present + leave + weeklyOff + holiday + mco;
+      const workingDays = present + absent + (halfDays * 0.5) + leave + mco;
+      const paidDays = totalDays - absent - (halfDays * 0.5) - lwpDays;
       
       const attendancePercentage = workingDays > 0 
         ? (((present + mco) / workingDays) * 100).toFixed(2) 
@@ -219,11 +221,12 @@ export class ReportsService {
         workingDays,
         present,
         absent,
+        halfDays,
         leave,
         weeklyOff,
         holiday,
         paidDays,
-        lwpDays: lwpDaysByEmployee[empId] || 0,
+        lwpDays,
         overtimeHours: Number((record.overtimeHours || 0).toFixed(2)),
         attendancePercentage: `${attendancePercentage}%`
       };

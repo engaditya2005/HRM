@@ -12,6 +12,7 @@ interface ReportData {
   workingDays: number;
   present: number;
   absent: number;
+  halfDays?: number;
   leave: number;
   weeklyOff: number;
   holiday: number;
@@ -96,6 +97,7 @@ const AttendanceReport = () => {
       "Working Days",
       "Present",
       "Absent",
+      "Half Days",
       "Leave",
       "Weekly Off",
       "Holiday",
@@ -115,6 +117,7 @@ const AttendanceReport = () => {
       item.workingDays,
       item.present,
       item.absent,
+      item.halfDays || 0,
       item.leave,
       item.weeklyOff,
       item.holiday,
@@ -198,6 +201,7 @@ const AttendanceReport = () => {
                 <th className="px-4 py-3 whitespace-nowrap text-center">Working Days</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Present</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Absent</th>
+                <th className="px-4 py-3 whitespace-nowrap text-center">Half Days</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Leave</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Weekly Off</th>
                 <th className="px-4 py-3 whitespace-nowrap text-center">Holiday</th>
@@ -232,6 +236,7 @@ const AttendanceReport = () => {
                     <td className="px-4 py-3 text-center">{row.workingDays}</td>
                     <td className="px-4 py-3 text-center font-medium text-emerald-600">{row.present}</td>
                     <td className="px-4 py-3 text-center font-medium text-rose-600">{row.absent}</td>
+                    <td className="px-4 py-3 text-center text-orange-500">{row.halfDays || 0}</td>
                     <td className="px-4 py-3 text-center text-blue-600">{row.leave}</td>
                     <td className="px-4 py-3 text-center text-slate-600">{row.weeklyOff}</td>
                     <td className="px-4 py-3 text-center text-amber-600">{row.holiday}</td>
