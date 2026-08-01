@@ -283,7 +283,7 @@ export class PayrollService {
     // Always recalculate baseGrossEarnings to ensure customEarningsSum is included properly
     baseGrossEarnings = basicSalary + hra + da + conveyanceAllowance + medicalAllowance + specialAllowance + otherAllowances + customEarningsSum;
     
-    if (prorateRatio < 1) {
+    if (prorateRatio < 1 && professionalTax > 0) {
       professionalTax = baseGrossEarnings > 15000 ? (structure?.professionalTax ?? 200) : 0;
     }
 
