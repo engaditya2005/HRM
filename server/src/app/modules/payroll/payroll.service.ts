@@ -314,6 +314,28 @@ export class PayrollService {
     // LOP is already applied via prorateRatio above, so deduction here is 0
     const lopDeduction = 0;
 
+    // Auto-heal any claims marked as reimbursed whose linked payroll was previously deleted
+    const orphanedClaims = await ExpenseClaim.find({
+      employee: employeeId,
+      status: "Approved",
+      isReimbursed: true,
+      includeInPayroll: true,
+      expenseDate: { $gte: payPeriodStart, $lte: payPeriodEnd },
+    });
+    for (const claim of orphanedClaims) {
+      if (claim.reimbursementPayroll) {
+        const linkedPayroll = await Payroll.findById(claim.reimbursementPayroll);
+        if (!linkedPayroll) {
+          claim.isReimbursed = false;
+          claim.reimbursementPayroll = undefined;
+          await claim.save();
+        }
+      } else {
+        claim.isReimbursed = false;
+        await claim.save();
+      }
+    }
+
     // Fetch approved, unreimbursed expenses in this month that are set to be included in payroll
     const approvedExpenses = await ExpenseClaim.find({
       employee: employeeId,
@@ -579,6 +601,12 @@ export class PayrollService {
       );
     }
 
+    // Reset any with-salary expense claims associated with this deleted payroll
+    await ExpenseClaim.updateMany(
+      { reimbursementPayroll: payroll._id, includeInPayroll: true },
+      { $set: { isReimbursed: false }, $unset: { reimbursementPayroll: 1 } }
+    );
+
     await Payroll.findByIdAndDelete(payroll._id);
     return { deleted: true };
   }
@@ -608,6 +636,13 @@ export class PayrollService {
      ============================= */
   static async bulkDeletePayrolls(ids: (string | Types.ObjectId)[], companyId: Types.ObjectId) {
     const objectIds = ids.map(id => new Types.ObjectId(id.toString()));
+
+    // Reset any with-salary expense claims associated with these deleted payrolls
+    await ExpenseClaim.updateMany(
+      { reimbursementPayroll: { $in: objectIds }, includeInPayroll: true },
+      { $set: { isReimbursed: false }, $unset: { reimbursementPayroll: 1 } }
+    );
+
     const result = await Payroll.deleteMany({
       _id: { $in: objectIds },
       company: companyId,
