@@ -35,7 +35,15 @@ interface ExpenseClaim {
 }
 
 const CATEGORIES = ['Travel', 'Food', 'Internet', 'Client Meeting', 'Medical', 'Other'];
-const SERVER_BASE = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+const SERVER_BASE = (() => {
+  const apiUrl = import.meta.env.VITE_API_URL;
+  if (!apiUrl) return 'http://localhost:5000';
+  try {
+    return new URL(apiUrl).origin;
+  } catch {
+    return apiUrl.replace(/\/api\/?$/, '');
+  }
+})();
 
 /* ─── Helpers ───────────────────────────────────────── */
 const getStatusBadge = (status: string) => {
@@ -48,7 +56,9 @@ const getStatusBadge = (status: string) => {
 };
 
 const buildReceiptUrl = (url: string) =>
-  url.startsWith('http') ? url : `${SERVER_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+  url.startsWith('http://') || url.startsWith('https://')
+    ? url
+    : `${SERVER_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
 
 /* ─── Main Component ─────────────────────────────────── */
 const MyExpenses = () => {

@@ -6,6 +6,21 @@ import { Button, Input } from "../../components/ui";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
+const SERVER_BASE = (() => {
+  const apiUrl = import.meta.env.VITE_API_URL;
+  if (!apiUrl) return 'http://localhost:5000';
+  try {
+    return new URL(apiUrl).origin;
+  } catch {
+    return apiUrl.replace(/\/api\/?$/, '');
+  }
+})();
+
+const buildDocUrl = (url: string) =>
+  url.startsWith('http://') || url.startsWith('https://')
+    ? url
+    : `${SERVER_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+
 export function EmployeeDocumentsView({ employeeId }: { employeeId: string }) {
   const api = useApiClient();
   const [documents, setDocuments] = useState<any[]>([]);
@@ -26,7 +41,7 @@ export function EmployeeDocumentsView({ employeeId }: { employeeId: string }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
       {documents.map((doc, idx) => {
-        const fileUrl = doc.fileUrl.startsWith("http") ? doc.fileUrl : `http://localhost:5000${doc.fileUrl.startsWith("/") ? "" : "/"}${doc.fileUrl}`;
+        const fileUrl = buildDocUrl(doc.fileUrl);
         
         return (
           <div key={idx} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
@@ -149,7 +164,7 @@ export function EmployeeDocumentsEdit({ employeeId }: { employeeId: string }) {
               <div className="flex items-center gap-2 mt-1">
                 <Button type="button" size="sm" variant="outline" className="flex-1 text-xs py-1 h-7 bg-white dark:bg-slate-900" 
                   onClick={() => {
-                    const url = doc.fileUrl.startsWith("http") ? doc.fileUrl : `http://localhost:5000${doc.fileUrl.startsWith("/") ? "" : "/"}${doc.fileUrl}`;
+                    const url = buildDocUrl(doc.fileUrl);
                     window.open(url, "_blank");
                   }}>
                   <ExternalLink className="w-3 h-3 mr-1" /> View
