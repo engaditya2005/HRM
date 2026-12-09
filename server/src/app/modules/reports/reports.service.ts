@@ -2,6 +2,35 @@ import mongoose from "mongoose";
 import Attendance from "../attendence/attendance.model";
 import Leave from "../leave/leave.model";
 import Employee from "../employee/employee.model";
+import {
+  formatDateTimeInTimeZone,
+  getDefaultTimeZone,
+} from "../../utils/timezone";
+
+const getZonedDateParts = (date: Date, timeZone: string) => {
+  const [dateKey] = formatDateTimeInTimeZone(date, timeZone).split(" ");
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return { year, month, day, dateKey };
+};
+
+const zonedWallTimeToUtc = (
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+  ms: number,
+  timeZone: string
+): Date => {
+  const guessUtc = Date.UTC(year, month - 1, day, hour, minute, second, ms);
+  const formatted = formatDateTimeInTimeZone(new Date(guessUtc), timeZone);
+  const [dateStr, timeStr] = formatted.split(" ");
+  const [fy, fm, fd] = dateStr.split("-").map(Number);
+  const [fh, fmin, fs] = timeStr.split(":").map(Number);
+  const zonedAsUtc = Date.UTC(fy, fm - 1, fd, fh, fmin, fs, ms);
+  return new Date(guessUtc - (zonedAsUtc - guessUtc));
+};
 
 const formatEmpName = (firstName?: string, lastName?: string) => {
   const f = (firstName || "").trim();
@@ -299,9 +328,10 @@ export class ReportsService {
     month: number, // 1-12
     year: number
   ) {
-    const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
-    const totalDays = new Date(year, month, 0).getDate();
-    const end = new Date(Date.UTC(year, month - 1, totalDays, 23, 59, 59, 999));
+    const timeZone = getDefaultTimeZone();
+    const totalDays = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const start = zonedWallTimeToUtc(year, month, 1, 0, 0, 0, 0, timeZone);
+    const end = zonedWallTimeToUtc(year, month, totalDays, 23, 59, 59, 999, timeZone);
 
     const empFilter: Record<string, any> = {
       isActive: true,
@@ -337,7 +367,7 @@ export class ReportsService {
       endDate: { $gte: start }
     }).populate("leaveType", "code name").lean();
 
-    const approvedLeavesByEmployee: Record<string, Array<{ startDate: Date; endDate: Date; code: string; name: string }>> = {};
+    const approvedLeavesByEmployee: Record<string, Array<{ startKey: string; endKey: string; code: string; name: string }>> = {};
 
     approvedLeaves.forEach(leave => {
       const empIdStr = leave.employee.toString();
@@ -347,8 +377,8 @@ export class ReportsService {
       const code = (leave.leaveType as any)?.code || "L";
       const name = (leave.leaveType as any)?.name || leave.leaveTypeName || "Leave";
       approvedLeavesByEmployee[empIdStr].push({
-        startDate: new Date(leave.startDate),
-        endDate: new Date(leave.endDate),
+        startKey: getZonedDateParts(new Date(leave.startDate), timeZone).dateKey,
+        endKey: getZonedDateParts(new Date(leave.endDate), timeZone).dateKey,
         code,
         name
       });
@@ -363,8 +393,13 @@ export class ReportsService {
     attendances.forEach(att => {
       const empIdStr = att.employee.toString();
       if (attendanceMap[empIdStr]) {
-        const dateObj = new Date(att.date);
-        const day = dateObj.getDate();
+        const { year: attYear, month: attMonth, day, dateKey } = getZonedDateParts(
+          new Date(att.date),
+          timeZone
+        );
+        if (attYear !== year || attMonth !== month || day < 1 || day > totalDays) {
+          return;
+        }
         
         let displayStatus = "-";
         const status = att.status as string;
@@ -379,12 +414,9 @@ export class ReportsService {
           displayStatus = "C.OFF";
         } else if (status === "On-Leave") {
           const empLeaves = approvedLeavesByEmployee[empIdStr] || [];
-          const matchedLeave = empLeaves.find(l => {
-            const dVal = new Date(att.date).setHours(0, 0, 0, 0);
-            const startVal = new Date(l.startDate).setHours(0, 0, 0, 0);
-            const endVal = new Date(l.endDate).setHours(0, 0, 0, 0);
-            return dVal >= startVal && dVal <= endVal;
-          });
+          const matchedLeave = empLeaves.find(
+            l => dateKey >= l.startKey && dateKey <= l.endKey
+          );
           if (matchedLeave) {
             displayStatus = `L:${matchedLeave.code}:${matchedLeave.name}`;
           } else {
