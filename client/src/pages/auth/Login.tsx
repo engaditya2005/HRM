@@ -17,6 +17,7 @@ import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
 import { cn } from "@/lib/utils";
 import { APP_ROUTES } from "../../constants/routes";
+import LoginShowcase from "./LoginShowcase";
 
 const loginSchema = z.object({
   email: z.string().min(3, "Email or Employee ID is required"),
@@ -57,20 +58,19 @@ const Login = () => {
   return (
     /*
      * Single layout — ONE form in DOM (no duplicates, no react-hook-form conflicts).
-     * Mobile  : solid cream bg, card centered, h-screen no-scroll.
-     * Desktop : background image via absolute div, card on left white zone.
+     * Mobile  : clean centered login card.
+     * Desktop : two-column split — product showcase on left, login panel on right (zero overlap).
      */
-    <div className="relative h-screen w-full overflow-hidden flex items-center justify-center lg:justify-start bg-[#f4f7fc]">
+    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#f4f7fc]">
 
-      {/* Desktop background image — absolute, only visible on lg+ */}
-      <div
-        className="absolute inset-0 hidden lg:block bg-cover bg-left-top bg-no-repeat"
-        style={{ backgroundImage: "url('/adihr-login-bg.png')" }}
-      />
+      {/* Desktop Showcase Panel — left column, never overlaps the login form */}
+      <div className="hidden lg:flex flex-1 items-stretch justify-center p-4 xl:p-6 overflow-hidden bg-[#eaf0fa]">
+        <LoginShowcase />
+      </div>
 
-      {/* Single form container — ONE form in DOM, responsive positioning */}
-      <div className="relative z-10 flex flex-col items-center w-full max-w-[360px] px-5 lg:px-0 lg:ml-[2%] lg:max-w-none lg:min-w-[240px] lg:[width:min(32vw,340px)]">
-        <div className="w-full flex flex-col items-center">
+      {/* Single form container — ONE form in DOM, dedicated right panel on desktop */}
+      <div className="flex-1 lg:flex-none lg:w-[420px] xl:w-[460px] shrink-0 flex flex-col items-center justify-center px-5 py-8 sm:px-8 bg-[#f4f7fc] lg:bg-white lg:border-l lg:border-slate-200/80">
+        <div className="w-full max-w-[360px] flex flex-col items-center">
           {/* Brand logo */}
           <div className="mb-5 flex flex-col items-center text-center">
             <div className="mb-2 inline-flex items-center justify-center rounded-xl bg-white px-4 py-2 shadow-sm shadow-black/5 ring-1 ring-black/10">
