@@ -198,8 +198,8 @@ const AppSidebar = () => {
       <SidebarHeader className="border-b border-sidebar-border/60 px-3 py-3">
         <div className="flex w-full min-h-10 items-center justify-start group-data-[collapsible=icon]:justify-center">
           <img
-            src="/logo01.PNG"
-            alt="FligoHR"
+            src="/adihr-logo.svg"
+            alt="AdiHR"
             draggable={false}
             className="h-10 w-full max-h-10 max-w-full object-contain object-left select-none group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:max-h-8 group-data-[collapsible=icon]:max-w-8"
           />

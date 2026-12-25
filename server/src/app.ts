@@ -12,16 +12,29 @@ import { r2ServeMiddleware } from "./app/utils/fileUploader";
 
 const app = express();
 
-const allowedOrigins = [
-  "https://fligohr.in",
-  "https://www.fligohr.in",
-  "http://localhost:3000"
+const defaultOrigins = [
+  "https://adihr.in",
+  "https://www.adihr.in",
+  "http://localhost:3000",
 ];
+
+const envOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+
+function isOriginAllowed(origin: string): boolean {
+  if (allowedOrigins.includes(origin)) return true;
+  if (origin.endsWith(".vercel.app")) return true;
+  return false;
+}
 
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || isOriginAllowed(origin)) {
         callback(null, true);
       } else {
         console.log("CORS Blocked:", origin);

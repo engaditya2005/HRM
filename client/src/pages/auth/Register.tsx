@@ -11,7 +11,7 @@ const Register = () => {
         </p>
         <Link
           to={APP_ROUTES.LOGIN}
-          className="inline-flex px-5 py-2.5 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-medium"
+          className="inline-flex px-5 py-2.5 rounded-lg bg-gradient-to-r from-blue-600 to-blue-800 text-white font-medium"
         >
           Go to Login
         </Link>

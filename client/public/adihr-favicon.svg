@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="adihr-fav-blue" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="adihr-fav-navy" x1="16" y1="24" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#0F294A" />
+    </linearGradient>
+  </defs>
+  <path d="M32 6L6 52C5.2 53.4 6.2 55 7.8 55H21.5L32 35.5L42.5 55H56.2C57.8 55 58.8 53.4 58 52L32 6Z" fill="url(#adihr-fav-blue)" />
+  <path d="M21.5 55L32 35.5L38 46.8H26L21.5 55Z" fill="url(#adihr-fav-navy)" />
+  <circle cx="32" cy="23" r="4" fill="#FFFFFF" />
+</svg>

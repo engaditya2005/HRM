@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 56" fill="none">
+  <defs>
+    <linearGradient id="adihr-logo-blue" x1="6" y1="6" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="adihr-logo-navy" x1="14" y1="22" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#0F294A" />
+    </linearGradient>
+  </defs>
+  <path d="M28 6L6 46C5.3 47.3 6.2 48.8 7.7 48.8H19.4L28 32.5L36.6 48.8H48.3C49.8 48.8 50.7 47.3 50 46L28 6Z" fill="url(#adihr-logo-blue)" />
+  <path d="M19.4 48.8L28 32.5L33 42H23L19.4 48.8Z" fill="url(#adihr-logo-navy)" />
+  <circle cx="28" cy="21" r="3.4" fill="#FFFFFF" />
+  <text x="62" y="38" font-family="DM Sans, Inter, system-ui, -apple-system, sans-serif" font-size="31" font-weight="800" letter-spacing="-0.6">
+    <tspan fill="#0F294A">Adi</tspan><tspan fill="#1D4ED8">HR</tspan>
+  </text>
+</svg>

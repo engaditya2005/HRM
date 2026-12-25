@@ -60,12 +60,12 @@ const Login = () => {
      * Mobile  : solid cream bg, card centered, h-screen no-scroll.
      * Desktop : background image via absolute div, card on left white zone.
      */
-    <div className="relative h-screen w-full overflow-hidden flex items-center justify-center lg:justify-start bg-[#f5f4f0]">
+    <div className="relative h-screen w-full overflow-hidden flex items-center justify-center lg:justify-start bg-[#f4f7fc]">
 
       {/* Desktop background image — absolute, only visible on lg+ */}
       <div
         className="absolute inset-0 hidden lg:block bg-cover bg-left-top bg-no-repeat"
-        style={{ backgroundImage: "url('/login-bg.png')" }}
+        style={{ backgroundImage: "url('/adihr-login-bg.png')" }}
       />
 
       {/* Single form container — ONE form in DOM, responsive positioning */}
@@ -75,14 +75,14 @@ const Login = () => {
           <div className="mb-5 flex flex-col items-center text-center">
             <div className="mb-2 inline-flex items-center justify-center rounded-xl bg-white px-4 py-2 shadow-sm shadow-black/5 ring-1 ring-black/10">
               <img
-                src="/logo01.PNG"
-                alt="FligoHR"
+                src="/adihr-logo.svg"
+                alt="AdiHR"
                 draggable={false}
                 className="h-10 w-auto max-h-10 max-w-[180px] object-contain object-center select-none"
               />
             </div>
-            <p className="text-xs font-medium tracking-wide text-slate-500">
-              Human Resource Management
+            <p className="text-xs font-medium tracking-wide text-slate-600">
+              Simplify HR. Empower People.
             </p>
           </div>
 
@@ -110,7 +110,7 @@ const Login = () => {
                       placeholder="you@company.com or EMP260001"
                       className={cn(
                         "pl-10 bg-slate-800 border-slate-700 text-slate-100 placeholder-slate-500",
-                        "focus-visible:ring-teal-500/50 focus-visible:border-teal-500",
+                        "focus-visible:ring-blue-600/50 focus-visible:border-blue-600",
                         errors.email && "border-red-500 focus-visible:ring-red-500/20",
                       )}
                       {...register("email")}
@@ -133,7 +133,7 @@ const Login = () => {
                       placeholder="••••••••"
                       className={cn(
                         "pl-10 pr-10 bg-slate-800 border-slate-700 text-slate-100 placeholder-slate-500",
-                        "focus-visible:ring-teal-500/50 focus-visible:border-teal-500",
+                        "focus-visible:ring-blue-600/50 focus-visible:border-blue-600",
                         errors.password && "border-red-500 focus-visible:ring-red-500/20",
                       )}
                       {...register("password")}
@@ -146,9 +146,9 @@ const Login = () => {
                         "absolute right-2.5 top-1/2 -translate-y-1/2",
                         "w-7 h-7 rounded-md flex items-center justify-center",
                         "text-slate-500 transition-all duration-200",
-                        "hover:text-teal-400 hover:bg-teal-500/10 hover:scale-110",
+                        "hover:text-blue-400 hover:bg-blue-500/10 hover:scale-110",
                         "active:scale-95",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/50",
                       )}
                     >
                       <span className="relative w-4 h-4 block">
@@ -180,7 +180,7 @@ const Login = () => {
                 <Button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-1 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-semibold border-0 shadow-lg shadow-teal-500/20"
+                  className="w-full mt-1 bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900 text-white font-semibold border-0 shadow-lg shadow-blue-600/20"
                 >
                   {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                   {isLoading ? "Signing in..." : "Sign In"}
@@ -190,7 +190,7 @@ const Login = () => {
           </Card>
 
           <p className="text-center text-slate-500 text-xs mt-4">
-            &copy; {new Date().getFullYear()} HRMPro. All rights reserved.
+            &copy; {new Date().getFullYear()} AdiHR. All rights reserved.
           </p>
         </div>
       </div>
